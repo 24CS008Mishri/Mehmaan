@@ -1,0 +1,29 @@
+{
+  "name": "mehmaan",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node tooling/install-physics-assets.mjs",
+    "dev": "next dev --webpack",
+    "prebuild": "node tooling/install-physics-assets.mjs",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mujoco/mujoco": "3.14.0",
+    "next": "16.3.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "0.186.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3"
+  }
+}
