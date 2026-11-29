@@ -97,3 +97,25 @@ test('escalates complaints and unanswered hotel questions', () => {
   ]);
   expect(sent).toEqual([]);
 });
+
+test.each([
+  ['AC खराब है', 'The air conditioner is not working.', 'मैं मैनेजर को बता देता हूँ।'],
+  ['Geyser kharab hai', 'The water heater is not working.', 'Main manager ko bata deta hoon.'],
+  ['રૂમ 2013 માં પાણી આવતું નથી', 'There is no running water.', 'હું મેનેજરને જણાવી દઉં છું.'],
+  ['No running water in room 3014', 'No running water in room 3014', 'I’ll let the manager know. The manager will respond.'],
+])('prioritizes critical complaints and translates %s offline', (text, translation, reply) => {
+  const { ctx } = harness();
+  expect(handleUtterance(text, ctx).reply).toBe(reply);
+  expect(ctx.state.escalations[0]).toMatchObject({
+    originalText: text, englishTranslation: translation, urgency: 'high',
+    room: text.includes('2013') ? '2013' : text.includes('3014') ? '3014' : '1002', status: 'Open',
+  });
+});
+
+test('retains the original when the offline phrase map has no equivalent', () => {
+  const { ctx } = harness();
+  handleUtterance('क्या यहाँ से समुद्र दिखाई देता है?', ctx);
+  expect(ctx.state.escalations[0]).toMatchObject({
+    originalText: 'क्या यहाँ से समुद्र दिखाई देता है?', englishTranslation: '', urgency: 'normal',
+  });
+});

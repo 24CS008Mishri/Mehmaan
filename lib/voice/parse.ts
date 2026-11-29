@@ -1,5 +1,6 @@
 import { menu } from '../../workflows/guest-data/room-service-menu';
 import { rooms as availableRooms } from '../../workflows/guest-data/property-guide';
+import { hasServiceFault } from './escalation-phrases';
 
 export type Intent =
   | 'order' | 'cancel' | 'change_room' | 'status' | 'hotel_info'
@@ -209,9 +210,10 @@ export function interpretUtterance(text: string): { request: ParsedRequest; ment
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
   const urgency = /\b(?:urgent(?:ly)?|asap|emergency|immediately|jaldi|turant|tatkal)\b|जल्दी|तुरंत|तत्काल|તરત|જલ્દી/u.test(normalized) ? 'high' : 'normal';
-  let intent: Intent = 'unknown';
+  let intent: Intent = hasServiceFault(normalized) ? 'complaint' : 'unknown';
   const priority = ['complaint', 'change_room', 'cancel', 'staff_stock', 'staff_pending', 'status', 'staff_delivered', 'hotel_info'] as const;
   for (const candidate of priority) {
+    if (intent !== 'unknown') break;
     if (!rules[candidate].test(normalized)) continue;
     intent = candidate;
     break;

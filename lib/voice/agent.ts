@@ -6,6 +6,7 @@ import { menu } from '../../workflows/guest-data/room-service-menu';
 import { estimateTravelSeconds, type Cmd, type Phase, type Pt } from '../../workflows/robotics/delivery-controller';
 import type { Stock, StoreAction, StoreState } from '../store';
 import { interpretUtterance, type ParsedRequest } from './parse';
+import { isUrgentEscalation, offlineEnglishTranslation } from './escalation-phrases';
 
 type ReplyLanguage = Exclude<ParsedRequest['language'], 'unknown'>;
 export type AgentAction = { type: 'store'; action: StoreAction } | { type: 'sim'; command: Cmd };
@@ -34,7 +35,7 @@ const replies = {
     stock: 'There is not enough stock for that order.',
     unavailable: 'The robot is unavailable right now.',
     missing: 'I could not find a matching delivery for that room.',
-    escalate: 'I’ve passed this to the front desk. The manager will respond.',
+    escalate: 'I’ll let the manager know. The manager will respond.',
     ordered: (price: string, seconds: number) => `Total ${price}. Estimated travel time after loading is ${seconds} seconds.`,
     recalled: 'I’ve asked the robot to return to the desk.',
     amended: (room: Room) => `I’ve sent the room change to ${room}.`,
@@ -50,7 +51,7 @@ const replies = {
     stock: 'इस ऑर्डर के लिए स्टॉक कम है।',
     unavailable: 'रोबोट अभी उपलब्ध नहीं है।',
     missing: 'इस कमरे की डिलीवरी नहीं मिली।',
-    escalate: 'मैंने यह बात रिसेप्शन को भेज दी है। मैनेजर जवाब देंगे।',
+    escalate: 'मैं मैनेजर को बता देता हूँ।',
     ordered: (price: string, seconds: number) => `कुल ${price}। सामान रखने के बाद पहुँचने में लगभग ${seconds} सेकंड लगेंगे।`,
     recalled: 'मैंने रोबोट को रिसेप्शन पर लौटने को कहा है।',
     amended: (room: Room) => `मैंने कमरा ${room} में भेजने का निर्देश दिया है।`,
@@ -66,7 +67,7 @@ const replies = {
     stock: 'આ ઓર્ડર માટે પૂરતો સ્ટોક નથી.',
     unavailable: 'રોબોટ અત્યારે ઉપલબ્ધ નથી.',
     missing: 'આ રૂમની ડિલિવરી મળી નથી.',
-    escalate: 'મેં આ વિનંતી રિસેપ્શનને મોકલી છે. મેનેજર જવાબ આપશે.',
+    escalate: 'હું મેનેજરને જણાવી દઉં છું.',
     ordered: (price: string, seconds: number) => `કુલ ${price}. સામાન મૂક્યા પછી પહોંચવામાં લગભગ ${seconds} સેકન્ડ લાગશે.`,
     recalled: 'મેં રોબોટને રિસેપ્શન પર પાછા આવવા કહ્યું છે.',
     amended: (room: Room) => `મેં રૂમ ${room} માટે ફેરફાર મોકલ્યો છે.`,
@@ -82,7 +83,7 @@ const replies = {
     stock: 'Is order ke liye stock kam hai.',
     unavailable: 'Robot abhi available nahi hai.',
     missing: 'Is room ki delivery nahi mili.',
-    escalate: 'Maine front desk ko bhej diya hai. Manager jawab denge.',
+    escalate: 'Main manager ko bata deta hoon.',
     ordered: (price: string, seconds: number) => `Total ${price}. Loading ke baad lagbhag ${seconds} seconds lagenge.`,
     recalled: 'Maine robot ko front desk lautne ko kaha hai.',
     amended: (room: Room) => `Room ${room} ka change bhej diya hai.`,
@@ -186,9 +187,9 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       type: 'ADD_ESCALATION',
       escalation: {
         originalText: text,
-        englishTranslation: replyLang === 'english' ? text : '',
+        englishTranslation: offlineEnglishTranslation(text, request.language),
         room: room ?? '',
-        urgency: request.urgency,
+        urgency: isUrgentEscalation(text) ? 'high' : request.urgency,
         status: 'Open',
         createdAt: now(),
       },

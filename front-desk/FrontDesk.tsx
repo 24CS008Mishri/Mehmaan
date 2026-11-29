@@ -100,6 +100,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
     const resume = input.isRoomOnly && spokenRoom && pending;
     const effectiveText = resume ? pending : clean;
     const parsed = resume ? interpretUtterance(effectiveText).request : input.request;
+    const escalationIndex = currentState.current.escalations.length;
     const outcome = handleUtterance(effectiveText, {
       state: currentState.current,
       dispatch: apply,
@@ -110,6 +111,21 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
         if (command.cmd === 'dispatch') sent.current.add(command.task_id);
       } : undefined,
     });
+    const escalation = currentState.current.escalations[escalationIndex];
+    if (escalation && sarvamConfigured && parsed.language !== 'english' && parsed.language !== 'unknown') {
+      void fetch('/api/escalation-translation', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: escalation.originalText, language: parsed.language }),
+      }).then(async (response) => {
+        if (!response.ok) return;
+        const { translation } = await response.json();
+        const current = currentState.current.escalations[escalationIndex];
+        if (typeof translation !== 'string' || !translation.trim() ||
+            current?.createdAt !== escalation.createdAt || current.originalText !== escalation.originalText) return;
+        apply({ type: 'UPDATE_ESCALATION', index: escalationIndex, changes: { englishTranslation: translation } });
+      }).catch(() => { /* Keep the offline translation. */ });
+    }
     const amended = outcome.actions.some((action) => action.type === 'sim' && action.command.cmd === 'amend');
     if (spokenRoom && (parsed.intent !== 'change_room' || amended)) setRoom(spokenRoom);
     if (parsed.intent === 'order' && !room && !spokenRoom && !input.mentionedRooms.length) {
@@ -278,9 +294,18 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
 
           {staff && tab === 'escalations' && <section className="ops-panel ops-table" aria-label="Escalations" tabIndex={0}>
             {state.escalations.length ? <table className="table">
-              <thead><tr><th>Room</th><th>Guest request</th><th>Status</th></tr></thead>
+              <thead><tr><th>Room</th><th>Guest request</th><th>Urgency</th><th>Status</th></tr></thead>
               <tbody>{[...state.escalations.entries()].reverse().map(([index, row]) => <tr key={index}>
-                <td>{row.room || 'Unknown'}</td><td style={{ overflowWrap: 'anywhere' }}>{row.originalText}</td><td>
+                <td>{row.room || 'Unknown'}</td>
+                <td style={{ overflowWrap: 'anywhere' }}>
+                  <div>{row.originalText}</div>
+                  {row.englishTranslation !== row.originalText && <small className="text-muted" lang="en">
+                    {row.englishTranslation || 'English translation unavailable'}
+                  </small>}
+                </td>
+                <td><span className={row.urgency.toLowerCase() === 'high' ? 'tag tag-accent-2' : 'tag tag-neutral'}>
+                  {row.urgency.toLowerCase() === 'high' ? 'High' : 'Normal'}
+                </span></td><td>
                   {row.status === 'Resolved' ? <span className="tag tag-neutral">Resolved</span> :
                     <button className="btn btn-secondary" onClick={() => apply({
                       type: 'UPDATE_ESCALATION', index, changes: { status: 'Resolved' },
