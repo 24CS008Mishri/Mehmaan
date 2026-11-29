@@ -166,8 +166,8 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
   }
   const openEscalations = state.escalations.filter(({ status }) => status !== 'Resolved').length;
   const navCounts: Partial<Record<Tab, number>> = { fleet: 1, orders: state.orders.length, escalations: openEscalations, stock: menu.length };
-  const title = !staff && tab === 'orders' ? 'My orders'
-    : !staff && tab === 'voice' ? 'Guest requests'
+  const title = tab === 'voice' ? (staff ? 'Staff voice' : 'Guest requests')
+    : !staff && tab === 'orders' ? 'My orders'
     : navigationItems.find(({ id }) => id === tab)?.label;
   const visibleOrders = state.orders.filter((order) => staff || order.room === room);
   const showActiveOrder = activeDelivery && (staff || activeDelivery.room === room);
@@ -186,7 +186,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
                 if (id !== tab) window.history.pushState(null, '', href);
               }} aria-current={tab === id ? 'page' : undefined}>
               <svg className="ops-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
-              {!staff && id === 'orders' ? 'My orders' : label}
+              {staff && id === 'voice' ? 'Staff voice' : !staff && id === 'orders' ? 'My orders' : label}
               {staff && navCounts[id] !== undefined && <span className="ops-nav-count">{navCounts[id]}</span>}
               </Link>;
             })}
@@ -204,7 +204,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
             <div className="seg" role="radiogroup" aria-label="Dashboard view">
               {(['Guest', 'Staff'] as const).map((option) => <label className="seg-opt" key={option}>
                 <input type="radio" name="dashboard-view" checked={view === option} onChange={() => {
-                  window.history.pushState(null, '', tabHref(option === 'Guest' ? 'voice' : 'fleet', option));
+                  window.history.pushState(null, '', tabHref('voice', option));
                 }} />
                 {option}
               </label>)}
@@ -220,7 +220,9 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
           </div>}
 
           {tab === 'voice' && <section className="ops-panel ops-robot" aria-labelledby="voice-title">
-            <div className="ops-robot-heading"><h2 className="card-title" id="voice-title" style={{ margin: 0 }}>Guest request</h2></div>
+            <div className="ops-robot-heading">
+              <h2 className="card-title" id="voice-title" style={{ margin: 0 }}>{staff ? 'Staff commands' : 'Guest request'}</h2>
+            </div>
             <div className="ops-stats">
               <div className="field">
                 <label htmlFor="language">Language</label>
