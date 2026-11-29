@@ -104,6 +104,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
     const outcome = handleUtterance(effectiveText, {
       state: currentState.current,
       dispatch: apply,
+      staffMode: view === 'Staff',
       snapshot: snapshot.current,
       room: resume ? spokenRoom : room,
       send: sim ? (command: Cmd) => {
@@ -148,7 +149,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
     if (!hydrated) return;
     for (const order of currentState.current.orders) {
       const task = engine.tasks[order.id];
-      if (!task || order.phase === task.phase || order.phase === 'RECALLED') continue;
+      if (!task || order.phase === task.phase || order.phase === 'RECALLED' || order.phase === 'DONE') continue;
       apply({ type: 'UPDATE_ORDER', id: order.id, changes: { phase: task.phase } });
     }
   }
@@ -213,6 +214,10 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
             {offlineDemo && <span className="tag tag-outline">Offline demo mode</span>}
           </header>
           <div className="ops-section-head"><h1>{title}</h1></div>
+          {staff && <div className="ops-panel ops-notice">
+            <span className="tag tag-accent">Staff voice mode</span>
+            <span>Confirm a delivery, list pending orders, or check item stock by voice.</span>
+          </div>}
 
           {tab === 'voice' && <section className="ops-panel ops-robot" aria-labelledby="voice-title">
             <div className="ops-robot-heading"><h2 className="card-title" id="voice-title" style={{ margin: 0 }}>Guest request</h2></div>
@@ -249,7 +254,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
                   onClick={() => speak(reply.reply, reply.replyLang)}>Replay reply</button>}
               </div>
               <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
-                style={{ fontSize: '1.25rem', lineHeight: 1.5 }}>
+                style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
                 {reply?.reply}
               </div>
               {reply && !replyVoice && <small className="text-muted">
@@ -275,7 +280,8 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
             </div>
             <RobotViewport onReady={setSim} onState={updateRobot} style={{ height: 'min(65vh, 680px)' }} />
             {showActiveOrder && <div>Room {activeDelivery.room} · {displayItems(activeDelivery.items)}</div>}
-            {((staff && active.phase === 'COLLECTING') || (showActiveOrder && active.phase === 'ARRIVED')) &&
+            {activeDelivery?.phase !== 'DONE' &&
+              ((staff && active.phase === 'COLLECTING') || (showActiveOrder && active.phase === 'ARRIVED')) &&
               <button type="button" className="btn btn-secondary" onClick={() => sim?.confirm()}>
               {active.phase === 'COLLECTING' ? 'Confirm bin loaded' : 'Confirm items collected'}
             </button>}

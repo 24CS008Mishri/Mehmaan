@@ -5,7 +5,7 @@
  * Physics runs in a worker to keep the voice interface responsive.
  *
  * Protocol
- *   in : { type: 'cmd', cmd: Cmd }     dispatch / amend / recall / announce
+ *   in : { type: 'cmd', cmd: Cmd }     dispatch / amend / recall / complete / announce
  *        { type: 'confirm' }           the kiosk button: Bin loaded / collected
  *   out: { type: 'static', ... }       once: what to draw for every geom
  *        { type: 'frame', xpos, xmat, robot, camera }   ~30 Hz

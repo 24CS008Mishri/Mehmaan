@@ -108,13 +108,14 @@ export type Task = {
   task_id: string; room: string; items: string[]; priority: string; phase: Phase;
   dispatched_at: number | null; arrived_at: number | null; progress_m: number; eta_seconds: number;
   announced: boolean; reason: string | null;
-  _leg: boolean; _load?: string; _arr?: string; _arrT?: number; _park?: Phase; _restore?: boolean;
+  _leg: boolean; _load?: string; _arr?: string; _arrT?: number; _park?: Phase; _restore?: boolean; _complete?: boolean;
 };
 
 export type Cmd =
   | { cmd: 'dispatch'; task_id: string; room: string; items?: string[]; priority?: string }
   | { cmd: 'amend'; task_id: string; add?: string[]; remove?: string[]; new_room?: string }
   | { cmd: 'recall'; task_id: string; reason?: string }
+  | { cmd: 'complete'; task_id: string }
   | { cmd: 'announce'; task_id: string };
 
 export class Engine {
@@ -153,6 +154,17 @@ export class Engine {
       else if (t.phase === 'ARRIVED') { t.phase = 'RETURNING'; t._leg = false; delete t._arr; delete t._arrT; t._restore = true; }
       else return;
       t.reason = c.reason ?? null;
+    } else if (c.cmd === 'complete') {
+      if (!t) return;
+      t.announced = true;
+      if (t.phase === 'QUEUED') t.phase = 'DONE';
+      else if (t.phase === 'COLLECTING') {
+        t.phase = 'PARKING'; t._park = 'DONE'; t._restore = true; delete t._load;
+      } else if (t.phase === 'EN_ROUTE') {
+        t.phase = 'RETURNING'; t._leg = false;
+      } else if (t.phase === 'ARRIVED') {
+        t._complete = true;
+      }
     } else if (c.cmd === 'announce') {
       if (t) t.announced = true;
     }
@@ -230,12 +242,12 @@ export class Engine {
     } else if (step === 'room_opening') {
       if (!sim.hasRoomDoor(room) || sim.roomDoorFraction(room) >= 0.98) { sim.openDoor(); t._arrT = now; t._arr = 'cargo_open'; }
     } else if (step === 'cargo_open') {
-      if (confirmed || now - t._arrT! >= CARGO_HOLD_S) { sim.closeDoor(); t._arr = 'cargo_closing'; }
+      if (confirmed || t._complete || now - t._arrT! >= CARGO_HOLD_S) { sim.closeDoor(); t._arr = 'cargo_closing'; }
     } else if (step === 'cargo_closing') {
       if (sim.doorFraction() <= 0.05) { sim.setRoomDoor(room, false); t._arr = 'room_closing'; }
     } else if (step === 'room_closing' && sim.roomDoorFraction(room) <= 0.02) {
       sim.setCamera('follow');
-      delete t._arrT; delete t._arr; t.phase = 'RETURNING'; t._leg = false;
+      delete t._arrT; delete t._arr; delete t._complete; t.phase = 'RETURNING'; t._leg = false;
     }
   }
 }

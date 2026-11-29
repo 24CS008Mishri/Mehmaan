@@ -14,6 +14,7 @@ export type AgentAction = { type: 'store'; action: StoreAction } | { type: 'sim'
 export interface AgentContext {
   state: StoreState;
   dispatch: Dispatch<StoreAction>;
+  staffMode?: boolean;
   send?: SimHandle['send'];
   snapshot?: Pick<EngineState, 'tasks'>;
   room?: string;
@@ -109,6 +110,54 @@ const phaseLabels: Record<Phase, Record<ReplyLanguage, string>> = {
 const catalog = new Map(menu.map((item) => [item.id, item]));
 const amendable = ['QUEUED', 'COLLECTING', 'EN_ROUTE'];
 const recallable = [...amendable, 'ARRIVED'];
+
+const staffReplies = {
+  english: {
+    only: 'Switch to Staff mode to use that command.',
+    delivered: (room: Room) => `Order for room ${room} marked delivered.`,
+    empty: 'No pending orders.',
+    pending: 'Pending orders',
+    room: 'Room',
+    item: 'Which menu item should I check?',
+    stock: (name: string, quantity: number) => `${name}: ${quantity} in stock.`,
+  },
+  hindi: {
+    only: 'इस कमांड के लिए स्टाफ मोड चुनें।',
+    delivered: (room: Room) => `कमरा ${room} का ऑर्डर डिलीवर हो गया है।`,
+    empty: 'कोई ऑर्डर बाकी नहीं है।',
+    pending: 'बाकी ऑर्डर',
+    room: 'कमरा',
+    item: 'मेनू में किस सामान का स्टॉक देखना है?',
+    stock: (name: string, quantity: number) => `${name} का स्टॉक ${quantity} है।`,
+  },
+  gujarati: {
+    only: 'આ કમાન્ડ માટે સ્ટાફ મોડ પસંદ કરો.',
+    delivered: (room: Room) => `રૂમ ${room}નો ઓર્ડર પહોંચ્યો તરીકે નોંધ્યો છે.`,
+    empty: 'કોઈ ઓર્ડર બાકી નથી.',
+    pending: 'બાકી ઓર્ડર',
+    room: 'રૂમ',
+    item: 'મેનુની કઈ વસ્તુનો સ્ટોક તપાસું?',
+    stock: (name: string, quantity: number) => `${name}નો સ્ટોક ${quantity} છે.`,
+  },
+  hinglish: {
+    only: 'Is command ke liye Staff mode select kijiye.',
+    delivered: (room: Room) => `Room ${room} ka order delivered mark kar diya hai.`,
+    empty: 'Koi order pending nahi hai.',
+    pending: 'Pending orders',
+    room: 'Room',
+    item: 'Kis menu item ka stock check karoon?',
+    stock: (name: string, quantity: number) => `${name} ka stock ${quantity} hai.`,
+  },
+};
+
+function orderPhase(phase: string) {
+  return phase.toUpperCase().replaceAll(' ', '_');
+}
+
+function itemLabel(id: string, language: ReplyLanguage) {
+  const item = catalog.get(id);
+  return (language === 'hindi' ? item?.hindiName : language === 'hinglish' ? item?.aliases[0] : item?.englishName) ?? id;
+}
 
 function validRoom(value?: string): Room | undefined {
   return rooms.find((room) => room === value);
@@ -225,10 +274,14 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       const task = tasks.find((entry) =>
         entry.room === source &&
         (!eligible || eligible.includes(entry.phase)) &&
+        (!eligible || !ctx.state.orders.some((order) => order.id === entry.task_id && orderPhase(order.phase) === 'DONE')) &&
         (request.intent !== 'cancel' || request.items.every(({ id }) => entry.items.includes(id))),
       );
       if (!task) return result(copy.missing);
-      if (request.intent === 'status') return result(copy.status(phaseLabels[task.phase][replyLang]));
+      if (request.intent === 'status') {
+        const completed = ctx.state.orders.some((order) => order.id === task.task_id && orderPhase(order.phase) === 'DONE');
+        return result(copy.status(phaseLabels[completed ? 'DONE' : task.phase][replyLang]));
+      }
       if (request.intent === 'cancel') {
         if (!send({ cmd: 'recall', task_id: task.task_id })) return result(copy.unavailable);
         update({ type: 'UPDATE_ORDER', id: task.task_id, changes: { phase: 'RECALLED' } });
@@ -251,9 +304,44 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       if (!text.trim()) return result(copy.item);
       return escalate();
     case 'complaint':
+      return escalate();
     case 'staff_delivered':
     case 'staff_pending':
-    case 'staff_stock':
-      return escalate();
+    case 'staff_stock': {
+      const staff = staffReplies[replyLang];
+      if (!ctx.staffMode) return result(staff.only);
+      if (request.intent === 'staff_stock') {
+        if (!request.items.length) return result(staff.item);
+        return result(request.items.map(({ id }) => {
+          const item = catalog.get(id)!;
+          return staff.stock(itemLabel(id, replyLang), ctx.state.stock[id] ?? item.stock);
+        }).join(' '));
+      }
+
+      const pending = ctx.state.orders.filter((order) => recallable.includes(orderPhase(order.phase)));
+      if (request.intent === 'staff_pending') {
+        const matching = mentionedRooms.length ? pending.filter((order) => order.room === request.room) : pending;
+        if (mentionedRooms.length && !request.room) return result(copy.room);
+        if (!matching.length) return result(staff.empty);
+        const lines = matching.map((order) => {
+          const phase = orderPhase(order.phase) as Phase;
+          const items = order.items.map((id) => itemLabel(id, replyLang)).join(', ');
+          return `${staff.room} ${order.room}: ${items}, ${phaseLabels[phase][replyLang]}.`;
+        });
+        return result(`${staff.pending}:\n${lines.join('\n')}`);
+      }
+
+      if (!room) return result(copy.room);
+      const candidates = pending.filter((order) => order.room === room);
+      const order = candidates.find((entry) => ctx.snapshot?.tasks[entry.id]?.phase === 'ARRIVED') ??
+        candidates.find((entry) => {
+          const phase = ctx.snapshot?.tasks[entry.id]?.phase;
+          return phase === 'EN_ROUTE' || phase === 'COLLECTING';
+        }) ?? candidates[0];
+      if (!order) return result(copy.missing);
+      if (!send({ cmd: 'complete', task_id: order.id })) return result(copy.unavailable);
+      update({ type: 'UPDATE_ORDER', id: order.id, changes: { phase: 'DONE', eta: '—' } });
+      return result(staff.delivered(room));
+    }
   }
 }
