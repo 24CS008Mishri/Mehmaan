@@ -53,7 +53,18 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    el.appendChild(renderer.domElement);
+    const canvas = renderer.domElement;
+    Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('../workflows/robotics/physics.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      renderer.dispose();
+      setError('The simulation worker could not start');
+      setLoading(false);
+      return;
+    }
+    el.appendChild(canvas);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#15191f');
     scene.add(new THREE.AmbientLight(0xffffff, 0.55));
@@ -67,8 +78,9 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
     camera.lookAt(0, 0, 0);
 
     const resize = () => {
-      const w = el.clientWidth || 1, h = el.clientHeight || 1;
-      renderer.setSize(w, h);
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -81,7 +93,6 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
     let robot: Robot = { x: 0, y: 0, yawDeg: 0 };
     let cam: CamPose = { name: 'follow' };
 
-    const worker = new Worker(new URL('../workflows/robotics/physics.worker.ts', import.meta.url), { type: 'module' });
     worker.onerror = (event) => {
       setError(event.message || 'The simulation worker could not start');
       setLoading(false);
@@ -167,7 +178,7 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
         if (mesh?.material instanceof THREE.Material) mesh.material.dispose();
       }
       renderer.dispose();
-      el.removeChild(renderer.domElement);
+      canvas.remove();
     };
   }, []);
 

@@ -4,3 +4,5 @@ public/mujoco/
 *.tsbuildinfo
 .env*
 !.env.example
+AGENTS.md
+CLAUDE.md

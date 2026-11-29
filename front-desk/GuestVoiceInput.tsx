@@ -3,7 +3,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useVoice } from './useGuestVoice';
 
-type Mode = 'wispr' | 'browser';
+export type VoiceInputMode = 'wispr' | 'browser';
+export const voiceModeLabels: Record<VoiceInputMode, string> = { wispr: 'Wispr Flow', browser: 'Browser mic' };
 const MAX_LENGTH = 500;
 
 function WisprInput({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text: string) => void }) {
@@ -12,6 +13,7 @@ function WisprInput({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text
   const [draft, setDraft] = useState('');
   const [composing, setComposing] = useState(false);
   const composingNow = useRef(false);
+  useEffect(() => { textarea.current?.focus({ preventScroll: true }); }, []);
 
   function submit() {
     const text = currentText.current.trim();
@@ -19,7 +21,7 @@ function WisprInput({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text
     currentText.current = '';
     setDraft('');
     onSubmit(text);
-    textarea.current?.focus();
+    textarea.current?.focus({ preventScroll: true });
   }
 
   const submitOnIdle = useEffectEvent(submit);
@@ -38,7 +40,6 @@ function WisprInput({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text
         id="wispr-request"
         ref={textarea}
         className="input"
-        autoFocus
         rows={4}
         maxLength={MAX_LENGTH}
         value={draft}
@@ -95,34 +96,31 @@ function BrowserInput({ locale, disabled, onSubmit, onListening }: {
   </>;
 }
 
-export default function GuestVoiceInput({ locale, disabled, onSubmit, onListening }: {
+export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConfigured, disabled, onSubmit, onListening }: {
   locale: string;
+  mode: VoiceInputMode;
+  onModeChange: (mode: VoiceInputMode) => void;
+  sarvamConfigured: boolean;
   disabled: boolean;
   onSubmit: (text: string) => void;
   onListening: (listening: boolean) => void;
 }) {
-  const [mode, setMode] = useState<Mode>('wispr');
-
   return <>
     <div className="field">
       <label id="input-mode-label">Voice input mode</label>
-      <div className="seg" role="radiogroup" aria-labelledby="input-mode-label">
-        <label className="seg-opt">
-          <input type="radio" name="voice-mode" checked={mode === 'wispr'} onChange={() => setMode('wispr')} />
-          Wispr Flow
-        </label>
-        <label className="seg-opt">
-          <input type="radio" name="voice-mode" checked={mode === 'browser'} onChange={() => setMode('browser')} />
-          Browser mic
-        </label>
+      <div className="seg" role="radiogroup" aria-labelledby="input-mode-label" style={{ maxWidth: '100%', flexWrap: 'wrap' }}>
+        {(['wispr', 'browser'] as const).map((value) => <label className="seg-opt" key={value}>
+          <input type="radio" name="voice-mode" checked={mode === value} onChange={() => onModeChange(value)} />
+          {voiceModeLabels[value]}
+        </label>)}
         <label className="seg-opt text-muted" style={{ cursor: 'not-allowed' }}>
           <input type="radio" name="voice-mode" disabled />
-          Sarvam (key not set)
+          {sarvamConfigured ? 'Sarvam (unavailable)' : 'Sarvam (key not set)'}
         </label>
       </div>
     </div>
     {mode === 'wispr'
       ? <WisprInput disabled={disabled} onSubmit={onSubmit} />
-      : <BrowserInput locale={locale} disabled={disabled} onSubmit={onSubmit} onListening={onListening} />}
+      : <BrowserInput key={locale} locale={locale} disabled={disabled} onSubmit={onSubmit} onListening={onListening} />}
   </>;
 }
