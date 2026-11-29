@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { displayOrderItems, robotRoster } from '../lib/order-details';
 import { chargeForOrder } from '../lib/billing';
-import { needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
+import { dispatchQueue, needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
 import LiveRobotViewport from './LiveRobotViewport';
 import RobotSimulation from './RobotSimulation';
 import SimulationPlaceholder, { simulationHeight } from './SimulationPlaceholder';
@@ -38,7 +38,7 @@ function Handover({ order, fleet }: { order: Order; fleet: Fleet }) {
       onClick={() => fleet.release(order.id, robotId, id)}>Release assignment</button>
     {!loadConfirmed && <small className="text-muted">{binOpen ? 'Load the listed items before confirming.' : 'The robot is opening the bin.'}</small>}
   </div>;
-  if (order.phase === 'ARRIVED' && !order.collected) return <button type="button" className="btn btn-secondary"
+  if (order.phase === 'ARRIVED' && !order.collected && !assignment.handedOverBy) return <button type="button" className="btn btn-secondary"
     onClick={() => fleet.confirm(order.id, robotId, id, 'ARRIVED')}>Confirm items collected</button>;
   return null;
 }
@@ -79,9 +79,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
     return () => window.clearInterval(timer);
   }, []);
   const paymentPending = state.orders.filter((order) => chargeForOrder(state.billing, order.id)?.status === 'choice');
-  const waiting = state.orders.filter((order) => orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
-    chargeForOrder(state.billing, order.id)?.status !== 'choice')
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const waiting = dispatchQueue(state);
   const assigned = state.orders.filter((order) => order.assignment || needsRecovery(order));
   const available = robotRoster.filter(({ id }) => fleet.robots[id].handle &&
     !assigned.some(({ assignment }) => assignment?.robotId === id));
@@ -119,8 +117,6 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
           setNotice(`Room ${selected.room} assigned to ${available.find(({ id }) => id === choosingRobot)?.name}.`);
           setSelectedId('');
           setSelectedRobot('');
-        } else if (result === 'interrupted') {
-          setNotice('The robot did not confirm the assignment. Check Active assignments and recovery.');
         } else {
           setNotice('The assignment could not be made. Choose an available robot and try again.');
         }
@@ -162,11 +158,11 @@ export function FleetSimulations({ fleet }: { fleet: Fleet }) {
     if (error) return null;
     return <RobotSimulation key={`${id}:${generation}`} robotId={id}
       onReady={(handle) => fleet.ready(id, generation, handle)}
-      onState={(state) => fleet.update(id, generation, state)}
+      onState={(state, position) => fleet.update(id, generation, state, position)}
       onError={(message) => fleet.fail(id, generation, message)}
       onCommandError={(orderId, taskId) =>
         fleet.commandError(id, generation, orderId, taskId, 'The simulator rejected a delivery command.')}
-      onReleased={(orderId, taskId) => fleet.released(id, generation, orderId, taskId)} />;
+      onReleased={() => undefined} />;
   });
 }
 

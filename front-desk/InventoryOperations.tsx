@@ -19,7 +19,7 @@ const sold = (item: InventoryItem) => item.availability === 'active' && !item.qu
 const labels = { receive: 'Receive stock', wastage: 'Record wastage', correct: 'Correct count' } as const;
 const activityNames = {
   opening: 'Opening stock', receive: 'Stock received', wastage: 'Wastage recorded', correct: 'Count corrected',
-  price: 'Price changed', order: 'Reserved for order', return: 'Returned from cancellation',
+  price: 'Price changed', order: 'Reserved for order', return: 'Returned from cancellation', amendment: 'Order amended',
 };
 const qty = (quantity: number, unit: string) => `${quantity} ${quantity === 1 ? unit : unit + 's'}`;
 
@@ -36,7 +36,7 @@ function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: strin
   const { dispatch } = useStore();
   const [error, setError] = useState('');
   const [id] = useState(() => item?.id ?? `item-${crypto.randomUUID()}`);
-  return <form className="folio-flow" onSubmit={(event) => {
+  return <form className="folio-flow" onSubmit={async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (field: string) => String(data.get(field) ?? '').trim();
@@ -54,7 +54,7 @@ function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: strin
     };
     const action = item ? { kind: 'edit' as const, item: details, revision: item.revision, at: now() } :
       { kind: 'create' as const, item: details, quantity, at: now() };
-    if (dispatch({ type: 'INVENTORY', action })) {
+    if (await dispatch({ type: 'INVENTORY', action })) {
       setError('');
       onSaved(details.id);
     } else setError('Could not save the item. Check the fields and try again.');
@@ -96,14 +96,14 @@ function MovementForm({ item, initial, onSaved }: { item: InventoryItem; initial
   const movement = { kind, quantity: Number(amount) };
   const valid = amount !== '' && isWhole(movement.quantity) && (kind === 'correct' || movement.quantity > 0) &&
     isWhole(adjustedQuantity(item.quantity, movement));
-  return <form className="folio-flow" onSubmit={(event) => {
+  return <form className="folio-flow" onSubmit={async (event) => {
     event.preventDefault();
     if (!valid) return;
     if (inventoryFor(getState()).items[item.id]?.revision !== item.revision) {
       setError('Stock changed. Review the updated quantity before saving.');
       return;
     }
-    if (!dispatch({ type: 'INVENTORY', action: { kind: 'adjust', id: item.id, revision: item.revision, movement, reason, at: now(), source: 'Staff dashboard' } })) {
+    if (!await dispatch({ type: 'INVENTORY', action: { kind: 'adjust', id: item.id, revision: item.revision, movement, reason, at: now(), source: 'Staff dashboard' } })) {
       setError('Could not save the stock movement.');
       return;
     }
@@ -135,8 +135,8 @@ function ItemDrawer({ item, receiving, onClose }: { item: InventoryItem; receivi
   const inventory = inventoryFor(state);
   const canDelete = canDeleteItem(inventory, item.id, new Set(state.orders.flatMap(({ items }) => items)));
   const activity = inventory.activity.filter(({ itemId }) => itemId === item.id).slice().reverse();
-  function changeAvailability(availability: InventoryItem['availability']) {
-    if (dispatch({ type: 'INVENTORY', action: { kind: 'availability', id: item.id, revision: item.revision, availability } })) {
+  async function changeAvailability(availability: InventoryItem['availability']) {
+    if (await dispatch({ type: 'INVENTORY', action: { kind: 'availability', id: item.id, revision: item.revision, availability } })) {
       setNotice(availability === 'active' ? 'Item is available for sale.' : availability === 'paused' ? 'Sales paused.' : 'Item archived.');
     }
   }
@@ -165,8 +165,8 @@ function ItemDrawer({ item, receiving, onClose }: { item: InventoryItem; receivi
     {confirmDelete && canDelete && <div className="folio-flow">
       <p>Permanently delete {item.englishName}?</p>
       <div className="folio-choices">
-        <button type="button" className="btn folio-primary" onClick={() => {
-          if (dispatch({ type: 'INVENTORY', action: { kind: 'delete', id: item.id, revision: item.revision } })) onClose();
+        <button type="button" className="btn folio-primary" onClick={async () => {
+          if (await dispatch({ type: 'INVENTORY', action: { kind: 'delete', id: item.id, revision: item.revision } })) onClose();
         }}>Confirm permanent deletion</button>
         <button type="button" className="btn folio-secondary" onClick={() => setConfirmDelete(false)}>Keep item</button>
       </div>
@@ -210,7 +210,7 @@ function CreateVoicePreview({ item, transcript, onClose, onSaved }: {
   const [error, setError] = useState('');
   const id = useRef('');
   return <FolioDialog label="Create item preview" closeLabel="Cancel preview" onClose={onClose} ignoreRepeatedClicks>
-    <form className="folio-flow" onSubmit={(event) => {
+    <form className="folio-flow" onSubmit={async (event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const name = String(form.get('name') ?? '').trim();
@@ -218,7 +218,7 @@ function CreateVoicePreview({ item, transcript, onClose, onSaved }: {
       const quantity = Number(form.get('quantity'));
       if (!name || pricePaise === undefined || !isWhole(quantity)) return;
       id.current ||= `item-${crypto.randomUUID()}`;
-      if (dispatch({ type: 'INVENTORY', action: {
+      if (await dispatch({ type: 'INVENTORY', action: {
         kind: 'create', item: { ...defaultItemDetails, id: id.current, englishName: name, pricePaise, aliases: [] },
         quantity, at: now(), source: 'Staff voice',
       } })) {
@@ -283,16 +283,16 @@ function ChangeVoicePreview({ command, transcript, onClose, onSaved }: {
         {movement && movement.kind !== 'receive' && <label className="field">Reason<input className="input" value={reason}
           onChange={(event) => setReason(event.target.value)} maxLength={160} /></label>}
         {stale && <div className="folio-flow"><p role="status">The item changed. Refresh the preview to see the latest count and price.</p>
-          <button type="button" className="btn folio-secondary" onClick={() => { setTarget(latest); setError(''); }}>Refresh preview</button></div>}
+          <button type="button" className="btn folio-secondary" onClick={async () => { setTarget(latest); setError(''); }}>Refresh preview</button></div>}
         {!latest || latest.availability === 'archived' ? <p role="status">This item is unavailable for inventory changes.</p> : null}
         {adjustedQuantity(target.quantity, movement) < 0 && <p role="alert">This would take stock below zero.</p>}
-        <button type="button" className="btn folio-primary" disabled={!valid} onClick={() => {
+        <button type="button" className="btn folio-primary" disabled={!valid} onClick={async () => {
           const current = inventoryFor(getState()).items[target.id];
           if (!current || current.revision !== target.revision) {
             setError('The item changed. Review a refreshed preview before confirming.');
             return;
           }
-          if (dispatch({ type: 'INVENTORY', action: {
+          if (await dispatch({ type: 'INVENTORY', action: {
             kind: 'adjust', id: target.id, revision: target.revision, movement, pricePaise, reason, at: now(), source: 'Staff voice',
           } })) {
             onSaved(`Recorded the change for ${target.englishName}.`);

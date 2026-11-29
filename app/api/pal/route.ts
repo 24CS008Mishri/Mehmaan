@@ -1,0 +1,264 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { currentStay } from '../../../lib/billing';
+import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForRequest, viewState } from '../../../lib/pal/access';
+import { applyTurn } from '../../../lib/pal/conversation';
+import { noStore, type LiveDiagnostic } from '../../../lib/pal/contracts';
+import { inDemo, withDatabase, type RecordState, type Session } from '../../../lib/pal/database';
+import { createTavusClient, liveAvailable, TavusRequestError, TavusStartError } from '../../../lib/pal/provider';
+import { requestBody } from '../../../lib/pal/validation';
+import { interpretLanguage, translateReply, understandDispatch, understandGuestOrder, understandGuestWrapUp, understandInventory } from '../../../lib/pal/language';
+import { dispatchSpeech } from '../../../lib/pal/dispatch-speech';
+import { fleetMissions, localFleetOwner, updateLocalFleet } from '../../../lib/pal/local-fleet';
+import { tavusLanguage } from '../../../lib/voice/languages';
+
+export const runtime = 'nodejs';
+const json = (body: object, status = 200) => Response.json(body, { status, headers: noStore });
+const unauthorized = () => json({ error: 'Your demo session changed. Refresh and try again.' }, 401);
+function liveProblem(diagnostic: LiveDiagnostic, status: number, cleanupRequired = false) {
+  console.warn('[Mehmaan PAL]', diagnostic.stage, diagnostic.status ?? 'no HTTP status', diagnostic.message);
+  return json({ diagnostic, error: diagnostic.message, cleanupRequired }, status);
+}
+const liveAuthProblem = (status: number, message: string, cleanupRequired = false) =>
+  liveProblem({ stage: 'app-authorization', status, message }, status, cleanupRequired);
+const sessionKey = (request: Request) => {
+  const token = request.headers.get('cookie')?.match(/(?:^|;\s*)mehmaan_pal=([A-Za-z0-9_-]{43})(?:;|$)/u)?.[1];
+  return token && digest(token);
+};
+const view = (doc: RecordState, session: Session) => ({
+  state: viewState(doc.state, session.actor), revision: doc.revision, actor: session.actor,
+  live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo: true,
+});
+const SESSION_SECONDS = 12 * 3600;
+function cookie(request: Request, token: string, maxAge: number) {
+  const secure = new URL(request.url).protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function newSession(doc: RecordState, key: string, role: Session['actor']['role'], previous?: Session): Session {
+  const actor = role === 'guest'
+    ? { role, room: LOCAL_DEMO_ROOM, stayId: currentStay(doc.state.billing, LOCAL_DEMO_ROOM).id }
+    : { role };
+  const session: Session = {
+    actor: { ...actor, id: randomUUID() }, expiresAt: previous?.expiresAt ?? Date.now() + SESSION_SECONDS * 1000,
+    conversation: { receipts: [], turns: {} }, writes: {}, localDemo: true,
+    fleetSession: previous?.fleetSession ?? randomUUID(), lastStart: previous?.lastStart,
+  };
+  doc.sessions[key] = session;
+  return session;
+}
+
+async function endLive(session?: Session) {
+  if (session?.live && mode() === 'live') {
+    await createTavusClient(session.actor.role).end(session.live.id).catch(() => undefined);
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const existing = sessionKey(request);
+    if (existing) {
+      const resumed = await inDemo(existing, () => withDatabase((doc) => {
+        const saved = doc.sessions[existing];
+        if (!saved || saved.expiresAt <= Date.now()) return;
+        const session = sessionForRequest(doc, existing, request);
+        return session && view(doc, session);
+      }, false));
+      if (resumed) return json(resumed);
+      const rotated = await inDemo(existing, () => withDatabase((doc) => {
+        const saved = doc.sessions[existing];
+        if (!saved || saved.expiresAt <= Date.now()) return;
+        return { data: view(doc, newSession(doc, existing, 'guest', saved)), saved };
+      }));
+      if (rotated) {
+        await endLive(rotated.saved);
+        return json(rotated.data);
+      }
+    }
+    const token = randomBytes(32).toString('base64url');
+    const key = digest(token);
+    const data = await inDemo(key, () => withDatabase((doc) => view(doc, newSession(doc, key, 'guest'))), true);
+    const response = json(data);
+    response.headers.set('Set-Cookie', cookie(request, token, SESSION_SECONDS));
+    return response;
+  } catch { return json({ error: 'The hotel database is unavailable.' }, 503); }
+}
+
+export async function POST(request: Request) {
+  const origin = request.headers.get('origin');
+  if (!request.headers.get('content-type')?.startsWith('application/json') ||
+      request.headers.get('sec-fetch-site') === 'cross-site' ||
+      (origin && origin !== new URL(request.url).origin &&
+        origin !== `${new URL(request.url).protocol}//${request.headers.get('host')}`)) return json({ error: 'Invalid request.' }, 400);
+  const raw = await request.text();
+  if (raw.length > 50_000) return json({ error: 'Invalid request.' }, 400);
+  const body = requestBody.safeParse(await Promise.resolve().then(() => JSON.parse(raw)).catch(() => null));
+  if (!body.success) return json({ error: 'Invalid request.' }, 400);
+  const command = body.data;
+  const key = sessionKey(request);
+  if (!key) return command.op === 'live-start' ? liveAuthProblem(401, 'Refresh to restore your demo session.') : unauthorized();
+  return inDemo(key, async () => {
+    try {
+      if (command.op === 'local-role') {
+        const { response, previous } = await withDatabase((doc) => {
+          const old = sessionForRequest(doc, key, request);
+          if (!old) return { response: unauthorized() };
+          if (old.actor.role === command.role) return { response: json(view(doc, old)) };
+          return { response: json(view(doc, newSession(doc, key, command.role, old))), previous: old };
+        });
+        await endLive(previous);
+        return response;
+      }
+      if (command.op === 'local-fleet') {
+        return await withDatabase((doc) => {
+          const session = sessionForRequest(doc, key, request);
+          const owner = session && localFleetOwner(session, request);
+          if (!owner) return unauthorized();
+          updateLocalFleet(doc, owner, command.action, command.close);
+          return json({ missions: command.action || command.close ? [] : fleetMissions(doc, owner) });
+        }, Boolean(command.action || command.close));
+      }
+      if (command.op === 'live-end') {
+        const active = await withDatabase((doc) => {
+          const session = sessionForRequest(doc, key, request);
+          if (!session) return;
+          session.liveStarting = undefined;
+          return { live: session.live, role: session.actor.role };
+        });
+        if (!active) return liveAuthProblem(401, 'Reopen the PAL to restore your local session.');
+        if (active.live && mode() === 'live') {
+          try { await createTavusClient(active.role).end(active.live.id); }
+          catch (error) {
+            return liveProblem({ stage: 'room-cleanup', status: error instanceof TavusRequestError ? error.status : undefined,
+              message: 'The previous room is still being closed. Retry room cleanup before starting another call.' }, 502, true);
+          }
+          await withDatabase((doc) => {
+            const session = sessionForRequest(doc, key, request);
+            if (session && session.live?.id === active.live?.id) session.live = undefined;
+          });
+        }
+        return json({ ended: true });
+      }
+      if (command.op === 'live-start') {
+        if (mode() !== 'live') return liveAuthProblem(403, 'Switch the server to live mode before starting video.');
+        if (command.locale && !tavusLanguage(command.locale)) {
+          return liveAuthProblem(422, 'Tavus video does not support the selected language. Continue by audio or choose a video language.');
+        }
+        const reservation = await withDatabase((doc) => {
+          const session = sessionForRequest(doc, key, request);
+          const time = Date.now();
+          if (!session) return { status: 401, message: 'Reopen the PAL to restore your local session.' };
+          if (!liveAvailable(session.actor.role)) return { status: 409, message: 'Check the Tavus key and PAL ID configured for this role.' };
+          if (session.live && session.live.expiresAt > time) {
+            return { status: 409, message: 'This session already has an open room. Close it before starting another call.', cleanupRequired: true };
+          }
+          if (Object.values(doc.sessions).some((other) => other.actor.role === session.actor.role &&
+              ((other.live?.expiresAt ?? 0) > time || (other.liveStarting ?? 0) > time))) {
+            return { status: 409, message: 'End the existing call for this role or wait for it to close.' };
+          }
+          if ((session.lastStart ?? 0) + 30_000 > time) {
+            return { status: 429, message: 'Wait 30 seconds from the last start attempt before trying again.' };
+          }
+          session.lastStart = time;
+          session.liveStarting = time + 25_000;
+          return { actor: session.actor, stamp: time };
+        });
+        if (!reservation.actor) return liveAuthProblem(reservation.status, reservation.message, reservation.cleanupRequired);
+        const client = createTavusClient(reservation.actor.role);
+        let created: Awaited<ReturnType<typeof client.start>> | undefined;
+        try {
+          const { session: roomSession, room } = created = await client.start(command.locale);
+          const saved = await withDatabase((doc) => {
+            const session = sessionForRequest(doc, key, request);
+            if (!session || session.lastStart !== reservation.stamp || !session.liveStarting) return false;
+            session.liveStarting = undefined;
+            session.live = roomSession;
+            return true;
+          });
+          if (saved) return json({ room });
+          throw new TavusStartError({ stage: 'app-authorization', status: 409,
+            message: 'The session changed while connecting. Open the correct role and try again.' });
+        } catch (error) {
+          let unresolvedRoom = error instanceof TavusStartError ? error.unresolvedRoom : undefined;
+          if (created) {
+            try { await client.end(created.session.id); }
+            catch { unresolvedRoom = created.session; }
+          }
+          await withDatabase((doc) => {
+            const session = sessionForRequest(doc, key, request);
+            if (session?.lastStart !== reservation.stamp) return;
+            session.liveStarting = undefined;
+            if (unresolvedRoom) session.live = unresolvedRoom;
+          }).catch(() => undefined);
+          const diagnostic: LiveDiagnostic = error instanceof TavusStartError ? error.diagnostic :
+            { stage: 'app-authorization', status: 503, message: 'The hotel server could not save the session. Reload the app.' };
+          return liveProblem(diagnostic, diagnostic.stage === 'app-authorization' ? diagnostic.status ?? 503 : 502, Boolean(unresolvedRoom));
+        }
+      }
+      const started = performance.now();
+      const interpretation = command.op === 'turn' ? await interpretLanguage(key, command.turn, request) : undefined;
+      const dispatchText = command.op === 'turn' ? interpretation ?? command.turn.transcript : undefined;
+      const dispatch = dispatchText ? dispatchSpeech(dispatchText) : undefined;
+      const [hint, guestHint, dispatchHint, wrapUp] = command.op === 'turn' && command.turn.transcript ? await Promise.all([
+        dispatchText && !dispatch?.assign && !dispatch?.query && !dispatch?.inferIntent
+          ? understandInventory(key, dispatchText, request) : undefined,
+        understandGuestOrder(key, command.turn, request, interpretation),
+        dispatchText ? understandDispatch(key, dispatchText, request) : undefined,
+        understandGuestWrapUp(key, command.turn, request, interpretation),
+      ]) : [];
+      const interpreted = performance.now();
+      if (request.signal.aborted) return json({ error: 'Request ended.' }, 499);
+      const response = await withDatabase((doc) => {
+        const session = sessionForRequest(doc, key, request);
+        if (!session) return;
+        if (command.op === 'manual') {
+          const applied = session.writes[command.requestId];
+          if (applied !== undefined) return { body: { applied, ...view(doc, session) } };
+          const next = runAction(doc.state, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
+          const changed = next !== doc.state;
+          if (changed) { doc.state = next; doc.revision++; }
+          session.writes[command.requestId] = changed;
+          return { body: { applied: changed, ...view(doc, session) } };
+        }
+        const activeLive = command.video && mode() === 'live' && session.live && session.live.expiresAt > Date.now()
+          ? session.live : undefined;
+        if (command.turn.welcome && activeLive?.welcomeTurnId && activeLive.welcomeTurnId !== command.turn.turnId) {
+          return { body: { result: { spoken: '', status: 'reply' as const, receipts: [] }, ...view(doc, session) } };
+        }
+        if (command.turn.welcome && activeLive) activeLive.welcomeTurnId = command.turn.turnId;
+        const turn = command.turn.welcome && activeLive ? { ...command.turn, newConversation: true as const } : command.turn;
+        const { state, result } = applyTurn(doc.state, session.actor, session.conversation, turn, {
+          hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request),
+        });
+        if (doc.state !== state) { doc.state = state; doc.revision++; }
+        const live = result.spoken && activeLive && !activeLive.echoed.includes(turn.turnId) ? activeLive : undefined;
+        if (live) live.echoed.push(command.turn.turnId);
+        return { body: { result, ...view(doc, session) }, live, role: session.actor.role };
+      });
+      if (!response) return unauthorized();
+      const committed = performance.now();
+      if (command.op === 'turn' && 'result' in response.body && response.body.result?.spoken) {
+        const translated = await translateReply(response.body.result, command.turn.locale, request.signal);
+        if (translated !== response.body.result) {
+          const original = response.body.result;
+          response.body.result = translated;
+          await withDatabase((doc) => {
+            const conversation = sessionForRequest(doc, key, request)?.conversation;
+            if (!conversation?.turns[command.turn.turnId]) return;
+            conversation.turns[command.turn.turnId] = translated;
+            if (JSON.stringify(conversation.last) === JSON.stringify(original)) conversation.last = translated;
+          }).catch(() => undefined);
+        }
+      }
+      if ('live' in response && response.live && response.role && response.body.result?.spoken) {
+        try { await createTavusClient(response.role).speak(response.live.id, response.body.result.spoken); }
+        catch { return json({ ...response.body, videoFailed: true }); }
+      }
+      const reply = json(response.body);
+      reply.headers.set('Server-Timing', `interpretation;dur=${(interpreted - started).toFixed(1)}, business;dur=${(committed - interpreted).toFixed(1)}, localization;dur=${(performance.now() - committed).toFixed(1)}`);
+      return reply;
+    } catch {
+      if (command.op === 'live-start') return liveAuthProblem(503, 'The hotel session is unavailable. Reload the app.');
+      return json({ error: 'The hotel database or service is unavailable.' }, 503);
+    }
+  });
+}

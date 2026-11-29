@@ -8,24 +8,33 @@
     "prebuild": "node tooling/install-physics-assets.mjs",
     "build": "next build --webpack",
     "start": "next start",
+    "test:pal": "vitest run lib/pal/pal.test.ts front-desk/manual-recognition.test.ts",
+    "verify:pal": "node tooling/verify-pal-demo.mjs",
+    "verify:talk": "node tooling/verify-talk.mjs",
+    "verify:live": "node tooling/verify-live-call.mjs",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@daily-co/daily-js": "^0.95.0",
     "@mujoco/mujoco": "3.14.0",
     "next": "16.3.4",
+    "pg": "^8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "three": "0.186.0"
+    "three": "0.186.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "0.186.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.4",
+    "playwright-core": "^1.65.1",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "vitest": "^4.1.12"

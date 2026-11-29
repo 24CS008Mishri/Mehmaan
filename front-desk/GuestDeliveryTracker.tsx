@@ -1,44 +1,29 @@
 'use client';
 
-import { useState } from 'react';
 import { acceptsGuestFrame, deliveryScope, guestOrders, guestOrderStatus } from '../lib/guest-tracking';
 import { displayOrderItems } from '../lib/order-details';
 import { useStore } from '../lib/store';
-import { rooms } from '../workflows/guest-data/property-guide';
+import routes from '../public/hotel-world/room-routes.json';
 import LiveRobotViewport from './LiveRobotViewport';
 import { simulationHeight } from './SimulationPlaceholder';
 import type { useFleet } from './useFleet';
 
-export default function GuestDeliveryTracker({ fleet, room, orderId, onRoomChange, onOrderChange }: {
+export default function GuestDeliveryTracker({ fleet, room, orderId, onOrderChange }: {
   fleet: ReturnType<typeof useFleet>;
   room: string;
   orderId: string | null;
-  onRoomChange: (room: string) => void;
   onOrderChange: (orderId: string) => void;
 }) {
   const { state, hydrated, getState } = useStore();
-  const [editingRoom, setEditingRoom] = useState(false);
   const orders = guestOrders(state.orders, room, state.billing);
   const order = orders.find(({ id }) => id === orderId) ?? orders[0];
-  const scope = order && deliveryScope(order, order.room);
-  const source = scope && fleet.robots[scope.robotId]?.handle;
+  const scope = order && deliveryScope(order, room);
+  const source = scope && fleet.deliverySource(scope.orderId, scope.robotId, scope.taskId);
 
   return <section className="ops-panel ops-robot" aria-label="Delivery tracker">
     <div className="ops-stats">
       <div className="field">
-        {!room || editingRoom ? <>
-          <label htmlFor="tracking-room">Your room</label>
-          <select className="input" id="tracking-room" value={room} onChange={(event) => {
-            onRoomChange(event.target.value);
-            setEditingRoom(false);
-          }}>
-            <option value="">Choose your room</option>
-            {rooms.map((value) => <option key={value}>{value}</option>)}
-          </select>
-        </> : <div className="ops-delivery-actions">
-          <span>Your room {room}</span>
-          <button className="btn btn-secondary" type="button" onClick={() => setEditingRoom(true)}>Change room</button>
-        </div>}
+        <span>Your room {room}</span>
       </div>
       {hydrated && orders.length > 1 && <div className="field">
         <label htmlFor="tracking-order">Order to track</label>
@@ -63,7 +48,17 @@ export default function GuestDeliveryTracker({ fleet, room, orderId, onRoomChang
         }}
         style={{ height: simulationHeight }} />
     </>}
-    {hydrated && scope && order?.phase === 'ARRIVED' && !order.collected && <button type="button" className="btn btn-secondary"
+    {hydrated && scope && !source && order?.assignment && <div className="ops-robot">
+      <h2 className="card-title">Your delivery robot</h2>
+      {order.assignment.position && <svg viewBox="-0.6 -0.6 5 3.5" className="pal-route" role="img" aria-label="Last reported position of your assigned robot">
+        <polyline points={routes[scope.room as keyof typeof routes]?.map((point) => point.join(',')).join(' ')}
+          fill="none" stroke="#b5945a" strokeWidth=".06" strokeDasharray=".12 .08" />
+        <circle cx={order.assignment.position.x} cy={order.assignment.position.y} r=".13" fill="#41346a" />
+      </svg>}
+      <p>{order.phase === 'RETURNING' ? 'Returning to the desk' : order.phase === 'PARKING' ? 'Parking at the desk' :
+        order.assignment.position ? 'Latest reported position' : 'Waiting for the simulator to report a position'}</p>
+    </div>}
+    {hydrated && scope && order?.phase === 'ARRIVED' && !order.collected && !order.assignment?.handedOverBy && <button type="button" className="btn btn-secondary"
       onClick={() => fleet.confirm(scope.orderId, scope.robotId, scope.taskId, 'ARRIVED')}>Confirm items collected</button>}
   </section>;
 }

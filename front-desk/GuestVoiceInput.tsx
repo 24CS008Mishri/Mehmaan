@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useVoice } from './useGuestVoice';
 import SarvamVoiceInput from './SarvamVoiceInput';
 import ManualSarvamInput from './ManualSarvamInput';
-import { emptyCapture, manualRecognition, type Recognition } from './manual-recognition';
+import { browserRecognition, emptyCapture, manualRecognition } from './manual-recognition';
+import TalkMic from './TalkMic';
+import { endOfTurnDelay, type TurnCaptureOptions } from './turn-end';
 
 export type VoiceInputMode = 'wispr' | 'browser' | 'sarvam';
 export const voiceModeLabels: Record<VoiceInputMode, string> = { wispr: 'Wispr Flow', browser: 'Browser mic', sarvam: 'Sarvam' };
@@ -69,30 +71,61 @@ function WisprInput({ disabled, onSubmit, manual = false, label = 'Speak with Wi
   );
 }
 
-function ManualBrowserInput({ locale, disabled, onSubmit, onListening }: {
+export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece, speaking, onBeforeStart, onCaption,
+  handsFree, autoStart, awaitingConfirmation }: {
   locale: string; disabled: boolean; onSubmit: (text: string) => void; onListening: (value: boolean) => void;
-}) {
+  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: () => false | void;
+  onCaption?: (text: string) => void;
+} & TurnCaptureOptions) {
   const [capture, setCapture] = useState(emptyCapture);
   const controller = useRef<ReturnType<typeof manualRecognition> | undefined>(undefined);
   const latest = useRef(onSubmit);
   useEffect(() => { latest.current = onSubmit; }, [onSubmit]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controls = manualRecognition({
       locale, change: setCapture, submit: (text) => latest.current(text),
-      create: () => {
-        const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
-        const Recognize = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-        return Recognize ? new Recognize() : undefined;
-      },
+      create: browserRecognition, preserveUnfinalized: !handsFree,
     });
     controller.current = controls;
     return () => { controller.current = undefined; controls.cancel(); };
-  }, [locale]);
-  useEffect(() => { onListening(capture.phase === 'listening'); }, [capture.phase, onListening]);
+  }, [locale, handsFree]);
+  useEffect(() => { onListening(capture.phase === 'listening' || capture.phase === 'starting' || capture.phase === 'finishing'); }, [capture.phase, onListening]);
   useEffect(() => () => onListening(false), [onListening]);
+  useEffect(() => {
+    onCaption?.([capture.final, capture.interim].filter(Boolean).join(' ').slice(0, MAX_LENGTH));
+  }, [capture.final, capture.interim, onCaption]);
+  const resume = useEffectEvent(() => {
+    if (disabled) return;
+    if (onBeforeStart?.() === false) return;
+    controller.current?.start();
+  });
+  useEffect(() => { if (autoStart) resume(); }, [autoStart]);
+  useEffect(() => {
+    const words = [capture.final, capture.interim].filter(Boolean).join(' ');
+    if (!handsFree || disabled || !words || !['starting', 'listening'].includes(capture.phase)) return;
+    const timer = window.setTimeout(() => controller.current?.done(true),
+      endOfTurnDelay(words, Boolean(capture.final && !capture.interim), Boolean(awaitingConfirmation)));
+    return () => window.clearTimeout(timer);
+  }, [handsFree, disabled, capture.phase, capture.final, capture.interim, awaitingConfirmation]);
 
+  const active = capture.phase === 'listening' || capture.phase === 'starting';
   return <>
-    <div className="folio-choices">
+    {centerpiece ? <>
+      <TalkMic phase={active ? 'recording' : disabled || capture.phase === 'finishing' ? 'processing' : speaking ? 'speaking' : 'ready'}
+        label={active ? 'Done speaking' : disabled || capture.phase === 'finishing' ? 'Processing…' :
+          capture.phase === 'paused' ? 'Continue speaking' : 'Tap to speak'}
+        status={active ? 'Listening · pause whenever you need to' : disabled || capture.phase === 'finishing' ? `${assistant} is processing` :
+          speaking ? `${assistant} is speaking` : 'Speak in your own language'}
+        disabled={disabled || capture.phase === 'finishing'} onClick={() => {
+          if (active) controller.current?.done();
+          else if (onBeforeStart?.() !== false) controller.current?.start();
+        }} />
+      {capture.phase !== 'idle' && <div className="talk-alternatives">
+        {capture.phase === 'paused' && (capture.final || capture.interim) &&
+          <button type="button" onClick={() => controller.current?.done()}>Use this text</button>}
+        <button type="button" onClick={() => controller.current?.cancel()}>Cancel recording</button>
+      </div>}
+    </> : <div className="folio-choices">
       {capture.phase === 'idle' ? <button type="button" className="btn folio-primary" disabled={disabled}
         onClick={() => controller.current?.start()}>Speak</button> : <>
         {capture.phase === 'paused' ? <>
@@ -103,15 +136,15 @@ function ManualBrowserInput({ locale, disabled, onSubmit, onListening }: {
           onClick={() => controller.current?.done()}>Done speaking</button>}
         <button type="button" className="btn folio-secondary" onClick={() => controller.current?.cancel()}>Cancel recording</button>
       </>}
-    </div>
+    </div>}
     {capture.phase !== 'idle' && <div className="inventory-preview" aria-label="Live transcript">
       <small role="status">{capture.phase === 'listening' ? 'Microphone active' :
         capture.phase === 'starting' ? 'Connecting microphone…' :
           capture.phase === 'finishing' ? 'Finishing capture…' : 'Microphone inactive'}</small>
-      <p>{capture.final}{capture.interim && <em> {capture.interim}</em>}</p>
+      {!onCaption && <p>{capture.final}{capture.interim && <em> {capture.interim}</em>}</p>}
       {capture.error && <p role="status">{capture.error}</p>}
     </div>}
-    <WisprInput manual label="Type an inventory instruction" disabled={disabled || capture.phase !== 'idle'} onSubmit={onSubmit} />
+    {!centerpiece && <WisprInput manual label="Type an inventory instruction" disabled={disabled || capture.phase !== 'idle'} onSubmit={onSubmit} />}
   </>;
 }
 

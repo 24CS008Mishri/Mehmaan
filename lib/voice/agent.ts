@@ -4,7 +4,7 @@ import type { Cmd, Phase } from '../../workflows/robotics/delivery-controller';
 import { itemQuantities, validRoom } from '../order-details';
 import { belongsToStay, chargeForOrder, currentStay, formatINR } from '../billing';
 import { inventoryFor, isWhole, orderCatalog, type Inventory, type InventoryItem } from '../inventory';
-import { needsRecovery, orderPhase, type Assignment, type Order, type Stock, type StoreAction, type StoreState } from '../store';
+import { needsRecovery, orderPhase, type Assignment, type Order, type Stock, type StoreAction, type StoreState } from '../operations';
 import { interpretUtterance, type ParsedRequest } from './parse';
 import { isUrgentEscalation, offlineEnglishTranslation } from './escalation-phrases';
 

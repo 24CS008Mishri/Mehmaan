@@ -1,7 +1,7 @@
 const airConditioning = /\ba\s*c\b|\bair condition(?:er|ing)\b|ए\s*सी|એ\s*સી/u;
 const geyser = /\b(?:geyser|water heater|gijar)\b|गीज़र|गीजर|गीजऱ|ગીઝર|ગિઝર/u;
 const noWater = /\b(?:no (?:running |hot )?water(?! bottles?\b)|water (?:isnt|is not) (?:running|coming)|paa?ni (?:nahi|nahin) (?:aa|hai|aata)|paa?ni (?:nathi|aavtu nathi|bandh))\b|पानी\s*(?:नहीं|नही|बंद)|પાણી\s*(?:નથી|આવતું નથી|બંધ)/u;
-const fault = /\b(?:broken|not working|kharab|band|bandh|kaam nahi|chaltu nathi|thanda nahi)\b|खराब|काम नहीं|चल नहीं|बंद|ठंडा नहीं|ખરાબ|કામ નથી|ચાલતું નથી|બંધ|ઠંડું નથી/u;
+const fault = /\b(?:broken|not working|kharab|band|bandh|kaam nahi|chaltu nathi|thanda nahi|tapak\w*|leak\w*)\b|खराब|काम नहीं|चल नहीं|बंद|ठंडा नहीं|टपक|ખરાબ|કામ નથી|ચાલતું નથી|બંધ|ઠંડું નથી|ટપક/u;
 
 const offlinePhrases: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:breakfast|nashta|nasto) (?:kab|kyare|kitne baje)\b|नाश्ता.*(?:कब|कितने बजे)|નાસ્તો.*(?:ક્યારે|કેટલા વાગ્યે)/u, 'What time is breakfast?'],

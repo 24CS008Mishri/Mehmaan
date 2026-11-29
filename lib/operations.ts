@@ -1,0 +1,310 @@
+import { catalogId, robotRoster, roomEta, validRoom } from './order-details';
+import type { Phase } from '../workflows/robotics/delivery-controller';
+import {
+  addOrderCharge, applyBilling, chargeForOrder, currentStay, voidUnpaidCharge,
+  type BillLine, type Billing, type BillingAction,
+} from './billing';
+import { amendOrderStock, inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
+
+export interface Assignment {
+  id: string;
+  robotId: string;
+  phase: Phase;
+  progress: number;
+  binOpen?: boolean;
+  loadConfirmed?: boolean;
+  interrupted?: boolean;
+  owner?: string;
+  loadedBy?: string;
+  handedOverBy?: string;
+  position?: { x: number; y: number; yawDeg: number };
+}
+
+export interface Order {
+  id: string;
+  room: string;
+  items: string[];
+  total: number;
+  phase: string;
+  eta: string;
+  createdAt: string;
+  assignment?: Assignment;
+  stockReserved?: boolean;
+  loaded?: boolean;
+  collected?: boolean;
+  stayId?: string;
+  stayRoom?: string;
+  lines?: BillLine[];
+  loadedBy?: string;
+  handedOverBy?: string;
+}
+
+export interface Escalation {
+  id?: string;
+  stayId?: string;
+  originalText: string;
+  englishTranslation: string;
+  room: string;
+  urgency: string;
+  status: string;
+  createdAt: string;
+}
+
+export type Stock = Record<string, number>;
+
+export interface StoreState {
+  orders: Order[];
+  escalations: Escalation[];
+  stock: Stock; // Legacy saved counts used only when migrating.
+  inventory?: Inventory;
+  billing?: Billing;
+}
+
+export type StoreAction =
+  | { type: 'PLACE_ORDER'; order: Order; expectedLines?: BillLine[] }
+  | { type: 'AMEND_ORDER'; id: string; items: string[]; expectedLines: BillLine[]; at: string }
+  | { type: 'INVENTORY'; action: InventoryAction }
+  | { type: 'BILLING'; action: BillingAction }
+  | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string; owner?: string }
+  | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION' | 'CONFIRM_HANDOVER'; id: string; missionId: string; actor?: string }
+  | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean; position?: Assignment['position'] }
+  | { type: 'RECOVER_ORDER'; id: string; delivered?: boolean }
+  | { type: 'CANCEL_ORDER'; id: string; at?: string }
+  | { type: 'CHANGE_ROOM'; id: string; room: string }
+  | { type: 'ADD_ESCALATION'; escalation: Escalation }
+  | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
+  | { type: 'RESET_DEMO' };
+
+export function createDemoState(): StoreState {
+  return {
+    orders: [
+      {
+        id: 'demo-order-1',
+        room: '1002',
+        items: ['Chai', 'Water bottle'],
+        total: 45,
+        phase: 'Queued',
+        eta: '8 min',
+        createdAt: '2026-01-01T04:30:00.000Z',
+      },
+      {
+        id: 'demo-order-2',
+        room: '2013',
+        items: ['Paneer sandwich'],
+        total: 110,
+        phase: 'En route',
+        eta: '3 min',
+        createdAt: '2026-01-01T04:25:00.000Z',
+      },
+      {
+        id: 'demo-order-3',
+        room: '3014',
+        items: ['Extra blanket', 'Towel'],
+        total: 0,
+        phase: 'Delivered',
+        eta: '—',
+        createdAt: '2026-01-01T04:15:00.000Z',
+      },
+    ],
+    escalations: [
+      {
+        originalText: 'कमरे का एसी काम नहीं कर रहा है।',
+        englishTranslation: 'The air conditioner in the room is not working.',
+        room: '3005',
+        urgency: 'High',
+        status: 'Open',
+        createdAt: '2026-01-01T04:35:00.000Z',
+      },
+    ],
+    stock: {
+      chai: 40,
+      'water-bottle': 60,
+      'paneer-sandwich': 12,
+      'extra-blanket': 8,
+      towel: 24,
+    },
+  };
+}
+
+export function orderPhase(phase: string) {
+  const key = phase.toUpperCase().replaceAll(' ', '_');
+  return key === 'DELIVERED' ? 'DONE' : key === 'RECALLED' || key === 'AT_DESK' ? 'CANCELLED' : key;
+}
+
+export function canDispatch(state: StoreState, order: Order) {
+  return orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
+    Boolean(validRoom(order.room)) && chargeForOrder(state.billing, order.id)?.status !== 'choice';
+}
+
+export function dispatchQueue(state: StoreState, room?: string) {
+  return state.orders.filter((order) => (!room || order.room === room) && canDispatch(state, order))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
+export function needsRecovery(order: Order) {
+  return order.assignment ? Boolean(order.assignment.interrupted) :
+    ['COLLECTING', 'EN_ROUTE', 'ARRIVED', 'RETURNING', 'PARKING'].includes(orderPhase(order.phase));
+}
+
+export function restoreOrders(state: StoreState): StoreState {
+  return {
+    ...state,
+    inventory: inventoryFor(state),
+    orders: state.orders.map((order) => {
+      const phase = orderPhase(order.phase);
+      return {
+        ...order, phase, eta: phase === 'QUEUED' ? '—' : order.eta,
+        items: order.items.map(catalogId),
+        lines: order.lines ?? chargeForOrder(state.billing, order.id)?.lines,
+        assignment: order.assignment && { ...order.assignment, interrupted: true },
+      };
+    }),
+  };
+}
+
+export function storeReducer(state: StoreState, action: StoreAction): StoreState {
+  const order = 'id' in action ? state.orders.find((row) => row.id === action.id) : undefined;
+  const assignment = order?.assignment;
+  const sameMission = assignment && 'missionId' in action && assignment.id === action.missionId;
+  const replace = (next: Order) => ({
+    ...state, orders: state.orders.map((row) => row === order ? next : row),
+  });
+
+  switch (action.type) {
+    case 'PLACE_ORDER': {
+      if (state.orders.some((order) => order.id === action.order.id)) return state;
+      if (!validRoom(action.order.room) || !action.order.items.length) return state;
+      const stay = currentStay(state.billing, action.order.room);
+      if (stay.checkedOutAt || (action.order.stayId && action.order.stayId !== stay.id)) return state;
+      const inventory = inventoryFor(state);
+      const lines = orderLines(inventory, action.order.items);
+      if (!lines || (action.expectedLines && !sameLines(lines, action.expectedLines))) return state;
+      const total = lineTotal(lines);
+      if (!isWhole(total)) return state;
+      const waiting = {
+        ...action.order, phase: 'QUEUED', eta: '—', stayId: stay.id, stayRoom: stay.room,
+        total: total / 100, lines,
+        assignment: undefined, stockReserved: true, loaded: false, collected: false,
+      };
+      const billing = addOrderCharge(state.billing, waiting, lines);
+      return {
+        ...state, inventory: moveOrderStock(inventory, waiting.id, waiting.createdAt, waiting.items, 'order'),
+        orders: [...state.orders, waiting], ...(billing && { billing }),
+      };
+    }
+
+    case 'AMEND_ORDER': {
+      const charge = order && chargeForOrder(state.billing, order.id);
+      if (!order?.stayId || !order.stockReserved || order.assignment || orderPhase(order.phase) !== 'QUEUED' ||
+          charge?.status !== 'choice' || currentStay(state.billing, order.stayRoom ?? order.room).checkedOutAt) return state;
+      const revised = amendOrderStock(inventoryFor(state), order.id, action.at, order.items, action.items);
+      if (!revised || !sameLines(revised.lines, action.expectedLines) || !isWhole(lineTotal(revised.lines)) ||
+          order.lines && sameLines(revised.lines, order.lines)) return state;
+      const updated = { ...order, items: action.items, lines: revised.lines, total: lineTotal(revised.lines) / 100 };
+      const billing = voidUnpaidCharge(state.billing, order.id)!;
+      if (!updated.total) delete billing.charges[charge.id];
+      return {
+        ...replace(updated), inventory: revised.inventory,
+        billing: updated.total ? addOrderCharge(billing, { ...updated, stayId: order.stayId }, revised.lines) : billing,
+      };
+    }
+
+    case 'INVENTORY': {
+      const inventory = inventoryFor(state);
+      const referenced = action.action.kind === 'delete' ? new Set(state.orders.flatMap(({ items }) => items)) : new Set<string>();
+      const updated = updateInventory(inventory, action.action, referenced);
+      return updated === inventory ? state : { ...state, inventory: updated };
+    }
+
+    case 'BILLING': {
+      const billing = applyBilling(state.billing, action.action);
+      return billing === state.billing ? state : { ...state, billing };
+    }
+
+    case 'ASSIGN_ORDER': {
+      if (!order || !canDispatch(state, order) || !action.missionId ||
+          !robotRoster.some(({ id }) => id === action.robotId) ||
+          state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
+      const room = validRoom(order.room);
+      if (!room) return state;
+      return replace({
+        ...order, phase: 'COLLECTING', eta: roomEta(room),
+        assignment: { id: action.missionId, robotId: action.robotId, phase: 'COLLECTING', progress: 0, owner: action.owner },
+      });
+    }
+
+    case 'CONFIRM_LOAD':
+    case 'RELEASE_ORDER':
+      if (!order || !assignment || !sameMission || assignment.interrupted || order.phase !== 'COLLECTING') return state;
+      if (action.type === 'CONFIRM_LOAD' && (assignment.loadConfirmed || !assignment.binOpen)) return state;
+      return action.type === 'CONFIRM_LOAD'
+        ? replace({ ...order, loadedBy: action.actor, assignment: { ...assignment, loadConfirmed: true, loadedBy: action.actor } })
+        : replace({ ...order, phase: 'QUEUED', eta: '—', assignment: undefined });
+
+    case 'CONFIRM_HANDOVER':
+      if (!order || !assignment || !sameMission || order.phase !== 'ARRIVED' || order.collected || assignment.handedOverBy) return state;
+      return replace({ ...order, handedOverBy: action.actor, assignment: { ...assignment, handedOverBy: action.actor } });
+
+    case 'INTERRUPT_MISSION':
+      if (!order || !assignment || !sameMission || assignment.interrupted) return state;
+      return replace({ ...order, assignment: { ...assignment, interrupted: true } });
+
+    case 'SYNC_MISSION': {
+      if (!order || !assignment || !sameMission || assignment.interrupted || assignment.robotId !== action.robotId ||
+          action.phase === 'QUEUED') return state;
+      const phase = order.phase === 'CANCELLED' ? 'CANCELLED' : action.phase;
+      const parked = action.atDesk && (action.phase === 'DONE' || action.phase === 'AT_DESK');
+      const collected = Boolean(order.collected || action.collected);
+      if (!parked && phase === order.phase && action.phase === assignment.phase &&
+          action.progress === assignment.progress && action.binOpen === assignment.binOpen &&
+          collected === Boolean(order.collected) &&
+          (!action.position || JSON.stringify(action.position) === JSON.stringify(assignment.position))) return state;
+      return replace({
+        ...order, phase, eta: phase === 'EN_ROUTE' || phase === 'COLLECTING' ? order.eta : '—',
+        loaded: order.loaded || phase === 'EN_ROUTE', collected,
+        assignment: parked ? undefined : { ...assignment, phase: action.phase, progress: action.progress, binOpen: action.binOpen, position: action.position ?? assignment.position },
+      });
+    }
+
+    case 'RECOVER_ORDER': {
+      if (!order || !needsRecovery(order)) return state;
+      const phase = orderPhase(order.phase);
+      const delivered = order.collected || phase === 'DONE' || phase === 'RETURNING' || phase === 'PARKING' ||
+        (action.delivered && phase === 'ARRIVED');
+      return replace({
+        ...order, phase: phase === 'CANCELLED' ? phase : delivered ? 'DONE' : 'QUEUED',
+        eta: '—', assignment: undefined, loaded: order.loaded || order.assignment?.loadConfirmed,
+      });
+    }
+
+    case 'CANCEL_ORDER': {
+      if (!order || order.collected || !['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED'].includes(orderPhase(order.phase))) return state;
+      const inventory = order.stockReserved && !order.loaded && !assignment?.loadConfirmed
+        ? moveOrderStock(inventoryFor(state), order.id, action.at ?? order.createdAt, order.items, 'return')
+        : state.inventory;
+      const updated = { ...replace({ ...order, phase: 'CANCELLED', eta: '—' }), ...(inventory && { inventory }) };
+      const billing = voidUnpaidCharge(state.billing, order.id);
+      return billing === state.billing ? updated : { ...updated, billing };
+    }
+
+    case 'CHANGE_ROOM': {
+      const room = validRoom(action.room);
+      if (!order || !room || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(orderPhase(order.phase))) return state;
+      return replace({ ...order, room, eta: assignment ? roomEta(room) : '—' });
+    }
+
+    case 'ADD_ESCALATION':
+      return { ...state, escalations: [...state.escalations, action.escalation] };
+
+    case 'UPDATE_ESCALATION':
+      return {
+        ...state,
+        escalations: state.escalations.map((escalation, index) =>
+          index === action.index ? { ...escalation, ...action.changes } : escalation,
+        ),
+      };
+
+    case 'RESET_DEMO':
+      return restoreOrders(createDemoState());
+  }
+}

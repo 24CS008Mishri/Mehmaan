@@ -1,22 +1,59 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { robotRoster } from '../lib/order-details';
-import { useStore } from '../lib/store';
-import type { Cmd } from '../workflows/robotics/delivery-controller';
+import { useStore, type Assignment } from '../lib/store';
+import type { FleetMission, FleetUpdate } from '../lib/pal/contracts';
 import type { EngineState } from '../workflows/robotics/simulation-protocol';
 import type { SimHandle } from './RobotSimulation';
 
 type Runtime = { generation: number; handle?: SimHandle; error?: string };
-type AssignmentResult = 'accepted' | 'unavailable' | 'interrupted';
+type Mission = { id: string; orderId: string; room: string; loaded?: boolean; collected?: boolean; cancelled?: boolean; parked?: boolean };
 
-export function useFleet() {
-  const { dispatch, getState } = useStore();
+export function useFleet(started: boolean) {
+  const { dispatch, state, actor, localDemo, fleetRequest } = useStore();
+  const [missions, setMissions] = useState<FleetMission[]>([]);
   const [robots, setRobots] = useState<Record<string, Runtime>>(() =>
     Object.fromEntries(robotRoster.map(({ id }) => [id, { generation: 0 }])),
   );
   const current = useRef(robots);
-  const acknowledgments = useRef(new Map<string, (accepted: boolean) => void>());
+  const active = useRef<Record<string, Mission>>({});
+  const lastStates = useRef<Record<string, string>>({});
+  const known = useRef(new Set<string>());
+  const queued = useRef<Record<string, FleetUpdate>>({});
+  const sending = useRef(new Set<string>());
+
+  async function flush(robotId: string) {
+    const action = queued.current[robotId];
+    if (!action || sending.current.has(robotId)) return;
+    sending.current.add(robotId);
+    const accepted = await fleetRequest(action);
+    sending.current.delete(robotId);
+    if (accepted && queued.current[robotId] === action) delete queued.current[robotId];
+  }
+
+  const refresh = useEffectEvent(async (isOpen: () => boolean) => {
+    for (const { id } of robotRoster) void flush(id);
+    const snapshot = await fleetRequest();
+    if (snapshot && isOpen()) setMissions(snapshot);
+  });
+  useEffect(() => {
+    if (!localDemo || !started) return;
+    let open = true;
+    let timer: number;
+    async function tick() {
+      await refresh(() => open);
+      if (open) timer = window.setTimeout(tick, 350);
+    }
+    void tick();
+    return () => { open = false; window.clearTimeout(timer); };
+  }, [localDemo, started]);
+
+  function report(robotId: string, action: FleetUpdate) {
+    if (!localDemo) { void dispatch(action); return; }
+    queued.current[robotId] = action;
+    void flush(robotId);
+  }
 
   function setRobot(robotId: string, runtime: Runtime) {
     current.current = { ...current.current, [robotId]: runtime };
@@ -24,128 +61,128 @@ export function useFleet() {
   }
 
   function reset(robotId: string) {
+    delete active.current[robotId];
+    delete lastStates.current[robotId];
     setRobot(robotId, { generation: current.current[robotId].generation + 1 });
   }
 
-  const fail = useCallback((robotId: string, generation: number, error: string) => {
+  function fail(robotId: string, generation: number, error: string) {
     const runtime = current.current[robotId];
     if (runtime.generation !== generation || runtime.error) return;
-    const order = getState().orders.find(({ assignment }) => assignment?.robotId === robotId);
-    if (order?.assignment) {
-      dispatch({ type: 'INTERRUPT_MISSION', id: order.id, missionId: order.assignment.id });
-      acknowledgments.current.get(order.assignment.id)?.(false);
-    }
+    const mission = active.current[robotId];
+    if (mission) report(robotId, { type: 'INTERRUPT_MISSION', id: mission.orderId, missionId: mission.id });
+    delete active.current[robotId];
     current.current = { ...current.current, [robotId]: { generation, error } };
     setRobots(current.current);
-  }, [dispatch, getState]);
+  }
 
   function ready(robotId: string, generation: number, handle: SimHandle) {
     const runtime = current.current[robotId];
     if (runtime.generation === generation && !runtime.error) setRobot(robotId, { generation, handle });
   }
 
-  function send(robotId: string, orderId: string, command: Cmd) {
-    const runtime = current.current[robotId];
-    const assignment = getState().orders.find(({ id }) => id === orderId)?.assignment;
-    if (!runtime?.handle || assignment?.robotId !== robotId ||
-        assignment.id !== command.task_id || assignment.interrupted) throw new Error('Mission is unavailable');
-    try {
-      runtime.handle.send(orderId, command);
-    } catch (error) {
-      fail(robotId, runtime.generation, 'The simulator disconnected.');
-      throw error;
-    }
-  }
-
-  async function assign(orderId: string, robotId: string): Promise<AssignmentResult> {
-    const order = getState().orders.find(({ id }) => id === orderId);
-    const runtime = current.current[robotId];
-    if (!order || !runtime?.handle) return 'unavailable';
-    const missionId = crypto.randomUUID();
-    if (!dispatch({ type: 'ASSIGN_ORDER', id: orderId, robotId, missionId })) return 'unavailable';
-    return new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
-        fail(robotId, runtime.generation, 'The robot did not acknowledge the assignment.');
-        settle(false);
-      }, 5000);
-      function settle(accepted: boolean) {
-        window.clearTimeout(timer);
-        acknowledgments.current.delete(missionId);
-        resolve(accepted ? 'accepted' : 'interrupted');
+  const synchronize = useEffectEvent(() => {
+    if (!localDemo && actor?.role !== 'staff') return;
+    const orders = localDemo ? missions : state.orders.filter(({ assignment }) => assignment?.owner === actor?.id);
+    for (const { id } of robotRoster) {
+      const runtime = current.current[id];
+      const order = orders.find(({ assignment }) => assignment?.robotId === id);
+      const assignment = order?.assignment;
+      const mission = active.current[id];
+      if (!order || !assignment || assignment.interrupted) {
+        if (mission && !order) {
+          if (mission.parked) { delete active.current[id]; delete lastStates.current[id]; }
+          else reset(id);
+        }
+        continue;
       }
-      acknowledgments.current.set(missionId, settle);
+      if (runtime.error) {
+        if (!known.current.has(assignment.id)) {
+          known.current.add(assignment.id);
+          report(id, { type: 'INTERRUPT_MISSION', id: order.id, missionId: assignment.id });
+        }
+        continue;
+      }
+      if (!runtime.handle) continue;
+      const handle = runtime.handle;
+      if (!mission || mission.id !== assignment.id) {
+        if (known.current.has(assignment.id)) continue;
+        if (assignment.phase !== 'COLLECTING' || assignment.loadConfirmed) {
+          report(id, { type: 'INTERRUPT_MISSION', id: order.id, missionId: assignment.id });
+          continue;
+        }
+        known.current.add(assignment.id);
+        active.current[id] = { id: assignment.id, orderId: order.id, room: order.room };
+        try { handle.send(order.id, { cmd: 'dispatch', task_id: assignment.id, room: order.room, items: order.items }); }
+        catch { fail(id, runtime.generation, 'The robot could not start the mission.'); }
+        continue;
+      }
       try {
-        send(robotId, orderId, { cmd: 'dispatch', task_id: missionId, room: order.room, items: order.items });
-      } catch {
-        settle(false);
-      }
-    });
-  }
-
-  async function assignAvailable(orderId: string, signal: AbortSignal) {
-    const deadline = Date.now() + 8000;
-    while (!signal.aborted) {
-      const orders = getState().orders;
-      const free = robotRoster.filter(({ id }) => !orders.some(({ assignment }) => assignment?.robotId === id));
-      const ready = free.find(({ id }) => current.current[id].handle);
-      if (ready) return { result: await assign(orderId, ready.id), robot: ready.name };
-      if (!free.some(({ id }) => !current.current[id].error) || Date.now() >= deadline) break;
-      await new Promise((resolve) => window.setTimeout(resolve, 150));
+        if (order.phase === 'CANCELLED' && !mission.cancelled) {
+          mission.cancelled = true;
+          handle.send(order.id, { cmd: 'recall', task_id: assignment.id });
+        } else if (mission.room !== order.room) {
+          mission.room = order.room;
+          handle.send(order.id, { cmd: 'amend', task_id: assignment.id, new_room: order.room });
+        }
+        if (assignment.loadConfirmed && !mission.loaded) {
+          mission.loaded = true;
+          handle.confirm(order.id, assignment.id, 'COLLECTING');
+        }
+        const handover = 'handoverConfirmed' in assignment ? assignment.handoverConfirmed : assignment.handedOverBy;
+        if (handover && !mission.collected) {
+          mission.collected = true;
+          handle.confirm(order.id, assignment.id, 'ARRIVED');
+        }
+      } catch { fail(id, runtime.generation, 'The simulator disconnected.'); }
     }
-    return { result: 'unavailable' as const };
+  });
+  useEffect(() => { synchronize(); }, [state, robots, missions]);
+
+  async function assign(orderId: string, robotId: string) {
+    if (!current.current[robotId]?.handle) return 'unavailable' as const;
+    const accepted = await dispatch({ type: 'ASSIGN_ORDER', id: orderId, robotId, missionId: crypto.randomUUID() });
+    return accepted ? 'accepted' as const : 'unavailable' as const;
   }
 
-  function release(orderId: string, robotId: string, missionId: string) {
-    const runtime = current.current[robotId];
-    const order = getState().orders.find(({ id }) => id === orderId);
-    if (!runtime?.handle || order?.phase !== 'COLLECTING' || order.assignment?.id !== missionId ||
-        order.assignment.robotId !== robotId || order.assignment.interrupted) return;
-    try {
-      runtime.handle.release(orderId, missionId);
-    } catch {
-      fail(robotId, runtime.generation, 'The simulator disconnected.');
-    }
+  function release(orderId: string, _robotId: string, missionId: string) {
+    void dispatch({ type: 'RELEASE_ORDER', id: orderId, missionId });
   }
 
-  function released(robotId: string, generation: number, orderId: string, missionId: string) {
-    if (current.current[robotId].generation !== generation) return;
-    const order = getState().orders.find(({ id }) => id === orderId);
-    if (order?.assignment?.robotId === robotId && dispatch({ type: 'RELEASE_ORDER', id: orderId, missionId })) reset(robotId);
+  function confirm(orderId: string, _robotId: string, missionId: string, phase: 'COLLECTING' | 'ARRIVED') {
+    void dispatch({ type: phase === 'COLLECTING' ? 'CONFIRM_LOAD' : 'CONFIRM_HANDOVER', id: orderId, missionId });
   }
 
-  function confirm(orderId: string, robotId: string, missionId: string, phase: 'COLLECTING' | 'ARRIVED') {
-    const runtime = current.current[robotId];
-    const order = getState().orders.find(({ id }) => id === orderId);
-    if (!runtime?.handle || order?.phase !== phase || order.collected || order.assignment?.id !== missionId ||
-        order.assignment.robotId !== robotId || order.assignment.interrupted) return;
-    if (phase === 'COLLECTING' && !dispatch({ type: 'CONFIRM_LOAD', id: orderId, missionId })) return;
-    try {
-      runtime.handle.confirm(orderId, missionId, phase);
-    } catch {
-      fail(robotId, runtime.generation, 'The simulator disconnected.');
-    }
-  }
-
-  function update(robotId: string, generation: number, { robot, orderId, task }: EngineState) {
-    const runtime = current.current[robotId];
-    if (runtime.generation !== generation || !runtime.handle || robot.robot_id !== robotId) return;
+  function update(robotId: string, generation: number, { robot, orderId, task }: EngineState, pose?: Assignment['position']) {
+    const mission = active.current[robotId];
+    if (current.current[robotId].generation !== generation || robot.robot_id !== robotId ||
+        mission?.id !== task.task_id || mission.orderId !== orderId) return;
     const returning = task.phase === 'RETURNING' || task.phase === 'RECALLED';
     const atDesk = robot.current_task === null && robot.phase === 'IDLE';
-    const progress = task.phase === 'PARKING' || atDesk ? 100 :
-      Math.round((returning ? 1 - robot.pose_frac : robot.pose_frac) * 100);
-    dispatch({
-      type: 'SYNC_MISSION', id: orderId, missionId: task.task_id, robotId, phase: task.phase, progress, atDesk,
-      binOpen: task.phase === 'COLLECTING' && task._load === 'open', collected: task.collected,
-    });
-    if (task.phase === 'COLLECTING' && robot.current_task === task.task_id) {
-      acknowledgments.current.get(task.task_id)?.(true);
-    }
+    if (atDesk) mission.parked = true;
+    const progress = task.phase === 'PARKING' || atDesk ? 100 : Math.round((returning ? 1 - robot.pose_frac : robot.pose_frac) * 100);
+    const position = pose && { x: Math.round(pose.x * 100) / 100, y: Math.round(pose.y * 100) / 100, yawDeg: Math.round(pose.yawDeg) };
+    const payload = {
+      type: 'SYNC_MISSION' as const, id: orderId, missionId: task.task_id, robotId, phase: task.phase,
+      progress, atDesk, binOpen: task.phase === 'COLLECTING' && task._load === 'open', collected: task.collected, position,
+    };
+    const snapshot = JSON.stringify(payload);
+    if (lastStates.current[robotId] === snapshot) return;
+    lastStates.current[robotId] = snapshot;
+    report(robotId, payload);
   }
 
   function commandError(robotId: string, generation: number, orderId: string, missionId: string, message: string) {
-    const order = getState().orders.find(({ id }) => id === orderId);
-    if (order?.assignment?.id === missionId && order.assignment.robotId === robotId) fail(robotId, generation, message);
+    const mission = active.current[robotId];
+    if (mission?.id === missionId && mission.orderId === orderId) fail(robotId, generation, message);
   }
 
-  return { robots, ready, fail, reset, send, assign, assignAvailable, release, released, confirm, update, commandError };
+  function deliverySource(orderId: string, robotId: string, taskId: string) {
+    if (missions.some(({ id, assignment }) =>
+      id === orderId && assignment.robotId === robotId && assignment.id === taskId && !assignment.interrupted)) {
+      return robots[robotId]?.handle;
+    }
+  }
+
+  return { robots, ready, fail, reset, assign, release, confirm, update, commandError, deliverySource };
 }

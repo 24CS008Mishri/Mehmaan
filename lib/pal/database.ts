@@ -1,0 +1,126 @@
+import { mkdirSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { dirname, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { Pool } from 'pg';
+import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
+import type { CreationQuestion } from '../voice/inventory-command';
+import type { ActionReceipt, Actor, TurnResult } from './contracts';
+
+export type Pending = {
+  id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
+  fingerprint?: string; expiresAt: number; clarification?: CreationQuestion; intent?: string; cashSnapshot?: string[];
+};
+export type Conversation = {
+  pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
+  paymentOrderId?: string; greeted?: boolean; offeredHelp?: boolean;
+  paymentOptions?: { choices: { orderId: string; amountPaise: number }[]; method?: 'online' | 'room'; expiresAt: number };
+  dispatchDraft?: { room?: string; robot?: number; orderId?: string; choices?: string[]; expiresAt: number };
+  queueFocus?: { room?: string; choices: string[]; expiresAt: number };
+  orderChoice?: { ids: string[]; quantity: number; expiresAt: number };
+  lastConfirmed?: { id: string; result: TurnResult }; turns: Record<string, TurnResult>;
+};
+export type PalSession = { id: string; expiresAt: number; echoed: string[]; welcomeTurnId?: string };
+export type Session = { actor: Actor; expiresAt: number; conversation: Conversation; localDemo?: true; fleetSession?: string; live?: PalSession; liveStarting?: number; lastStart?: number;
+  writes: Record<string, boolean> };
+export type RecordState = {
+  state: StoreState; revision: number; sessions: Record<string, Session>; rates: Record<string, { attempts: number; until: number }>;
+};
+type Work<T> = (record: RecordState) => T;
+const demoScope = new AsyncLocalStorage<{ key: string; create: boolean }>();
+export const inDemo = <T>(key: string, work: () => T, create = false) => demoScope.run({ key, create }, work);
+
+const initial = (): RecordState => ({ state: restoreOrders(createDemoState()), revision: 0, sessions: {}, rates: {} });
+let sqlite: { path: string; db: DatabaseSync } | undefined;
+let remote: { connection: string; pool: Pool; initialized: Promise<void> } | undefined;
+
+function postgresPool(connection: string) {
+  if (remote?.connection === connection) return remote;
+  const pool = new Pool({ connectionString: connection, max: 4, connectionTimeoutMillis: 5000 });
+  const initialized = (async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(711632832)');
+      await client.query('CREATE TABLE IF NOT EXISTS mehmaan_pal_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+      await client.query('INSERT INTO mehmaan_pal_state VALUES (1, $1) ON CONFLICT DO NOTHING', [JSON.stringify(initial())]);
+      await client.query('CREATE TABLE IF NOT EXISTS mehmaan_demo (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
+  })();
+  remote = { connection, pool, initialized };
+  void initialized.catch(() => {
+    if (remote?.pool === pool) remote = undefined;
+    void pool.end();
+  });
+  return remote;
+}
+
+function fileDatabase() {
+  if (process.env.VERCEL) throw new Error('PAL_DATABASE_URL is required for serverless deployment.');
+  const path = resolve(process.env.PAL_DB_PATH || '.mehmaan/pal.sqlite');
+  if (sqlite?.path === path) return sqlite.db;
+  sqlite?.db.close();
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS pal_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+  db.prepare('INSERT OR IGNORE INTO pal_state(id, payload) VALUES (1, ?)').run(JSON.stringify(initial()));
+  db.exec('CREATE TABLE IF NOT EXISTS mehmaan_demo (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');
+  sqlite = { path, db };
+  return db;
+}
+
+async function postgres<T>(connection: string, work: Work<T>, write: boolean) {
+  const { pool, initialized } = postgresPool(connection);
+  await initialized;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const scope = demoScope.getStore();
+    if (scope?.create) await client.query('INSERT INTO mehmaan_demo VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [scope.key, JSON.stringify(initial())]);
+    const query = scope ? 'SELECT payload FROM mehmaan_demo WHERE id=$1' : 'SELECT payload FROM mehmaan_pal_state WHERE id=1';
+    const result = await client.query(query + (write ? ' FOR UPDATE' : ''), scope ? [scope.key] : []);
+    const row = result.rows[0];
+    const doc: RecordState = row ? JSON.parse(row.payload) : initial();
+    const returned = work(doc);
+    if (write && row) {
+      await client.query(scope ? 'UPDATE mehmaan_demo SET payload=$1 WHERE id=$2' : 'UPDATE mehmaan_pal_state SET payload=$1 WHERE id=1',
+        scope ? [JSON.stringify(doc), scope.key] : [JSON.stringify(doc)]);
+    }
+    await client.query('COMMIT');
+    return returned;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function withDatabase<T>(work: Work<T>, write = true): Promise<T> {
+  const connection = process.env.PAL_DATABASE_URL?.trim();
+  if (connection) return postgres(connection, work, write);
+  const db = fileDatabase();
+  if (write) db.exec('BEGIN IMMEDIATE');
+  try {
+    const scope = demoScope.getStore();
+    if (scope?.create) db.prepare('INSERT OR IGNORE INTO mehmaan_demo VALUES (?, ?)').run(scope.key, JSON.stringify(initial()));
+    const row = scope ? db.prepare('SELECT payload FROM mehmaan_demo WHERE id=?').get(scope.key) :
+      db.prepare('SELECT payload FROM pal_state WHERE id=1').get();
+    const doc: RecordState = row ? JSON.parse(String(row.payload)) : initial();
+    const result = work(doc);
+    if (write) {
+      if (row) {
+        if (scope) db.prepare('UPDATE mehmaan_demo SET payload=? WHERE id=?').run(JSON.stringify(doc), scope.key);
+        else db.prepare('UPDATE pal_state SET payload=? WHERE id=1').run(JSON.stringify(doc));
+      }
+      db.exec('COMMIT');
+    }
+    return result;
+  } catch (err) {
+    if (write) db.exec('ROLLBACK');
+    throw err;
+  }
+}

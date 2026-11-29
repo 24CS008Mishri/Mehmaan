@@ -1,0 +1,43 @@
+import type { Assignment, Order, StoreAction, StoreState } from '../operations';
+import type { ReplyLocale } from '../voice/languages';
+
+export type Actor = { id: string; role: 'guest' | 'staff'; room?: string; stayId?: string };
+export const assistantName = (role?: Actor['role']) => role === 'staff' ? 'MAYA' : 'VAANI';
+export type Turn = {
+  turnId: string; locale: ReplyLocale;
+  transcript?: string; alternativeTranscript?: string; confirm?: string; cancel?: boolean; recap?: boolean; welcome?: true;
+  newConversation?: true;
+  payment?: { orderId: string; method: 'online' | 'room' };
+  paymentComplete?: string;
+};
+export type ActionReceipt = { reference: string; title: string; detail: string; tab: string; itemId?: string };
+export type ActionSummary = { title: string; fields: { label: string; value: string }[] };
+export type TurnResult = {
+  spoken: string; status: 'reply' | 'missing' | 'pending' | 'completed' | 'cancelled' | 'failed';
+  speechLocale?: Turn['locale'];
+  englishSpeech?: string;
+  detail?: string;
+  actionSummary?: ActionSummary;
+  paymentChoice?: { orderId: string; amountPaise: number };
+  onlinePayment?: { orderId: string; attemptId: string };
+  endConversation?: true;
+  repeated?: true;
+  pending?: { id: string; description: string }; missing?: string;
+  receipts: ActionReceipt[]; link?: { tab: string; label: string; room?: string; reference?: string };
+};
+export type View = { state: StoreState; revision: number; actor: Actor; live: boolean; localDemo: boolean; last?: TurnResult };
+export type LiveStage = 'app-authorization' | 'tavus-pal-lookup' | 'tavus-session-creation' | 'browser-join' | 'room-cleanup';
+export type LiveDiagnostic = { stage: LiveStage; status?: number; message: string };
+export type LiveRoom = { url: string; meetingToken: string; expiresAt: number };
+const liveStages: Record<LiveStage, string> = {
+  'app-authorization': 'App authorization', 'tavus-pal-lookup': 'Tavus PAL lookup',
+  'tavus-session-creation': 'Tavus session creation', 'browser-join': 'Browser join', 'room-cleanup': 'Room cleanup',
+};
+export const liveDiagnosticText = ({ stage, status, message }: LiveDiagnostic) =>
+  `${liveStages[stage]}${status ? ` (HTTP ${status})` : ''}. ${message}`;
+export type FleetUpdate = Extract<StoreAction, { type: 'SYNC_MISSION' }> |
+  { type: 'INTERRUPT_MISSION'; id: string; missionId: string };
+export type FleetMission = Pick<Order, 'id' | 'room' | 'items' | 'phase'> & {
+  assignment: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'interrupted' | 'loadConfirmed'> & { handoverConfirmed: boolean };
+};
+export const noStore = { 'Cache-Control': 'no-store' };

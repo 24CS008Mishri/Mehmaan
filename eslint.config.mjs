@@ -5,5 +5,5 @@ import nextTypeScript from 'eslint-config-next/typescript';
 export default defineConfig([
   ...nextVitals,
   ...nextTypeScript,
-  globalIgnores(['public/mujoco/**']),
+  globalIgnores(['public/mujoco/**', '.next-live-test/**']),
 ]);

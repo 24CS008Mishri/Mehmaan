@@ -10,6 +10,7 @@ export type PaymentAttempt = {
   id: string; stayId: string; room: string; method: PaymentMethod; chargeIds: string[]; amountPaise: number;
   purpose: 'order' | 'folio'; status: 'pending' | 'paid' | 'cancelled' | 'inactive'; createdAt: string;
   receipt?: string; paidAt?: string;
+  confirmedBy?: string;
 };
 export type Stay = { id: string; room: string; openedAt?: string; checkedOutAt?: string };
 export type Billing = {
@@ -21,7 +22,7 @@ export type BillingAction =
   | { kind: 'room-charge'; orderId: string; stayId: string }
   | { kind: 'start-attempt'; id: string; room: string; stayId: string; method: PaymentMethod; orderId?: string; now: string }
   | { kind: 'cancel-attempt'; id: string; method: PaymentMethod }
-  | { kind: 'settle'; id: string; method: PaymentMethod; now: string; receipt?: string }
+  | { kind: 'settle'; id: string; method: PaymentMethod; now: string; receipt?: string; confirmedBy?: string }
   | { kind: 'checkout'; room: string; stayId: string; now: string }
   | { kind: 'new-stay'; room: string; stayId: string; id: string; now: string };
 
@@ -121,7 +122,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
       if (!charges.length || charges.some((charge) => charge?.status !== expected || charge.stayId !== attempt.stayId) ||
           chargeTotal(charges) !== attempt.amountPaise || (action.method === 'online' && !action.receipt)) return previous;
       const paid: PaymentAttempt = {
-        ...attempt, status: 'paid', paidAt: action.now,
+        ...attempt, status: 'paid', paidAt: action.now, confirmedBy: action.confirmedBy,
         receipt: action.receipt ?? `DEMO-CASH-${attempt.id.replaceAll('-', '').toUpperCase()}`,
       };
       const entries = charges.map((charge) => [charge.id, { ...charge, status: 'paid', paymentId: paid.id }]);

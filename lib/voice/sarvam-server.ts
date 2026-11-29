@@ -10,8 +10,10 @@ export function sarvamError(error: 'invalid_input' | 'sarvam_unavailable') {
   return Response.json({ error }, { status: error === 'invalid_input' ? 400 : 502 });
 }
 
-export function isVoiceLocale(value: unknown): value is 'en-IN' | 'hi-IN' | 'gu-IN' {
-  return value === 'en-IN' || value === 'hi-IN' || value === 'gu-IN';
+export { isVoiceLocale } from './languages';
+
+export class SarvamHttpError extends Error {
+  constructor(readonly status: number) { super('Sarvam request failed'); }
 }
 
 export async function sarvamRequest(path: string, key: string, body: FormData | object, signal: AbortSignal) {
@@ -24,6 +26,6 @@ export async function sarvamRequest(path: string, key: string, body: FormData | 
     body: multipart ? body : JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
   });
-  if (!response.ok) throw new Error('Sarvam request failed');
+  if (!response.ok) throw new SarvamHttpError(response.status);
   return response.json();
 }

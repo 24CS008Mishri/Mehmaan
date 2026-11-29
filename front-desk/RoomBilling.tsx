@@ -82,7 +82,7 @@ function OnlinePayment({ attempt, onBack, onClose, onCheckout }: {
     setWorking(true);
     try {
       const result = await demoPaymentProvider.confirm(attempt);
-      if (!dispatch({ type: 'BILLING', action: { kind: 'settle', id: result.attemptId, method: 'online', receipt: result.receipt, now: now() } })) {
+      if (!await dispatch({ type: 'BILLING', action: { kind: 'settle', id: result.attemptId, method: 'online', receipt: result.receipt, now: now() } })) {
         setError('This payment is no longer active. Return to your bill to review it.');
       }
     } catch {
@@ -118,7 +118,7 @@ function OnlinePayment({ attempt, onBack, onClose, onCheckout }: {
     <button type="button" className="btn folio-primary" disabled={working} onClick={() => void confirm()}>
       {working ? 'Recording payment…' : 'Simulate successful payment'}
     </button>
-    <button type="button" className="btn folio-secondary" disabled={working} onClick={() => {
+    <button type="button" className="btn folio-secondary" disabled={working} onClick={async () => {
       dispatch({ type: 'BILLING', action: { kind: 'cancel-attempt', id: attempt.id, method: 'online' } });
       onBack();
     }}>Cancel payment</button>
@@ -129,9 +129,9 @@ function OnlinePayment({ attempt, onBack, onClose, onCheckout }: {
 function usePaymentStart(room: string) {
   const { state, dispatch, getState } = useStore();
   const stay = currentStay(state.billing, room);
-  function start(method: PaymentMethod, orderId?: string) {
+  async function start(method: PaymentMethod, orderId?: string) {
     const id = crypto.randomUUID();
-    dispatch({ type: 'BILLING', action: { kind: 'start-attempt', id, stayId: stay.id, room, method, orderId, now: now() } });
+    await dispatch({ type: 'BILLING', action: { kind: 'start-attempt', id, stayId: stay.id, room, method, orderId, now: now() } });
     const billing = getState().billing;
     return Object.values(billing?.attempts ?? {}).find((attempt) =>
       attempt.stayId === stay.id && attempt.method === method && attempt.status === 'pending' &&
@@ -140,16 +140,20 @@ function usePaymentStart(room: string) {
   return { stay, start };
 }
 
-export function OrderPayment({ charge, room, onClose, onBill }: {
-  charge: Charge; room: string; onClose: () => void; onBill: () => void;
+export function OrderPayment({ charge, room, initialAttemptId, onClose, onBill, inline }: {
+  charge: Charge; room: string; initialAttemptId?: string; onClose: () => void; onBill: () => void; inline?: boolean;
 }) {
   const { state, dispatch } = useStore();
   const { stay, start } = usePaymentStart(room);
-  const [attemptId, setAttemptId] = useState('');
-  const attempt = state.billing?.attempts[attemptId];
+  const existing = Object.values(state.billing?.attempts ?? {}).find((payment) =>
+    payment.stayId === stay?.id && payment.method === 'online' && payment.status === 'pending' &&
+    payment.purpose === 'order' && payment.chargeIds.includes(charge.id));
+  const [attemptId, setAttemptId] = useState(() => initialAttemptId ?? existing?.id ?? '');
+  const selected = state.billing?.attempts[attemptId];
+  const attempt = selected?.stayId === stay?.id && selected?.method === 'online' &&
+    selected.purpose === 'order' && selected.chargeIds.includes(charge.id) ? selected : undefined;
   const amount = money(charge.amountPaise);
-  return <FolioDialog label="Order payment" onClose={onClose}>
-    {attempt ? <OnlinePayment attempt={attempt} onBack={() => setAttemptId('')} onClose={onClose} /> :
+  const content = attempt ? <OnlinePayment attempt={attempt} onBack={() => setAttemptId('')} onClose={onClose} /> :
       charge.status === 'room' ? <div className="folio-flow">
         <h2>Added to room bill</h2>
         <div className="folio-receipt" role="status">
@@ -168,8 +172,8 @@ export function OrderPayment({ charge, room, onClose, onBill }: {
           <div className="folio-line"><strong>Total</strong><strong>{amount}</strong></div>
         </div>
         <div className="folio-choices">
-          <button type="button" className="btn folio-primary" onClick={() => {
-            const pending = start('online', charge.orderId);
+          <button type="button" className="btn folio-primary" onClick={async () => {
+            const pending = await start('online', charge.orderId);
             if (pending) setAttemptId(pending.id);
           }}>Pay {amount} now</button>
           <button type="button" className="btn folio-secondary" onClick={() => dispatch({
@@ -179,8 +183,11 @@ export function OrderPayment({ charge, room, onClose, onBill }: {
       </div> : <div className="folio-flow">
         <h2>{charge.status === 'paid' ? 'Order already paid' : 'Order cancelled'}</h2>
         <button type="button" className="btn folio-secondary" onClick={onClose}>Done</button>
-      </div>}
-  </FolioDialog>;
+      </div>;
+  return inline ? <section className="live-order-payment" aria-label="Order payment">
+    <button className="live-order-close" onClick={onClose} type="button" aria-label="Close payment">×</button>
+    {content}
+  </section> : <FolioDialog label="Order payment" onClose={onClose}>{content}</FolioDialog>;
 }
 
 export function RoomBill({ room, onChoice, onCheckout }: {
@@ -203,8 +210,8 @@ export function RoomBill({ room, onChoice, onCheckout }: {
       {cash && <div className="folio-cash-note" role="status"><span aria-hidden="true">◷</span>
         <div><strong>Awaiting confirmation from reception</strong><br />{money(cash.amountPaise)} cash request</div></div>}
       {balance > 0 && <div className="folio-choices">
-        <button type="button" className="btn folio-primary" onClick={() => {
-          const payment = start('online');
+        <button type="button" className="btn folio-primary" onClick={async () => {
+          const payment = await start('online');
           if (payment) setAttemptId(payment.id);
         }}>{online ? 'Continue online payment' : `Pay ${money(balance)} online`}</button>
         <button type="button" className="btn folio-secondary" disabled={Boolean(cash)} onClick={() => start('cash')}>Pay cash at reception</button>
@@ -248,9 +255,7 @@ export function Checkout({ room, onChoice, onBill }: {
       <span>{describe(charge)} · {money(charge.amountPaise)}</span>
       <button className="folio-link" type="button" onClick={() => onChoice(charge.orderId)}>Finish payment choice</button>
     </li>)}</ul>}
-    {stay.checkedOutAt ? <button className="btn folio-secondary" type="button" onClick={() => dispatch({
-      type: 'BILLING', action: { kind: 'new-stay', room, stayId: stay.id, id: crypto.randomUUID(), now: now() },
-    })}>Start new demo stay</button> : <button className="btn folio-primary folio-gradient" type="button"
+    {stay.checkedOutAt ? <p>Reception can open your next stay.</p> : <button className="btn folio-primary folio-gradient" type="button"
       disabled={balance > 0 || choices.length > 0} onClick={() => dispatch({
         type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: now() },
       })}>Complete checkout</button>}
@@ -259,8 +264,8 @@ export function Checkout({ room, onChoice, onBill }: {
 
 export function ConfirmCashButton({ attempt, onConfirmed }: { attempt: PaymentAttempt; onConfirmed?: () => void }) {
   const { dispatch } = useStore();
-  return <button type="button" className="btn folio-primary" onClick={() => {
-    if (dispatch({ type: 'BILLING', action: { kind: 'settle', id: attempt.id, method: 'cash', now: now() } })) onConfirmed?.();
+  return <button type="button" className="btn folio-primary" onClick={async () => {
+    if (await dispatch({ type: 'BILLING', action: { kind: 'settle', id: attempt.id, method: 'cash', now: now() } })) onConfirmed?.();
   }}>Confirm cash received</button>;
 }
 
@@ -277,8 +282,8 @@ export function CashConfirmations() {
         <div className="folio-choices">
           <ConfirmCashButton attempt={attempt}
             onConfirmed={() => setNotice(`Recorded ${money(attempt.amountPaise)} cash for room ${attempt.room}.`)} />
-          <button type="button" className="btn folio-secondary" onClick={() => {
-            if (dispatch({ type: 'BILLING', action: { kind: 'cancel-attempt', id: attempt.id, method: 'cash' } })) {
+          <button type="button" className="btn folio-secondary" onClick={async () => {
+            if (await dispatch({ type: 'BILLING', action: { kind: 'cancel-attempt', id: attempt.id, method: 'cash' } })) {
               setNotice(`Dismissed the cash request for room ${attempt.room}.`);
             }
           }}>Dismiss request</button>

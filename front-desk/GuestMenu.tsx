@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { currentStay, formatINR, type BillLine } from '../lib/billing';
 import { inventoryFor, lineTotal, orderLines, sameLines, type InventoryItem } from '../lib/inventory';
 import { useStore, type Order } from '../lib/store';
-import { rooms, type Room } from '../workflows/guest-data/property-guide';
 
 export function OrderReview({ draft, onCancel, onConfirm }: {
   draft: Order; onCancel: () => void; onConfirm: (order: Order, lines: BillLine[]) => void;
@@ -51,15 +50,13 @@ function MenuItem({ item, room, onReview }: { item: InventoryItem; room: string;
   </article>;
 }
 
-export default function GuestMenu({ room, onRoom, onReview }: {
-  room: string; onRoom: (room: Room | '') => void; onReview: (units: string[]) => void;
+export default function GuestMenu({ room, onReview }: {
+  room: string; onReview: (units: string[]) => void;
 }) {
   const { state } = useStore();
   const items = Object.values(inventoryFor(state).items).filter(({ availability }) => availability === 'active');
   return <div className="folio folio-flow">
-    <label className="field folio-room-select">Your room<select className="input" value={room} onChange={(event) => onRoom(event.target.value as Room | '')}>
-      <option value="">Choose your room</option>{rooms.map((number) => <option key={number}>{number}</option>)}
-    </select></label>
+    <p>Your room {room}</p>
     <div className="guest-menu-grid">
       {items.map((item) => <MenuItem key={item.id} item={item} room={room} onReview={onReview} />)}
     </div>

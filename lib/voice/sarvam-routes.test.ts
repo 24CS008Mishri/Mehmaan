@@ -51,6 +51,20 @@ test('status exposes only availability and STT forwards multipart audio in codem
   });
 });
 
+test('STT forwards actual WebM format and exposes only a sanitized provider failure', async () => {
+  const fetcher = mockUpstream({});
+  fetcher.mockResolvedValueOnce(Response.json({ error: 'private provider diagnostics' }, { status: 422 }));
+  const form = new FormData();
+  form.set('file', new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], 'mislabeled.m4a', { type: 'audio/mp4' }));
+  form.set('locale', 'unknown');
+  const response = await stt(new Request('http://localhost/', { method: 'POST', body: form }));
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error: 'sarvam_unavailable', stage: 'provider response', bytes: 4, format: 'webm', upstream: 422 });
+  const file = (fetcher.mock.calls[0][1].body as FormData).get('file') as File;
+  expect(file.name).toBe('voice.webm');
+  expect(file.type).toBe('audio/webm');
+});
+
 test('TTS requests the current Bulbul model and returns decoded audio', async () => {
   const fetcher = mockUpstream({ audios: [Buffer.from([1, 2, 3]).toString('base64')] });
   const response = await tts(json({ text: 'Hello', locale: 'en-IN' }));
@@ -61,6 +75,33 @@ test('TTS requests the current Bulbul model and returns decoded audio', async ()
   expect(JSON.parse(String(options.body))).toMatchObject({
     text: 'Hello', language_code: 'en-IN', model: 'bulbul:v4-flash', output_audio_codec: 'mp3',
   });
+});
+
+test.each([
+  ['Hey, I’m VAANI. How can I help you?', 'Hey, I’m Vaani. How can I help you?'],
+  ['Hi, I’m MAYA. What can I help you with?', 'Hi, I’m Maya. What can I help you with?'],
+  ['Choose UPI for MAYA tea.', 'Choose UPI for MAYA tea.'],
+])('TTS applies name pronunciation at the provider boundary', async (caption, text) => {
+  const fetcher = mockUpstream({ audios: [Buffer.from([1, 2, 3]).toString('base64')] });
+  expect((await tts(json({ text: caption, locale: 'en-IN' }))).status).toBe(200);
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({ text });
+});
+
+test.each([
+  ['બે પાણીની બોટલ', 'gu-IN', false, 'pooja_gu_customer'],
+  ['दो पानी की बोतलें', 'hi-IN', false, 'aparna_hi_customer'],
+  ['आपका order तैयार है', 'hi-IN', true, 'simran_enhi_customer'],
+])('Bulbul selects the matching persona for %s', async (text, locale, mixed, speaker) => {
+  const fetcher = mockUpstream({ audios: [Buffer.from([1, 2, 3]).toString('base64')] });
+  const response = await tts(json({ text, locale, mixed }));
+  expect(response.headers.get('content-type')).toBe('audio/mpeg');
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({ text, language_code: locale, speaker });
+});
+
+test.each([['en-IN', 'ishita'], ['hi-IN', 'priya'], ['gu-IN', 'priya']])('MAYA’s audio uses a female Bulbul voice for %s', async (locale, speaker) => {
+  const fetcher = mockUpstream({ audios: [Buffer.from([1, 2, 3]).toString('base64')] });
+  expect((await tts(json({ text: 'MAYA', locale, role: 'staff' }))).status).toBe(200);
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toMatchObject({ language_code: locale, model: 'bulbul:v3', speaker });
 });
 
 test('understanding sends the transcript and catalog and accepts strict JSON', async () => {

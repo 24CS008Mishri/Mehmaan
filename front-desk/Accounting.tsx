@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { accountingStatus, accountingStays, paymentTotal, remainingAfterCash, type AccountingStay } from '../lib/accounting';
-import { formatINR, type Charge } from '../lib/billing';
+import { currentStay, formatINR, type Charge } from '../lib/billing';
 import { displayOrderItems } from '../lib/order-details';
 import { useStore } from '../lib/store';
 import { orderStatus } from './DeliveryOperations';
@@ -34,8 +34,9 @@ function StayStatus({ row }: { row: AccountingStay }) {
 }
 
 function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void }) {
-  const { state } = useStore();
+  const { state, request } = useStore();
   const [notice, setNotice] = useState('');
+  const [opening, setOpening] = useState(false);
   const chargesByOrder = new Map(row.charges.map((charge) => [charge.orderId, charge]));
   const chargesById = new Map(row.charges.map((charge) => [charge.id, charge]));
   return <section className="folio-card accounting-detail" aria-label={`Accounting detail for room ${row.stay.room}`}>
@@ -53,6 +54,20 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
       <strong aria-live="polite">{money(row.due)}</strong>
       <StayStatus row={row} />
     </div>
+    {row.stay.checkedOutAt && currentStay(state.billing, row.stay.room).id === row.stay.id &&
+      <form className="folio-flow" onSubmit={async (event) => {
+        event.preventDefault();
+        if (opening) return;
+        setOpening(true);
+        const outcome = await request({ op: 'manual', requestId: crypto.randomUUID(), action: {
+          type: 'BILLING', action: { kind: 'new-stay', room: row.stay.room, stayId: row.stay.id,
+            id: crypto.randomUUID(), now: new Date().toISOString() },
+        } });
+        setNotice(outcome.applied ? 'New demo stay opened.' : 'The new stay could not be opened.');
+        setOpening(false);
+      }}>
+        <button type="submit" className="btn folio-primary" disabled={opening}>Open next stay</button>
+      </form>}
 
     {row.pendingCash.length > 0 && <section className="accounting-block" aria-label="Pending cash">
       <h3>Pending cash</h3>
@@ -110,6 +125,7 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
               </small>;
             })}
           </div>
+          {payment.confirmedBy && <small>Confirmed by staff session {payment.confirmedBy.slice(0, 8)}</small>}
         </div>
         <strong>{money(payment.amountPaise)}</strong>
       </li>)}</ul> : <p>No payments recorded for this stay.</p>}
@@ -117,10 +133,10 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
   </section>;
 }
 
-export default function Accounting() {
+export default function Accounting({ initialRoom = '' }: { initialRoom?: string }) {
   const { state } = useStore();
   const [scope, setScope] = useState<'current' | 'past'>('current');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialRoom);
   const [filter, setFilter] = useState<Filter>('All statuses');
   const [selectedId, setSelectedId] = useState('');
   const scoped = accountingStays(state).filter(({ current }) => current === (scope === 'current'));

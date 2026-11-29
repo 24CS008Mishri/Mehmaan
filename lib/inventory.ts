@@ -9,7 +9,7 @@ export type InventoryItem = ItemDetails & {
 export type Activity = {
   id: string; itemId: string; before: number; after: number; change: number; at: string;
   source: 'Opening stock' | 'Staff dashboard' | 'Staff voice' | 'Guest order' | 'Order cancellation';
-  kind: 'opening' | 'receive' | 'wastage' | 'correct' | 'price' | 'order' | 'return';
+  kind: 'opening' | 'receive' | 'wastage' | 'correct' | 'price' | 'order' | 'return' | 'amendment';
   reason?: string; orderId?: string; oldPrice?: number; newPrice?: number;
 };
 export type Inventory = { items: Record<string, InventoryItem>; activity: Activity[] };
@@ -58,7 +58,9 @@ export function inventoryFor(state: { inventory?: Inventory; stock?: Readonly<Re
 
 export function orderCatalog(inventory: Inventory) {
   // Keep unavailable names recognizable so they cannot fall through to a similar item.
-  return Object.values(inventory.items);
+  return Object.values(inventory.items).map((item) => item.id === 'water-bottle'
+    ? { ...item, aliases: [...new Set([...item.aliases, 'પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें'])] }
+    : item);
 }
 
 export function adjustedQuantity(quantity: number, movement?: Movement) {
@@ -105,7 +107,8 @@ export function updateInventory(inventory: Inventory, action: InventoryAction, o
     if (action.availability === item.availability) return inventory;
     return { ...inventory, items: { ...inventory.items, [id]: { ...item, availability: action.availability, revision: item.revision + 1 } } };
   }
-  if (action.kind === 'edit' && !validDetails(action.item)) return inventory;
+  if (action.kind === 'edit' && (!validDetails(action.item) || Object.values(inventory.items).some((other) =>
+    other.id !== id && itemName(other.englishName) === itemName(action.item.englishName)))) return inventory;
   const movement = action.kind === 'adjust' ? action.movement : undefined;
   const quantity = adjustedQuantity(item.quantity, movement);
   const price = (action.kind === 'edit' ? action.item.pricePaise : action.pricePaise) ?? item.pricePaise;
@@ -163,4 +166,25 @@ export function moveOrderStock(inventory: Inventory, orderId: string, at: string
     });
   }
   return { items, activity };
+}
+
+export function amendOrderStock(inventory: Inventory, orderId: string, at: string, reserved: readonly string[], units: readonly string[]) {
+  const restored = moveOrderStock(inventory, orderId, at, reserved, 'return');
+  const lines = orderLines(restored, units);
+  if (!lines) return;
+  const revised = moveOrderStock(restored, orderId, at, units, 'order');
+  const items = { ...inventory.items };
+  const activity = [...inventory.activity];
+  for (const id of new Set([...reserved, ...units])) {
+    const item = inventory.items[id];
+    const after = revised.items[id]?.quantity;
+    if (!item || after === undefined || item.quantity === after) continue;
+    const revision = item.revision + 1;
+    items[id] = { ...item, quantity: after, revision };
+    activity.push({
+      id: `${orderId}:${id}:amend:${revision}`, itemId: id, orderId, kind: 'amendment',
+      before: item.quantity, after, change: after - item.quantity, at, source: 'Guest order',
+    });
+  }
+  return { lines, inventory: { items, activity } };
 }

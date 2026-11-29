@@ -1,15 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import TalkMic from './TalkMic';
+import { browserRecognition, manualRecognition } from './manual-recognition';
+import { endOfTurnDelay, type TurnCaptureOptions, type VoiceEvidence } from './turn-end';
 
 type Capture = {
   controller: AbortController; recorder?: MediaRecorder; stream?: MediaStream; timer?: number;
-  finish: boolean; recovered: Blob[];
+  finish: boolean; recovered: Blob[]; stopMeter?: () => void; stopCaptions?: () => void; finalizeCaptions?: () => void;
+  lastVoice?: number; submittedAt?: number; finalCaption?: string;
 };
 
-export default function ManualSarvamInput({ locale, disabled, onSubmit, onListening }: {
-  locale: string; disabled: boolean; onSubmit: (text: string) => void; onListening: (active: boolean) => void;
-}) {
+export default function ManualSarvamInput({ locale, recognitionLocale = locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece,
+  speaking, onBeforeStart, onFallback, onCaption, onTranscriptionFailure, handsFree, autoStart, awaitingConfirmation }: {
+  locale: string; recognitionLocale?: string; disabled: boolean; onSubmit: (text: string, evidence?: VoiceEvidence) => void; onListening: (active: boolean) => void;
+  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: () => false | void; onFallback?: () => void;
+  onCaption?: (text: string) => void;
+  onTranscriptionFailure?: (diagnostic: string) => void;
+} & TurnCaptureOptions) {
   const current = useRef<Capture | undefined>(undefined);
   const segments = useRef<Blob[]>([]);
   const latest = useRef(onSubmit);
@@ -18,10 +26,12 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
   const [text, setText] = useState('');
   const [hasAudio, setHasAudio] = useState(false);
   const draft = useRef('');
+  const caption = useRef('');
+  const meter = useRef<HTMLButtonElement>(null);
   useEffect(() => { latest.current = onSubmit; }, [onSubmit]);
-  useEffect(() => { onListening(phase === 'recording'); }, [phase, onListening]);
+  useEffect(() => { onListening(phase === 'recording' || phase === 'starting' || phase === 'transcribing'); }, [phase, onListening]);
   useEffect(() => () => onListening(false), [onListening]);
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     const capture = current.current;
     current.current = undefined;
     if (capture) release(capture, true);
@@ -34,6 +44,8 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
     segments.current = [];
     setHasAudio(false);
     draft.current = '';
+    caption.current = '';
+    onCaption?.('');
     setText('');
     setNote('');
     setPhase('idle');
@@ -50,6 +62,8 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
     setNote('');
     try {
       const parts: string[] = [];
+      let language: unknown;
+      let confidence: number | undefined;
       for (const audio of segments.current) {
         const form = new FormData();
         const type = audio.type;
@@ -59,7 +73,15 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
           method: 'POST', body: form, signal: AbortSignal.any([capture.controller.signal, AbortSignal.timeout(10_000)]),
         });
         const value = await response.json();
-        if (!response.ok || typeof value.transcript !== 'string' || !value.transcript.trim()) throw new Error('No transcript');
+        if (!response.ok || typeof value.transcript !== 'string' || !value.transcript.trim()) {
+          const stages = ['recording upload', 'recording format', 'empty transcript', 'provider response', 'provider connection'];
+          const stage = stages.includes(value.stage) ? value.stage : 'transcription';
+          const status = Number.isInteger(value.upstream) && value.upstream >= 400 && value.upstream < 600
+            ? ` · provider HTTP ${value.upstream}` : '';
+          throw new Error(`${stage} · ${audio.size} bytes${status}`);
+        }
+        language = value.language ?? language;
+        if (typeof value.confidence === 'number') confidence = value.confidence;
         parts.push(value.transcript.trim());
         // Retain available text if a later interrupted segment cannot be transcribed.
         if (current.current === capture) { draft.current = parts.join(' '); setText(draft.current); }
@@ -67,23 +89,39 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
       if (current.current !== capture) return;
       const transcript = parts.join(' ');
       cancel();
-      latest.current(transcript);
-    } catch {
+      latest.current(transcript, { language, confidence, alternative: capture.finalCaption,
+        speechEndedAt: capture.lastVoice, submittedAt: capture.submittedAt });
+    } catch (error) {
       if (current.current !== capture) return;
+      const fallback = capture.finalCaption?.trim();
+      if (fallback && segments.current.length === 1) {
+        cancel();
+        setNote('Sarvam transcription failed. Using the browser’s final transcript.');
+        latest.current(fallback, { speechEndedAt: capture.lastVoice, submittedAt: capture.submittedAt });
+        return;
+      }
       current.current = undefined;
-      setNote('Sarvam could not finish transcription. Retry the recording or edit and send the available text.');
+      if (!draft.current.trim() && caption.current) {
+        draft.current = caption.current;
+        setText(caption.current);
+      }
+      const diagnostic = error instanceof Error && / bytes/u.test(error.message) ? ` (${error.message})` : '';
+      const notice = `Sarvam could not finish transcription${diagnostic}.`;
+      setNote(`${notice} Retry the recording or edit and send the available text.`);
       setPhase('paused');
+      if (handsFree) onTranscriptionFailure?.(notice);
     }
   }
 
   async function start() {
     if (current.current) return;
+    if (onBeforeStart?.() === false) return;
     const capture: Capture = { controller: new AbortController(), finish: false, recovered: [] };
     current.current = capture;
     setPhase('starting');
     setNote('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
       capture.stream = stream;
       if (current.current !== capture) { release(capture, true); return; }
       const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
@@ -105,16 +143,49 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
         if (current.current === capture && !capture.finish && recorder.state === 'recording') recorder.stop();
       };
       recorder.start(1000);
+      const track = stream.getAudioTracks()[0];
+      if (track && onCaption) {
+        const previous = caption.current;
+        let previewing = true;
+        const captions = manualRecognition({
+          create: browserRecognition, locale: recognitionLocale, track, submit: () => undefined,
+          change: ({ phase: captionPhase, final, interim }) => {
+            if (!previewing || current.current !== capture) return;
+            if (captionPhase === 'idle' && capture.finish) return;
+            const next = [previous, final, interim].filter(Boolean).join(' ').slice(0, 500);
+            if (next && next !== caption.current) capture.lastVoice = performance.now();
+            caption.current = next;
+            capture.finalCaption = final;
+            onCaption(caption.current);
+          },
+        });
+        capture.stopCaptions = () => { previewing = false; captions.cancel(); };
+        capture.finalizeCaptions = captions.done;
+        captions.start();
+      }
+      if (centerpiece) {
+        try { capture.stopMeter = micMeter(stream, meter.current, (volume, now) => {
+          if (current.current !== capture || capture.finish) return;
+          if (volume >= 0.024) capture.lastVoice = now;
+          else if (handsFree && capture.lastVoice !== undefined &&
+            now - capture.lastVoice >= endOfTurnDelay(caption.current, Boolean(capture.finalCaption && caption.current.endsWith(capture.finalCaption)), Boolean(awaitingConfirmation))) {
+            finishRecording(capture);
+          }
+        }); }
+        catch { /* Metering is optional when the browser's audio context is unavailable. */ }
+      }
       capture.timer = window.setTimeout(() => {
         if (current.current === capture && recorder.state === 'recording') recorder.stop();
-      }, 90_000);
+      }, 29_000);
       setPhase('recording');
-    } catch {
+    } catch (error) {
       if (current.current !== capture) return;
       release(capture, true);
       current.current = undefined;
       setPhase('paused');
-      setNote('The microphone could not start. Continue speaking or type your instruction.');
+      setNote(error instanceof DOMException && error.name === 'NotAllowedError'
+        ? 'Microphone access was denied. Allow it in the browser or type instead.'
+        : 'The microphone could not start. Continue speaking or type your instruction.');
     }
   }
 
@@ -122,18 +193,45 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
     if (phase === 'recording') {
       const capture = current.current;
       if (!capture || capture.finish || capture.recorder?.state !== 'recording') return;
-      capture.finish = true;
-      setPhase('transcribing');
-      capture.recorder.stop();
+      finishRecording(capture);
     } else if (phase === 'paused' && segments.current.length && !current.current) {
       const capture: Capture = { controller: new AbortController(), finish: true, recovered: [] };
       current.current = capture;
       void transcribe(capture);
     }
   }
+  function finishRecording(capture: Capture) {
+    if (capture.finish || capture.recorder?.state !== 'recording') return;
+    capture.finish = true;
+    capture.submittedAt = performance.now();
+    capture.finalizeCaptions?.();
+    setPhase('transcribing');
+    capture.recorder.stop();
+  }
+  const resume = useEffectEvent(() => { if (phase === 'idle' || phase === 'paused') void start(); });
+  useEffect(() => {
+    if (!autoStart) return;
+    const timer = window.setTimeout(() => resume(), 0);
+    return () => window.clearTimeout(timer);
+  }, [autoStart]);
 
   return <>
-    <div className="folio-choices">
+    {centerpiece ? <>
+      <TalkMic meter={meter} phase={phase === 'recording' ? 'recording' :
+        phase === 'transcribing' || phase === 'starting' || disabled ? 'processing' : speaking ? 'speaking' : 'ready'}
+        label={phase === 'recording' ? 'Done speaking' : phase === 'paused' ? 'Continue speaking' :
+          phase === 'transcribing' || disabled ? 'Processing…' : phase === 'starting' ? 'Connecting…' : 'Tap to speak'}
+        status={phase === 'recording' ? 'Listening · pause whenever you need to' : phase === 'transcribing' || disabled ? `${assistant} is processing` :
+          phase === 'starting' ? 'Waiting for microphone access' : speaking ? `${assistant} is speaking` : 'Speak in your own language'}
+        disabled={phase === 'starting' || phase === 'transcribing' || disabled}
+        onClick={() => phase === 'recording' ? done() : void start()} />
+      {phase !== 'idle' && <div className="talk-alternatives">
+        {phase === 'paused' && hasAudio && <button type="button" onClick={done}>Retry transcription</button>}
+        <button type="button" onClick={cancel}>Cancel recording</button>
+        {phase === 'paused' && onFallback && <button type="button" onClick={() => { cancel(); onFallback(); }}>Try browser microphone</button>}
+      </div>}
+      {note && <p className="talk-hint" role="status">{note}</p>}
+    </> : <><div className="folio-choices">
       {phase === 'idle' && <button type="button" className="btn folio-primary" disabled={disabled} onClick={() => void start()}>Speak</button>}
       {phase === 'recording' && <button type="button" className="btn folio-primary" onClick={done}>Done speaking</button>}
       {phase === 'paused' && <>
@@ -144,7 +242,8 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
     </div>
     <p role="status">{phase === 'recording' ? 'Microphone active. Sarvam shows the transcript after you finish.' :
       phase === 'starting' ? 'Connecting microphone…' : phase === 'transcribing' ? 'Microphone inactive. Transcribing recording…' : note}</p>
-    <form className="field" onSubmit={(event) => {
+    </>}
+    {(!centerpiece || text) && <form className="field" onSubmit={(event) => {
       event.preventDefault();
       if (!draft.current.trim() || disabled || phase === 'starting' || phase === 'recording' || phase === 'transcribing') return;
       const value = draft.current.trim();
@@ -157,15 +256,48 @@ export default function ManualSarvamInput({ locale, disabled, onSubmit, onListen
         onChange={(event) => { draft.current = event.target.value; setText(event.target.value); }} />
       <button className="btn folio-secondary" type="submit" disabled={!text.trim() || disabled || phase === 'recording' ||
         phase === 'starting' || phase === 'transcribing'}>Send</button>
-    </form>
+    </form>}
   </>;
 }
 
 function release(capture: Capture, abort: boolean) {
   window.clearTimeout(capture.timer);
+  capture.stopMeter?.();
+  capture.stopMeter = undefined;
+  if (abort || !capture.finish) {
+    capture.stopCaptions?.();
+    capture.stopCaptions = undefined;
+  }
   if (abort) {
     capture.controller.abort();
     if (capture.recorder?.state === 'recording') capture.recorder.stop();
   }
   capture.stream?.getTracks().forEach((track) => track.stop());
+}
+
+function micMeter(stream: MediaStream, button: HTMLButtonElement | null, sample: (volume: number, now: number) => void) {
+  if (!window.AudioContext) return;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const context = new AudioContext();
+  const input = context.createMediaStreamSource(stream);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 256;
+  input.connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  let frame = 0;
+  function draw() {
+    analyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((total, sample) => total + sample * sample, 0) / samples.length);
+    frame = requestAnimationFrame(draw);
+    if (!reducedMotion) button?.style.setProperty('--mic-volume', String(Math.min(1, rms * 5)));
+    sample(rms, performance.now());
+  }
+  void context.resume().catch(() => undefined);
+  frame = requestAnimationFrame(draw);
+  return () => {
+    cancelAnimationFrame(frame);
+    button?.style.removeProperty('--mic-volume');
+    input.disconnect();
+    void context.close().catch(() => undefined);
+  };
 }

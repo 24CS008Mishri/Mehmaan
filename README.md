@@ -4,14 +4,15 @@ Mehmaan is a voice-first front desk for Indian budget hotels, built for India Ru
 
 ## Run locally
 
-Use Node.js 22.18 or newer. From the `mehmaan` directory, run:
+Use Node.js 22.18 or newer. From the repository root in PowerShell (for a fresh setup), run:
 
 ```sh
-npm ci
-npm run dev
+npm.cmd ci
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The front desk opens without environment variables or API keys. The dev and build commands copy the MuJoCo WASM assets from the installed npm package.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The local demo opens on the Guest Front Desk for room 1002 without a login. Use **Guest | Staff** in the header to switch in the same tab. Demo mode needs no provider keys. The dev and build commands copy the MuJoCo WASM assets from the installed npm package.
 
 For a production build, run `npm run build` followed by `npm start`.
 
@@ -21,15 +22,15 @@ In Guest mode, place room-service orders through the front desk. In Staff mode, 
 
 The default roster has two robots. Set `NEXT_PUBLIC_MEHMAAN_ROBOT_COUNT=1` in `.env.local` and restart the dev server or rebuild to run with one robot. Each robot uses its own MuJoCo worker and corridor instance. The views show independent routes without shared physics or robot-to-robot interactions.
 
-Guests can open **My Fleet**, choose their room and order, and watch that order’s robot deliver and park back at the desk. Staff can watch every robot in **Fleet**. Switching views within the tab keeps the simulations running. Room selection and the Guest/Staff switch are demo controls, with no guest authentication.
+Guests can open **My Fleet**, choose one of their stay’s orders, and watch its assigned robot. Staff can watch every robot in **Fleet**. In the local demo, you can switch to Guest immediately after loading and watch the same delivery continue. The order shows **Delivered** after collection while the robot returns to the desk.
 
-Orders, stock, and last known progress are saved in the browser. After refresh, staff can review interrupted assignments in **Order Queue** or **Fleet** and explicitly return undelivered orders to the queue. For an order last seen at the room, staff can also record a confirmed handover. Use the Guest and Staff views in the same browser tab for the demo. Staff mode is a demo role selector.
+Orders, stock and last reported progress are saved on the server. Staff can recover interrupted assignments in **Order Queue** or **Fleet**.
 
 ## Billing demo
 
 In Guest mode, order chai and sweet lassi for ₹90 and choose **Pay ₹90 now**, then **Simulate successful payment**. Order a paneer sandwich and coffee for ₹150, add it to **Room bill**, then request **Pay cash at reception**. Add another ₹40 coffee before switching to Staff → **Cash confirmations** to record the ₹150. Return to Guest → **Room bill** to pay the remaining ₹40 online and view the receipts. **Checkout** becomes available after all charges and payment choices are cleared.
 
-Payments are simulated. Billing is saved in the browser and both roles use the current tab's store. Completing checkout and starting a new demo stay in the same room opens a fresh folio.
+Payments are simulated. Both roles read the same ledger. After checkout, reception can open the next stay from **Accounting ? Checked-out stays** and provide a private access code.
 
 In Staff → **Accounting**, search current or checked-out stays to see balances, orders, and the orders covered by each receipt. Confirm pending cash directly in the stay ledger. Pending cash is included in the outstanding balance until reception confirms it.
 
@@ -37,7 +38,7 @@ In Staff → **Accounting**, search current or checked-out stays to see balances
 
 Use Staff → **Stock** to create an item, set its price, receive stock, or record wastage and physical-count corrections. The drawer shows activity and links reservations to their orders. Try “Add 10 bottles of masala chaas and set the price to 45 rupees” through the voice input, then review and confirm the proposed change.
 
-Guests can browse **Menu** or order by name or spoken alias from the front desk. **Review order** shows the current total before the order reserves stock. Placed orders retain their original item names, quantities, and unit prices. Inventory is saved in the same local demo as billing.
+Guests can browse **Menu** or order by name or spoken alias from the front desk. **Review order** shows the current total before the order reserves stock. Placed orders retain their original item names, quantities, and unit prices. Inventory and billing share the same server database.
 
-Voice stock actions wait for **Done speaking** in microphone modes and **Send** in Wispr Flow. Browser mic shows finalized and interim words as you speak. Sarvam displays the transcript after recording. Mehmaan can ask for a missing detail across turns, and staff review the transcript and editable proposal before confirming a write. When Sarvam is configured, Stock can use it to interpret instructions the offline parser does not resolve.
+**Talk to Mehmaan** listens again after each reply until you select **End conversation**. Read your transcript, Mehmaan’s reply, and **Earlier captions** in the conversation. **Use manual mode** restores **Done speaking**. **Use Wispr Flow** and **Type instead** keep text editable until you press **Send**. Set `SARVAM_API_KEY` in `.env.local` for multilingual recognition, translation and audio where supported. **Tavus face** is visible and disabled. See [local voice setup and verification](docs/pal.md).
 

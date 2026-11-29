@@ -1,8 +1,12 @@
 node_modules/
 .next/
+.next-live-test/
 public/mujoco/
 *.tsbuildinfo
 .env*
 !.env.example
 AGENTS.md
 CLAUDE.md
+.mehmaan/
+
+.vercel

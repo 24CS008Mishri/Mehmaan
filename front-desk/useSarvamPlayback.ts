@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AgentResult } from '../lib/voice/agent';
 import { replyLocales, speak, stopBrowserSpeech } from './replySpeech';
 
@@ -9,16 +9,19 @@ type SpeechReply = Pick<AgentResult, 'reply' | 'replyLang'>;
 export function useSarvamPlayback() {
   const active = useRef<{ cancel: () => void } | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const stop = useCallback(() => {
     const previous = active.current;
     active.current = null;
     previous?.cancel();
     stopBrowserSpeech();
     setPlaying(false);
+    setPreparing(false);
   }, []);
-  useEffect(() => stop, [stop]);
+  useLayoutEffect(() => stop, [stop]);
 
-  function play({ reply, replyLang }: SpeechReply, useSarvam: boolean, onBrowserFallback: () => void, onError: () => void) {
+  function play({ reply, replyLang, locale, role }: SpeechReply & { locale?: string; role?: 'guest' | 'staff' }, useSarvam: boolean,
+    onBrowserFallback: () => void, onError: () => void, onFinish?: () => void, onAudible?: () => void) {
     stop();
     const controller = new AbortController();
     let audio: HTMLAudioElement | undefined;
@@ -35,24 +38,28 @@ export function useSarvamPlayback() {
       active.current = null;
       playback.cancel();
       setPlaying(false);
+      setPreparing(false);
+      onFinish?.();
     }
     function playInBrowser() {
       if (active.current !== playback || usingBrowser) return;
       usingBrowser = true;
       release();
       if (useSarvam) onBrowserFallback();
-      speak(reply, replyLang, onError, finish);
+      setPreparing(false);
+      setPlaying(true);
+      speak(reply, replyLang, () => { if (active.current === playback) onError(); }, finish, locale);
     }
     active.current = playback;
-    setPlaying(true);
     if (!useSarvam) { playInBrowser(); return; }
+    setPreparing(true);
 
     void (async () => {
       try {
         const response = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: reply, locale: replyLocales[replyLang] }),
+          body: JSON.stringify({ text: reply, locale: locale ?? replyLocales[replyLang], mixed: replyLang === 'hinglish', role }),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
         });
         if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new Error('Audio unavailable');
@@ -64,10 +71,11 @@ export function useSarvamPlayback() {
         audio.addEventListener('ended', finish, { once: true });
         audio.addEventListener('error', playInBrowser, { once: true });
         await audio.play();
+        if (active.current === playback && !usingBrowser) { setPreparing(false); setPlaying(true); onAudible?.(); }
       } catch {
         playInBrowser();
       }
     })();
   }
-  return { play, stop, playing };
+  return { play, stop, playing, preparing };
 }

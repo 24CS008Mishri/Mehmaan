@@ -5,8 +5,14 @@ export type Recognition = {
   onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
-  start(): void; stop(): void; abort(): void;
+  start(track?: MediaStreamTrack): void; stop(): void; abort(): void;
 };
+
+export function browserRecognition() {
+  const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+  const Recognize = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  return Recognize ? new Recognize() : undefined;
+}
 
 export type CaptureView = {
   phase: 'idle' | 'starting' | 'listening' | 'paused' | 'finishing';
@@ -14,9 +20,11 @@ export type CaptureView = {
 };
 export const emptyCapture: CaptureView = { phase: 'idle', final: '', interim: '' };
 
-export function manualRecognition({ create, locale, change, submit }: {
+export function manualRecognition({ create, locale, change, submit, track, preserveUnfinalized = true }: {
   create: () => Recognition | undefined; locale: string;
   change: (view: CaptureView) => void; submit: (text: string) => void;
+  track?: MediaStreamTrack;
+  preserveUnfinalized?: boolean;
 }) {
   let view = emptyCapture;
   let session: Recognition | undefined;
@@ -27,6 +35,7 @@ export function manualRecognition({ create, locale, change, submit }: {
   let fallback = '';
   let quietEnds = 0;
   let finishing = false;
+  let finalOnly = false;
   const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
   const publish = (phase: CaptureView['phase'], error?: string) => {
     view = { phase, final: join(prefix, heard), interim: interim || fallback, error };
@@ -45,7 +54,16 @@ export function manualRecognition({ create, locale, change, submit }: {
   }
 
   function finish() {
-    const text = join(prefix, heard, interim || fallback).trim();
+    if (finalOnly && (interim || fallback || !join(prefix, heard))) {
+      finishing = false;
+      const active = session;
+      session = undefined;
+      clearTimeout(timer);
+      try { active?.abort(); } catch { /* Already stopped. */ }
+      publish('paused', 'The browser did not finalize those words. Continue speaking or use the captured text.');
+      return;
+    }
+    const text = join(prefix, heard, finalOnly ? '' : interim || fallback).trim();
     reset();
     if (text) submit(text);
   }
@@ -95,7 +113,7 @@ export function manualRecognition({ create, locale, change, submit }: {
         const final = finalParts.join(' ');
         // A restarted recognizer can repeat the last unfinalized hypothesis.
         if (final && fallback) {
-          if (!final.toLowerCase().startsWith(fallback.toLowerCase())) prefix = join(prefix, fallback);
+          if (preserveUnfinalized && !finalOnly && !final.toLowerCase().startsWith(fallback.toLowerCase())) prefix = join(prefix, fallback);
           fallback = '';
         }
         heard = final;
@@ -105,16 +123,18 @@ export function manualRecognition({ create, locale, change, submit }: {
       active.onerror = ({ error }) => ended(error);
       active.onend = () => ended();
       publish('starting');
-      active.start();
+      if (track) active.start(track);
+      else active.start();
     } catch {
       session = undefined;
       publish('paused', 'The microphone could not start. Continue speaking or type the instruction.');
     }
   }
 
-  function done() {
+  function done(requireFinal = false) {
     if (finishing || view.phase === 'idle') return;
     clearTimeout(timer);
+    finalOnly = requireFinal;
     if (!session) { finish(); return; }
     finishing = true;
     publish('finishing');

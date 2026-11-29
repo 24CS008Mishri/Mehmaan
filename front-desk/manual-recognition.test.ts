@@ -60,3 +60,18 @@ test('interruption preserves the draft, cancel drops it, and late events cannot 
   expect(views.at(-1)).toMatchObject({ phase: 'idle', final: '' });
   expect(submit).not.toHaveBeenCalled();
 });
+
+test('hands-free silence waits for a final result and never submits interim confirmation alone', () => {
+  const { controls, submit, views, result, capture, end } = harness();
+  controls.start();
+  result(capture('yes confirm', false));
+  controls.done(true);
+  end();
+  expect(submit).not.toHaveBeenCalled();
+  expect(views.at(-1)).toMatchObject({ phase: 'paused', interim: 'yes confirm' });
+  controls.start();
+  result(capture('Yes, confirm.'));
+  controls.done(true);
+  end();
+  expect(submit).toHaveBeenCalledExactlyOnceWith('Yes, confirm.');
+});

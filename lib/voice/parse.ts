@@ -122,6 +122,15 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   if (explicit && /^\d+$/u.test(tokens[start])) return { start, end: start + 1, value: tokens[start] };
 }
 
+export function explicitRoomNumbers(words: string[]) {
+  return words.flatMap((word, index) => {
+    if (!roomLabel.test(word)) return [];
+    const start = index + (numberLabel.test(words[index + 1]) ? 2 : 1);
+    const room = roomAt(words, start);
+    return room ? [room.value] : [];
+  });
+}
+
 function itemAliases(catalog: readonly CatalogName[]) {
   return catalog.flatMap((item) =>
     [...new Set([item.englishName, item.hindiName ?? '', ...item.aliases].map(normalize).filter(Boolean))]

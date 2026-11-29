@@ -17,7 +17,7 @@ export type SimHandle = FrameSource & {
 
 type Callbacks = {
   onReady: (handle: SimHandle) => void;
-  onState: (state: EngineState) => void;
+  onState: (state: EngineState, position?: SimulationFrame['robot']) => void;
   onError: (message: string) => void;
   onCommandError: (orderId: string, taskId: string) => void;
   onReleased: (orderId: string, taskId: string) => void;
@@ -68,7 +68,7 @@ export default function RobotSimulation({ robotId, ...callbacks }: Callbacks & {
         return;
       }
       if (data.type === 'state') {
-        if (data.robot.robot_id === robotId) latest.current.onState(data);
+        if (data.robot.robot_id === robotId) latest.current.onState(data, lastFrame?.robot);
         return;
       }
       if (data.robotId !== robotId) return;
