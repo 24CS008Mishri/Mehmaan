@@ -9,15 +9,13 @@ import { rooms, type Room } from '../workflows/guest-data/property-guide';
 import { languages, speechLocale, type Language } from '../workflows/requests';
 import type { Cmd, Phase } from '../workflows/robotics/delivery-controller';
 import GuestVoiceInput from './GuestVoiceInput';
+import { matchingVoice, replyLocales, speak } from './replySpeech';
 import RobotViewport, { type EngineState, type SimHandle } from './RobotViewport';
 
 type Tab = 'Front desk' | 'Fleet' | 'Deliveries' | 'Escalations';
 type HistoryEntry = Pick<ParsedRequest, 'intent' | 'language'> & { id: number; text: string };
 type Reply = Pick<AgentResult, 'reply' | 'replyLang'>;
 
-const replyLocales: Record<Reply['replyLang'], string> = {
-  english: 'en-IN', hindi: 'hi-IN', gujarati: 'gu-IN', hinglish: 'hi-IN',
-};
 const languageLabels: Record<ParsedRequest['language'], string> = {
   english: 'English', hindi: 'Hindi', gujarati: 'Gujarati', hinglish: 'Hinglish', unknown: 'Unknown',
 };
@@ -49,6 +47,8 @@ export default function FrontDesk() {
   const [language, setLanguage] = useState<Language>('en-IN');
   const [room, setRoom] = useState<Room | ''>('');
   const [reply, setReply] = useState<Reply>();
+  const [muted, setMuted] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [pending, setPending] = useState('');
   const [listening, setListening] = useState(false);
@@ -59,6 +59,18 @@ export default function FrontDesk() {
   const nextHistoryId = useRef(0);
 
   useEffect(() => { currentState.current = state; }, [state]);
+
+  useEffect(() => {
+    const synthesis = window.speechSynthesis;
+    if (!synthesis || !window.SpeechSynthesisUtterance) return;
+    const refreshVoices = () => setVoices(synthesis.getVoices());
+    synthesis.addEventListener('voiceschanged', refreshVoices);
+    refreshVoices();
+    return () => {
+      synthesis.removeEventListener('voiceschanged', refreshVoices);
+      synthesis.cancel();
+    };
+  }, []);
 
   useEffect(() => {
     if (!hydrated || !sim) return;
@@ -73,18 +85,6 @@ export default function FrontDesk() {
   function apply(action: StoreAction) {
     currentState.current = storeReducer(currentState.current, action);
     dispatch(action);
-  }
-
-  function speak({ reply: message, replyLang }: Reply) {
-    if (!('speechSynthesis' in window)) return;
-    const locale = replyLocales[replyLang];
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = locale;
-    const voices = window.speechSynthesis.getVoices();
-    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === locale.toLowerCase())
-      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.slice(0, 2))) ?? null;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
   }
 
   function submit(text: string) {
@@ -117,7 +117,7 @@ export default function FrontDesk() {
     setHistory((previous) => [entry, ...previous].slice(0, 5));
     const answer = { reply: outcome.reply, replyLang: outcome.replyLang };
     setReply(answer);
-    speak(answer);
+    if (!muted) speak(answer.reply, answer.replyLang);
   }
 
   function updateRobot(engine: EngineState) {
@@ -135,6 +135,7 @@ export default function FrontDesk() {
   const openCases = state.escalations.filter((row) => row.status !== 'Resolved').length;
   const activeDelivery = state.orders.find((row) => row.id === active.id);
   const counts = [null, 1, state.orders.length, openCases];
+  const replyVoice = reply && matchingVoice(voices, reply.replyLang);
 
   return (
     <div className="ops-container">
@@ -180,10 +181,27 @@ export default function FrontDesk() {
             <GuestVoiceInput locale={speechLocale(language)} disabled={!hydrated} onSubmit={submit} onListening={setListening} />
             {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
               onClick={() => submit(room)}>Use room {room}</button>}
-            {reply && <>
-              <div aria-live="polite" lang={replyLocales[reply.replyLang]}>{reply.reply}</div>
-              <button type="button" className="btn btn-secondary" onClick={() => speak(reply)}>Replay reply</button>
-            </>}
+            <section className="ops-panel ops-robot" aria-labelledby="reply-title">
+              <div className="ops-toolbar" style={{ marginBottom: 0 }}>
+                <strong id="reply-title">Reply</strong>
+                <button type="button" className="btn btn-secondary" aria-pressed={muted} aria-label="Mute voice output"
+                  onClick={() => {
+                    if (!muted) window.speechSynthesis?.cancel();
+                    setMuted(!muted);
+                  }}>
+                  {muted ? 'Muted' : 'Mute'}
+                </button>
+                {reply && replyVoice && <button type="button" className="btn btn-secondary" disabled={muted}
+                  onClick={() => speak(reply.reply, reply.replyLang)}>Replay reply</button>}
+              </div>
+              <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
+                style={{ fontSize: '1.25rem', lineHeight: 1.5 }}>
+                {reply?.reply}
+              </div>
+              {reply && !replyVoice && <small className="text-muted">
+                No {languageLabels[reply.replyLang]} voice is available in this browser.
+              </small>}
+            </section>
             {history.length > 0 && <div className="ops-panel ops-table">
               <table className="table">
                 <caption>Last 5 utterances</caption>
