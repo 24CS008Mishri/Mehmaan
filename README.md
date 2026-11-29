@@ -33,3 +33,11 @@ Payments are simulated. Billing is saved in the browser and both roles use the c
 
 In Staff → **Accounting**, search current or checked-out stays to see balances, orders, and the orders covered by each receipt. Confirm pending cash directly in the stay ledger. Pending cash is included in the outstanding balance until reception confirms it.
 
+## Inventory demo
+
+Use Staff → **Stock** to create an item, set its price, receive stock, or record wastage and physical-count corrections. The drawer shows activity and links reservations to their orders. Try “Add 10 bottles of masala chaas and set the price to 45 rupees” through the voice input, then review and confirm the proposed change.
+
+Guests can browse **Menu** or order by name or spoken alias from the front desk. **Review order** shows the current total before the order reserves stock. Placed orders retain their original item names, quantities, and unit prices. Inventory is saved in the same local demo as billing.
+
+Voice stock actions wait for **Done speaking** in microphone modes and **Send** in Wispr Flow. Browser mic shows finalized and interim words as you speak. Sarvam displays the transcript after recording. Mehmaan can ask for a missing detail across turns, and staff review the transcript and editable proposal before confirming a write. When Sarvam is configured, Stock can use it to interpret instructions the offline parser does not resolve.
+

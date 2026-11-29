@@ -27,16 +27,21 @@ export function ChargeStatus({ charge, billing }: { charge: Charge; billing?: Bi
   return <span className={`folio-status folio-status-${charge.status}`}><span aria-hidden="true">{icon}</span><span>{text}</span></span>;
 }
 
-function Modal({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+export function FolioDialog({ onClose, children, label, className = '', closeLabel = 'Close payment', ignoreRepeatedClicks = false }: {
+  onClose: () => void; children: ReactNode; label: string; className?: string; closeLabel?: string; ignoreRepeatedClicks?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
   }, []);
-  return <dialog ref={dialog} className="folio-dialog folio" aria-label={label}
+  return <dialog ref={dialog} className={`folio-dialog folio ${className}`} aria-label={label}
+    onClickCapture={ignoreRepeatedClicks ? (event) => {
+      if (event.detail > 1) { event.preventDefault(); event.stopPropagation(); }
+    } : undefined}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
-    <button type="button" className="folio-close" aria-label="Close payment" onClick={onClose}>×</button>
+    <button type="button" className="folio-close" aria-label={closeLabel} onClick={onClose}>×</button>
     {children}
   </dialog>;
 }
@@ -143,7 +148,7 @@ export function OrderPayment({ charge, room, onClose, onBill }: {
   const [attemptId, setAttemptId] = useState('');
   const attempt = state.billing?.attempts[attemptId];
   const amount = money(charge.amountPaise);
-  return <Modal label="Order payment" onClose={onClose}>
+  return <FolioDialog label="Order payment" onClose={onClose}>
     {attempt ? <OnlinePayment attempt={attempt} onBack={() => setAttemptId('')} onClose={onClose} /> :
       charge.status === 'room' ? <div className="folio-flow">
         <h2>Added to room bill</h2>
@@ -175,7 +180,7 @@ export function OrderPayment({ charge, room, onClose, onBill }: {
         <h2>{charge.status === 'paid' ? 'Order already paid' : 'Order cancelled'}</h2>
         <button type="button" className="btn folio-secondary" onClick={onClose}>Done</button>
       </div>}
-  </Modal>;
+  </FolioDialog>;
 }
 
 export function RoomBill({ room, onChoice, onCheckout }: {
@@ -220,9 +225,9 @@ export function RoomBill({ room, onChoice, onCheckout }: {
       <h2>Payment receipts</h2>
       {payments.filter(({ status }) => status === 'paid').reverse().map((attempt) => <Receipt key={attempt.id} attempt={attempt} />)}
     </section>}
-    {active && <Modal label="Room bill online payment" onClose={() => setAttemptId('')}>
+    {active && <FolioDialog label="Room bill online payment" onClose={() => setAttemptId('')}>
       <OnlinePayment attempt={active} onBack={() => setAttemptId('')} onClose={() => setAttemptId('')} onCheckout={onCheckout} />
-    </Modal>}
+    </FolioDialog>}
   </div>;
 }
 

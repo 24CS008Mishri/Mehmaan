@@ -1,8 +1,9 @@
 import type { Dispatch } from 'react';
 import { hotel, localizedHotelFacts, type Room } from '../../workflows/guest-data/property-guide';
 import type { Cmd, Phase } from '../../workflows/robotics/delivery-controller';
-import { catalog, itemQuantities, validRoom } from '../order-details';
-import { belongsToStay, chargeForOrder, currentStay, formatINR, pricePaise } from '../billing';
+import { itemQuantities, validRoom } from '../order-details';
+import { belongsToStay, chargeForOrder, currentStay, formatINR } from '../billing';
+import { inventoryFor, isWhole, orderCatalog, type Inventory, type InventoryItem } from '../inventory';
 import { needsRecovery, orderPhase, type Assignment, type Order, type Stock, type StoreAction, type StoreState } from '../store';
 import { interpretUtterance, type ParsedRequest } from './parse';
 import { isUrgentEscalation, offlineEnglishTranslation } from './escalation-phrases';
@@ -19,12 +20,14 @@ export interface AgentContext {
   room?: string;
   makeId?: () => string;
   now?: () => Date;
+  reviewOrder?: boolean;
 }
 
 export interface AgentResult {
   reply: string;
   replyLang: ReplyLanguage;
   actions: AgentAction[];
+  draft?: Order;
 }
 
 const replies = {
@@ -166,33 +169,39 @@ const staffReplies = {
   },
 };
 
-function itemLabel(id: string, language: ReplyLanguage) {
-  const item = catalog.get(id);
-  return (language === 'hindi' ? item?.hindiName : language === 'hinglish' ? item?.aliases[0] : item?.englishName) ?? id;
+function itemLabel(item: InventoryItem | undefined, language: ReplyLanguage) {
+  return (language === 'hindi' ? item?.hindiName : language === 'hinglish' ? item?.aliases[0] : item?.englishName) ?? item?.englishName ?? '';
 }
 
 type OrderQuote = { error: 'item' | 'stock' } | { units: string[]; total: number; remainingStock: Stock };
 
-export function quoteOrder(items: ParsedRequest['items'], stock: Stock): OrderQuote {
+export function quoteOrder(items: ParsedRequest['items'], stock: Stock, inventory = inventoryFor({ stock })): OrderQuote {
   if (!items.length) return { error: 'item' };
   const quantities = new Map<string, number>();
   for (const { id, qty } of items) {
-    if (!catalog.has(id) || !Number.isSafeInteger(qty) || qty <= 0) return { error: 'item' };
+    if (inventory.items[id]?.availability !== 'active' || !Number.isSafeInteger(qty) || qty <= 0) return { error: 'item' };
     quantities.set(id, (quantities.get(id) ?? 0) + qty);
   }
   const remainingStock: Stock = {};
   const units: string[] = [];
   let totalPaise = 0;
   for (const [id, qty] of quantities) {
-    const item = catalog.get(id)!;
-    const available = Object.hasOwn(stock, id) ? stock[id] : item.stock;
+    const item = inventory.items[id];
+    const available = item.quantity;
     if (!Number.isSafeInteger(available) || available < qty) return { error: 'stock' };
     remainingStock[id] = available - qty;
-    totalPaise += pricePaise(item.price) * qty;
+    totalPaise += item.pricePaise * qty;
     for (let index = 0; index < qty; index++) units.push(id);
   }
-  return { units, total: totalPaise / 100, remainingStock };
+  return isWhole(totalPaise) ? { units, total: totalPaise / 100, remainingStock } : { error: 'item' };
 }
+
+const reviewCopy: Record<ReplyLanguage, string> = {
+  english: 'Please review the items and total before placing your order.',
+  hinglish: 'Order place karne se pehle items aur total check kijiye.',
+  hindi: 'ऑर्डर देने से पहले सामान और कुल राशि जाँच लें।',
+  gujarati: 'ઓર્ડર આપતા પહેલાં વસ્તુઓ અને કુલ રકમ તપાસો.',
+};
 
 export function answerHotelQuestion(text: string, language: ReplyLanguage): string | undefined {
   const question = text.normalize('NFKC').toLowerCase();
@@ -214,13 +223,14 @@ export function answerHotelQuestion(text: string, language: ReplyLanguage): stri
 }
 
 export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
+  const inventory: Inventory = inventoryFor(ctx.state);
   const tokens: string[] = text.toLowerCase().match(/[a-z0-9_-]+/g) ?? [];
   const explicit = ctx.state.orders.find(({ id }) =>
     tokens.some((token, index) => token === id.toLowerCase() && (/[-_\d]/u.test(token) || tokens[index - 1] === 'id')),
   );
   const reference = explicit?.id.toLowerCase() ?? tokens.find((token) =>
     /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$|^demo-order-\d+$/u.test(token));
-  const local = interpretUtterance(reference ? text.toLowerCase().replace(reference, '') : text);
+  const local = interpretUtterance(reference ? text.toLowerCase().replace(reference, '') : text, orderCatalog(inventory));
   const { mentionedRooms, isRoomOnly } = local;
   const request = reference ? local.request : ctx.parsedRequest ?? local.request;
   const replyLang = request.language === 'unknown' ? 'english' : request.language;
@@ -274,14 +284,17 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
   switch (request.intent) {
     case 'order': {
       if (!room) return result(copy.room);
-      if (currentStay(ctx.state.billing, room).checkedOutAt) return result(copy.closed);
-      const quote = quoteOrder(request.items, ctx.state.stock);
+      const stay = currentStay(ctx.state.billing, room);
+      if (stay.checkedOutAt) return result(copy.closed);
+      const quote = quoteOrder(request.items, ctx.state.stock, inventory);
       if ('error' in quote) return result(copy[quote.error]);
       const id = ctx.makeId?.() ?? crypto.randomUUID();
       if (ctx.state.orders.some((existing) => existing.id === id)) return result(copy.unavailable);
-      update({ type: 'PLACE_ORDER', order: {
-        id, room, items: quote.units, total: quote.total, phase: 'QUEUED', eta: '—', createdAt: now(),
-      } });
+      const order = {
+        id, room, stayId: stay.id, items: quote.units, total: quote.total, phase: 'QUEUED', eta: '—', createdAt: now(),
+      };
+      if (ctx.reviewOrder && !ctx.staffMode) return { ...result(reviewCopy[replyLang]), draft: order };
+      update({ type: 'PLACE_ORDER', order });
       return result(copy.ordered(quote.total ? formatINR(Math.round(quote.total * 100)) : ''));
     }
     case 'cancel':
@@ -308,7 +321,7 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       const live = order.assignment && !order.assignment.interrupted ? order.assignment : undefined;
       if (request.intent === 'cancel') {
         if (live && !send(order, live, { cmd: 'recall', task_id: live.id })) return result(copy.unavailable);
-        update({ type: 'CANCEL_ORDER', id: order.id });
+        update({ type: 'CANCEL_ORDER', id: order.id, at: now() });
         return result(live ? `${copy.cancelled} ${copy.recalled}` : copy.cancelled);
       }
       const destination = validRoom(request.room)!;
@@ -333,8 +346,8 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       if (request.intent === 'staff_stock') {
         if (!request.items.length) return result(staff.item);
         return result(request.items.map(({ id }) => {
-          const item = catalog.get(id)!;
-          return staff.stock(itemLabel(id, replyLang), ctx.state.stock[id] ?? item.stock);
+          const item = inventory.items[id];
+          return item ? staff.stock(itemLabel(item, replyLang), item.quantity) : staff.item;
         }).join(' '));
       }
 
@@ -345,7 +358,8 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
         if (mentionedRooms.length && !request.room) return result(copy.room);
         if (!matching.length) return result(staff.empty);
         const lines = matching.map((order) => {
-          const items = order.items.map((id) => itemLabel(id, replyLang)).join(', ');
+          const items = order.lines?.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ') ??
+            order.items.map((id) => itemLabel(inventory.items[id], replyLang) || id).join(', ');
           return `${staff.room} ${order.room}: ${items}, ${status(order)}.`;
         });
         return result(`${staff.pending}:\n${lines.join('\n')}`);

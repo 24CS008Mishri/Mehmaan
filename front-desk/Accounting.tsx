@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { accountingStatus, accountingStays, paymentTotal, remainingAfterCash, type AccountingStay } from '../lib/accounting';
 import { formatINR, type Charge } from '../lib/billing';
-import { displayItems } from '../lib/order-details';
+import { displayOrderItems } from '../lib/order-details';
 import { useStore } from '../lib/store';
 import { orderStatus } from './DeliveryOperations';
 import { ChargeStatus, ConfirmCashButton, orderRef, paymentLabel, timestamp } from './RoomBilling';
@@ -81,7 +81,7 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
         const paid = charge?.paymentId ? state.billing?.attempts[charge.paymentId] : undefined;
         return <li className="folio-line" key={order.id}>
           <div>
-            <strong>{charge ? chargeItems(charge) : displayItems(order.items)}</strong>
+            <strong>{charge ? chargeItems(charge) : displayOrderItems(order)}</strong>
             <small title={order.id}>Order {orderRef(order.id)} · {showTime(order.createdAt)}</small>
             <div className="accounting-labels">
               {charge ? <ChargeStatus charge={charge} billing={state.billing} /> :

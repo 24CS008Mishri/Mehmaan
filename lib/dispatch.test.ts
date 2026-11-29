@@ -1,3 +1,4 @@
+import { inventoryFor } from './inventory';
 import { describe, expect, test, vi } from 'vitest';
 import { robotRoster } from './order-details';
 import { needsRecovery, restoreOrders, storeReducer, type Order, type StoreAction, type StoreState } from './store';
@@ -39,7 +40,7 @@ describe('staff dispatch', () => {
     const retried = apply(assign('b', 'robot_1', 'retry-b'));
     expect(apply(sync('b', 'robot_1', 'EN_ROUTE', 20))).toBe(retried);
     expect(apply({ type: 'RELEASE_ORDER', id: 'b', missionId: 'mission-b' })).toBe(retried);
-    expect(read().stock.chai).toBe(0);
+    expect(inventoryFor(read()).items.chai.quantity).toBe(0);
   });
 
   test('advances two missions separately and keeps a returning or recalled robot occupied until parked', () => {
@@ -68,7 +69,7 @@ describe('staff dispatch', () => {
     apply(sync('c', 'robot_2', 'AT_DESK', 100, true));
     expect(read().orders[2]).toMatchObject({ phase: 'CANCELLED', assignment: undefined });
     expect(read().orders[1]).toMatchObject({ phase: 'DONE', assignment: undefined });
-    expect(read().stock.chai).toBe(0);
+    expect(inventoryFor(read()).items.chai.quantity).toBe(0);
   });
 
   test('restores legacy demo orders and preserves interrupted progress without replay or stock changes', () => {
@@ -89,7 +90,7 @@ describe('staff dispatch', () => {
     expect(restored.orders[5].phase).toBe('DONE');
     const recovered = storeReducer(restored, { type: 'RECOVER_ORDER', id: 'b' });
     expect(recovered.orders[1]).toMatchObject({ phase: 'QUEUED', assignment: undefined });
-    expect(recovered.stock).toBe(state.stock);
+    expect(recovered.inventory).toBe(state.inventory);
   });
 
   test('uses the same assignment rules with one configured robot', async () => {

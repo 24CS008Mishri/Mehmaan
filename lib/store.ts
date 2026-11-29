@@ -10,13 +10,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { catalog, catalogId, itemQuantities, robotRoster, roomEta, validRoom } from './order-details';
+import { catalogId, robotRoster, roomEta, validRoom } from './order-details';
 import { rooms } from '../workflows/guest-data/property-guide';
 import type { Phase } from '../workflows/robotics/delivery-controller';
 import {
-  addOrderCharge, applyBilling, chargeForOrder, currentStay, pricePaise, voidUnpaidCharge,
+  addOrderCharge, applyBilling, chargeForOrder, currentStay, voidUnpaidCharge,
   type BillLine, type Billing, type BillingAction,
 } from './billing';
+import { inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
 
 export interface Assignment {
   id: string;
@@ -42,6 +43,7 @@ export interface Order {
   collected?: boolean;
   stayId?: string;
   stayRoom?: string;
+  lines?: BillLine[];
 }
 
 export interface Escalation {
@@ -58,22 +60,23 @@ export type Stock = Record<string, number>;
 export interface StoreState {
   orders: Order[];
   escalations: Escalation[];
-  stock: Stock;
+  stock: Stock; // Legacy saved counts used only when migrating.
+  inventory?: Inventory;
   billing?: Billing;
 }
 
 export type StoreAction =
-  | { type: 'PLACE_ORDER'; order: Order }
+  | { type: 'PLACE_ORDER'; order: Order; expectedLines?: BillLine[] }
+  | { type: 'INVENTORY'; action: InventoryAction }
   | { type: 'BILLING'; action: BillingAction }
   | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string }
   | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION'; id: string; missionId: string }
   | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean }
   | { type: 'RECOVER_ORDER'; id: string; delivered?: boolean }
-  | { type: 'CANCEL_ORDER'; id: string }
+  | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
-  | { type: 'SET_STOCK'; itemId: string; quantity: number }
   | { type: 'RESET_DEMO' };
 
 interface StoreContextValue {
@@ -205,6 +208,7 @@ function isStoreState(value: unknown): value is StoreState {
     value.escalations.every(isEscalation) &&
     isRecord(value.stock) &&
     Object.values(value.stock).every(isQuantity) &&
+    (value.inventory === undefined || (isRecord(value.inventory) && isRecord(value.inventory.items) && Array.isArray(value.inventory.activity))) &&
     (value.billing === undefined || (isRecord(value.billing) && isRecord(value.billing.stays) &&
       isRecord(value.billing.charges) && isRecord(value.billing.attempts) &&
       (value.billing.archivedStays === undefined || isRecord(value.billing.archivedStays))))
@@ -224,11 +228,13 @@ export function needsRecovery(order: Order) {
 export function restoreOrders(state: StoreState): StoreState {
   return {
     ...state,
+    inventory: inventoryFor(state),
     orders: state.orders.map((order) => {
       const phase = orderPhase(order.phase);
       return {
         ...order, phase, eta: phase === 'QUEUED' ? '—' : order.eta,
         items: order.items.map(catalogId),
+        lines: order.lines ?? chargeForOrder(state.billing, order.id)?.lines,
         assignment: order.assignment && { ...order.assignment, interrupted: true },
       };
     }),
@@ -281,8 +287,8 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
   const order = 'id' in action ? state.orders.find((row) => row.id === action.id) : undefined;
   const assignment = order?.assignment;
   const sameMission = assignment && 'missionId' in action && assignment.id === action.missionId;
-  const replace = (next: Order, stock = state.stock) => ({
-    ...state, stock, orders: state.orders.map((row) => row === order ? next : row),
+  const replace = (next: Order) => ({
+    ...state, orders: state.orders.map((row) => row === order ? next : row),
   });
 
   switch (action.type) {
@@ -290,24 +296,29 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       if (state.orders.some((order) => order.id === action.order.id)) return state;
       if (!validRoom(action.order.room) || !action.order.items.length) return state;
       const stay = currentStay(state.billing, action.order.room);
-      if (stay.checkedOutAt) return state;
-      const stock = { ...state.stock };
-      const lines: BillLine[] = [];
-      for (const [id, quantity] of itemQuantities(action.order.items)) {
-        const item = catalog.get(id);
-        if (!item) return state;
-        const available = stock[id] ?? item.stock;
-        if (available < quantity) return state;
-        stock[id] = available - quantity;
-        lines.push({ itemId: id, name: item.englishName, quantity, unitPaise: pricePaise(item.price) });
-      }
+      if (stay.checkedOutAt || (action.order.stayId && action.order.stayId !== stay.id)) return state;
+      const inventory = inventoryFor(state);
+      const lines = orderLines(inventory, action.order.items);
+      if (!lines || (action.expectedLines && !sameLines(lines, action.expectedLines))) return state;
+      const total = lineTotal(lines);
+      if (!isWhole(total)) return state;
       const waiting = {
         ...action.order, phase: 'QUEUED', eta: '—', stayId: stay.id, stayRoom: stay.room,
-        total: lines.reduce((sum, line) => sum + line.unitPaise * line.quantity, 0) / 100,
+        total: total / 100, lines,
         assignment: undefined, stockReserved: true, loaded: false, collected: false,
       };
       const billing = addOrderCharge(state.billing, waiting, lines);
-      return { ...state, stock, orders: [...state.orders, waiting], ...(billing && { billing }) };
+      return {
+        ...state, inventory: moveOrderStock(inventory, waiting.id, waiting.createdAt, waiting.items, 'order'),
+        orders: [...state.orders, waiting], ...(billing && { billing }),
+      };
+    }
+
+    case 'INVENTORY': {
+      const inventory = inventoryFor(state);
+      const referenced = action.action.kind === 'delete' ? new Set(state.orders.flatMap(({ items }) => items)) : new Set<string>();
+      const updated = updateInventory(inventory, action.action, referenced);
+      return updated === inventory ? state : { ...state, inventory: updated };
     }
 
     case 'BILLING': {
@@ -369,14 +380,10 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'CANCEL_ORDER': {
       if (!order || order.collected || !['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED'].includes(orderPhase(order.phase))) return state;
-      const stock = { ...state.stock };
-      if (order.stockReserved && !order.loaded && !assignment?.loadConfirmed) {
-        for (const [id, quantity] of itemQuantities(order.items)) {
-          const item = catalog.get(id);
-          if (item) stock[id] = (stock[id] ?? item.stock) + quantity;
-        }
-      }
-      const updated = replace({ ...order, phase: 'CANCELLED', eta: '—' }, stock);
+      const inventory = order.stockReserved && !order.loaded && !assignment?.loadConfirmed
+        ? moveOrderStock(inventoryFor(state), order.id, action.at ?? order.createdAt, order.items, 'return')
+        : state.inventory;
+      const updated = { ...replace({ ...order, phase: 'CANCELLED', eta: '—' }), ...(inventory && { inventory }) };
       const billing = voidUnpaidCharge(state.billing, order.id);
       return billing === state.billing ? updated : { ...updated, billing };
     }
@@ -397,10 +404,6 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
           index === action.index ? { ...escalation, ...action.changes } : escalation,
         ),
       };
-
-    case 'SET_STOCK':
-      if (!action.itemId.trim() || !isQuantity(action.quantity)) return state;
-      return { ...state, stock: { ...state.stock, [action.itemId]: action.quantity } };
 
     case 'RESET_DEMO':
       return restoreOrders(createDemoState());

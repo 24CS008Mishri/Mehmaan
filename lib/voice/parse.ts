@@ -1,4 +1,4 @@
-import { menu } from '../../workflows/guest-data/room-service-menu';
+import { defaultCatalog, type CatalogName } from '../inventory';
 import { rooms as availableRooms } from '../../workflows/guest-data/property-guide';
 import { hasServiceFault } from './escalation-phrases';
 
@@ -15,7 +15,7 @@ export interface ParsedRequest {
   confidence: number;
 }
 
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize('NFKC').toLowerCase()
     .replace(/[०-९૦-૯]/gu, (digit) => String(digit.charCodeAt(0) - (digit < '૦' ? 0x0966 : 0x0ae6)))
     .replace(/['’\u200c\u200d]/gu, '')
@@ -48,7 +48,7 @@ const numberWords = new Map([
   ['thirty tees tris तीस ત્રીસ', 30],
 ].flatMap(([words, value]) => String(words).split(' ').map((word) => [normalize(word), Number(value)] as const)));
 
-function number(token: string | undefined): number | undefined {
+export function spokenNumber(token: string | undefined): number | undefined {
   if (!token) return undefined;
   return /^\d{1,4}$/u.test(token) ? Number(token) : numberWords.get(token);
 }
@@ -71,7 +71,7 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   if (explicit && /^\d{5,}$/u.test(tokens[start])) {
     return { start, end: start + 1, value: tokens[start] };
   }
-  const first = number(tokens[start]);
+  const first = spokenNumber(tokens[start]);
   if (first === undefined) return undefined;
   if (/^\d{3,4}$/u.test(tokens[start])) {
     return { start, end: start + 1, value: tokens[start] };
@@ -83,17 +83,17 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
     let value = first * multiplier;
     let end = start + 2;
     let suffixAt = end + Number(conjunction.test(tokens[end]));
-    const hundreds = number(tokens[suffixAt]);
+    const hundreds = spokenNumber(tokens[suffixAt]);
     if (multiplier === 1000 && hundreds !== undefined && hundreds < 10 && hundred.test(tokens[suffixAt + 1])) {
       value += hundreds * 100;
       end = suffixAt + 2;
       suffixAt = end + Number(conjunction.test(tokens[end]));
     }
-    const suffix = number(tokens[suffixAt]);
+    const suffix = spokenNumber(tokens[suffixAt]);
     if (suffix !== undefined && suffix < 100) {
       value += suffix;
       end = suffixAt + 1;
-      const units = number(tokens[end]);
+      const units = spokenNumber(tokens[end]);
       if (suffix >= 20 && suffix % 10 === 0 && units !== undefined && units > 0 && units < 10) {
         value += units;
         end++;
@@ -107,7 +107,7 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   let value = String(first);
   let end = start + 1;
   while (end < tokens.length && value.length < 4) {
-    const next = number(tokens[end]);
+    const next = spokenNumber(tokens[end]);
     if (next === undefined || next > 9) break;
     value += next;
     end++;
@@ -115,34 +115,21 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   if (value.length >= 3) return { start, end, value };
 
   // Paired room numbers such as "twenty thirteen".
-  const second = number(tokens[start + 1]);
+  const second = spokenNumber(tokens[start + 1]);
   if (first >= 10 && second !== undefined && second >= 10 && second <= 99) {
     return { start, end: start + 2, value: String(first * 100 + second) };
   }
   if (explicit && /^\d+$/u.test(tokens[start])) return { start, end: start + 1, value: tokens[start] };
 }
 
-const supplementalAliases: Record<string, readonly string[]> = {
-  chai: ['ચા'],
-  coffee: ['કોફી'],
-  'water-bottle': ['water', 'pani', 'પાણી', 'पानी'],
-  'extra-blanket': ['blanket', 'kambal', 'dhablo', 'कंबल', 'ધાબળો'],
-  pillow: ['oshiku', 'ઓશીકું'],
-  towel: ['tuval', 'ટુવાલ', 'टॉवल'],
-  toothbrush: ['tooth brush', 'टूथब्रश', 'ટૂથબ્રશ'],
-  soap: ['soap', 'sabu', 'साबुन', 'સાબુ'],
-  'lime-soda': ['lime soda'],
-  samosa: ['સમોસા'],
-  dhokla: ['ઢોકળા'],
-  'masala-dosa': ['dosa', 'डोसा', 'ઢોસો'],
-  'aloo-paratha': ['paratha'],
-};
+function itemAliases(catalog: readonly CatalogName[]) {
+  return catalog.flatMap((item) =>
+    [...new Set([item.englishName, item.hindiName ?? '', ...item.aliases].map(normalize).filter(Boolean))]
+      .map((name) => ({ id: item.id, name, size: name.split(' ').length })),
+  );
+}
 
-const aliases = menu.flatMap((item) =>
-  [...new Set([item.englishName, item.hindiName, ...item.aliases, ...(supplementalAliases[item.id] ?? [])].map(normalize))]
-    .map((name) => ({ id: item.id, name, size: name.split(' ').length })),
-);
-const aliasSizes = [...new Set(aliases.map((alias) => alias.size))].sort((a, b) => b - a);
+const units = /^(?:cups?|bottles?|pieces?|plates?|packs?|packets?|servings?|bowls?|sachets?|glasses?|units?)$/u;
 
 function editDistance(left: string, right: string): number {
   let row = Array.from({ length: right.length + 1 }, (_, i) => i);
@@ -156,7 +143,7 @@ function editDistance(left: string, right: string): number {
   return row[right.length];
 }
 
-function itemAt(tokens: string[], start: number, allowFuzzy: boolean) {
+function itemAt(tokens: string[], start: number, allowFuzzy: boolean, aliases: ReturnType<typeof itemAliases>, aliasSizes: number[]) {
   let nearest: { id: string; size: number; distance: number } | undefined;
   let tied = false;
   for (const size of aliasSizes) {
@@ -205,7 +192,7 @@ function languageOf(original: string, text: string): ParsedRequest['language'] {
   return /[a-z]/u.test(text) ? 'english' : 'unknown';
 }
 
-export function interpretUtterance(text: string): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
+export function interpretUtterance(text: string, catalog: readonly CatalogName[] = defaultCatalog): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
   const normalized = normalize(text);
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
@@ -235,17 +222,26 @@ export function interpretUtterance(text: string): { request: ParsedRequest; ment
   const requestedRoom = (intent === 'change_room' ? rooms[rooms.length - 1] : rooms[0])?.value;
   const room = availableRooms.find((available) => available === requestedRoom) ?? '';
 
+  const aliases = itemAliases(catalog);
+  const aliasSizes = [...new Set(aliases.map(({ size }) => size))].sort((a, b) => b - a);
   const quantities = new Map<string, number>();
   let fuzzy = false;
   const allowFuzzy = rules.order.test(normalized) || intent === 'cancel' || intent === 'staff_stock';
   let itemWords = 0;
   for (let index = 0; index < words.length; index++) {
-    if (number(words[index]) !== undefined) continue;
-    const match = itemAt(words, index, allowFuzzy);
+    if (spokenNumber(words[index]) !== undefined) continue;
+    const match = itemAt(words, index, allowFuzzy, aliases, aliasSizes);
     if (!match) continue;
-    const qty = number(words[index - 1]) ?? 1;
+    const unitIndex = words[index - 1] === 'of' ? index - 2 : index - 1;
+    const precedingUnit = words[unitIndex];
+    const configuredUnit = catalog.find(({ id }) => id === match.id)?.unit?.toLowerCase();
+    const hasUnit = units.test(precedingUnit) || Boolean(configuredUnit &&
+      [configuredUnit, configuredUnit + 's'].includes(precedingUnit));
+    const quantityIndex = hasUnit ? unitIndex - 1 : index - 1;
+    const parsedQty = spokenNumber(words[quantityIndex]);
+    const qty = parsedQty ?? 1;
     if (qty > 0) quantities.set(match.id, (quantities.get(match.id) ?? 0) + qty);
-    itemWords += match.size + Number(number(words[index - 1]) !== undefined);
+    itemWords += match.size + (parsedQty === undefined ? 0 : index - quantityIndex);
     fuzzy ||= match.distance > 0;
     index += match.size - 1;
   }
@@ -260,6 +256,6 @@ export function interpretUtterance(text: string): { request: ParsedRequest; ment
   };
 }
 
-export function parseRequest(text: string): ParsedRequest {
-  return interpretUtterance(text).request;
+export function parseRequest(text: string, catalog?: readonly CatalogName[]): ParsedRequest {
+  return interpretUtterance(text, catalog).request;
 }

@@ -23,6 +23,10 @@ export function displayItems(items: readonly string[]) {
     `${quantity} × ${catalog.get(id)?.englishName ?? id}`).join(', ');
 }
 
+export function displayOrderItems(order: { items: readonly string[]; lines?: readonly { quantity: number; name: string }[] }) {
+  return order.lines?.map(({ quantity, name }) => `${quantity} × ${name}`).join(', ') ?? displayItems(order.items);
+}
+
 export function roomEta(room: Room) {
   return `${Math.ceil(estimateTravelSeconds(routes[room] as Pt[]))} s`;
 }

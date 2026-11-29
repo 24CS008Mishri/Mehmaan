@@ -3,6 +3,7 @@ import { GET as status } from '../../app/api/status/route';
 import { POST as stt } from '../../app/api/stt/route';
 import { POST as tts } from '../../app/api/tts/route';
 import { POST as understand } from '../../app/api/understand/route';
+import { POST as inventoryUnderstand } from '../../app/api/inventory-understand/route';
 import { parseRequest } from './parse';
 
 const json = (body: object) => new Request('http://localhost/', {
@@ -72,8 +73,36 @@ test('understanding sends the transcript and catalog and accepts strict JSON', a
   expect(url).toBe('https://api.sarvam.ai/v1/chat/completions');
   const body = JSON.parse(String(options.body));
   expect(body).toMatchObject({ model: 'sarvam-105b', response_format: { type: 'json_schema', json_schema: { strict: true } } });
-  expect(body.messages[0].content).toContain('water-bottle');
-  expect(body.messages[1]).toEqual({ role: 'user', content: speech });
+  expect(body.messages[1].role).toBe('user');
+  expect(JSON.parse(body.messages[1].content)).toMatchObject({
+    transcript: speech, catalog: expect.arrayContaining([expect.objectContaining({ id: 'water-bottle' })]),
+  });
+});
+
+test('cloud understanding accepts a catalog item created in the browser', async () => {
+  const catalog = [{ id: 'masala-chaas', englishName: 'Masala chaas', unit: 'bottle', aliases: ['masala buttermilk'] }];
+  const text = 'Send 3 bottles of masala buttermilk to room 1002';
+  const parsed = parseRequest(text, catalog);
+  const fetcher = mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(parsed) } }] });
+  const response = await understand(json({ text, catalog }));
+  expect(response.headers.get('x-mehmaan-understanding')).toBe('sarvam');
+  expect(await response.json()).toMatchObject({ items: [{ id: 'masala-chaas', qty: 3 }] });
+  const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
+  expect(body.response_format.json_schema.schema.properties.items.items.properties.id.enum).toEqual(['masala-chaas']);
+});
+
+test('inventory understanding returns a strict proposal and rejects malformed numeric fields', async () => {
+  const catalog = [{ id: 'coffee', englishName: 'Coffee', unit: 'cup', aliases: [] }];
+  const text = 'Could you put another half dozen coffee on the shelf?';
+  const meaning = { action: 'receive', itemId: 'coffee', name: 'Coffee', quantity: 6, pricePaise: null, reason: null };
+  const fetcher = mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(meaning) } }] });
+  const response = await inventoryUnderstand(json({ text, catalog }));
+  expect(await response.json()).toEqual(meaning);
+  const forwarded = JSON.parse(String(fetcher.mock.calls[0][1].body));
+  expect(forwarded.response_format.json_schema).toMatchObject({ name: 'stock_instruction', strict: true });
+  mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...meaning, quantity: -1 }) } }] });
+  const invalid = await inventoryUnderstand(json({ text, catalog }));
+  expect(invalid.status).toBe(502);
 });
 
 test.each([

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { displayItems, robotRoster } from '../lib/order-details';
+import { displayOrderItems, robotRoster } from '../lib/order-details';
 import { chargeForOrder } from '../lib/billing';
 import { needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
 import LiveRobotViewport from './LiveRobotViewport';
@@ -97,7 +97,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
           <thead><tr><th>Room</th><th>Items</th><th>Waiting</th><th>Status</th><th>Assignment</th></tr></thead>
           <tbody>{waiting.map((order) => <tr key={order.id}>
             <td>{order.room}<br /><small className="ops-order-id text-muted">{order.id}</small></td>
-            <td>{displayItems(order.items)}</td><td>{waitingTime(order.createdAt, now)}</td>
+            <td>{displayOrderItems(order)}</td><td>{waitingTime(order.createdAt, now)}</td>
             <td>{orderStatus(order)}</td>
             <td><button type="button" className="btn btn-secondary" aria-pressed={selected?.id === order.id}
               onClick={() => { setSelectedId(order.id); setSelectedRobot(''); setNotice(''); }}>Select order</button></td>
@@ -118,7 +118,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
           setNotice('The assignment could not be made. Choose an available robot and try again.');
         }
       }}>
-        <strong>Assign room {selected.room} · {displayItems(selected.items)}</strong>
+        <strong>Assign room {selected.room} · {displayOrderItems(selected)}</strong>
         {available.length ? <>
           <label htmlFor="dispatch-robot">Available robots</label>
           <select id="dispatch-robot" className="input" value={choosingRobot}
@@ -140,7 +140,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
     {assigned.length > 0 && <section className="ops-panel ops-robot" aria-labelledby="handover-title">
       <h2 className="card-title" id="handover-title">Active assignments and recovery</h2>
       {assigned.map((order) => <article key={order.id} className="ops-delivery-row" aria-label={`Assignment for room ${order.room}`}>
-        <strong>Room {order.room} · {displayItems(order.items)}</strong>
+        <strong>Room {order.room} · {displayOrderItems(order)}</strong>
         <div>{robotRoster.find(({ id }) => id === order.assignment?.robotId)?.name ?? order.assignment?.robotId}
           {order.assignment && ' · '}{orderStatus(order)}</div>
         {needsRecovery(order) ? <Recovery order={order} /> : <Handover order={order} fleet={fleet} />}
@@ -177,7 +177,7 @@ export function RobotFleet({ fleet }: { fleet: Fleet }) {
           : error ? 'Unavailable' : handle ? 'Available at desk' : 'Starting simulator';
         return <article className="ops-panel ops-robot" key={id} aria-label={name}>
           <div className="ops-robot-heading"><h2 className="card-title">{name}</h2><span>{status}</span></div>
-          {order && <div>Room {order.room} · {displayItems(order.items)}<br />
+          {order && <div>Room {order.room} · {displayOrderItems(order)}<br />
             <small className="ops-order-id text-muted">Order {order.id}</small>
           </div>}
           {assignment && <label className="ops-delivery-progress">

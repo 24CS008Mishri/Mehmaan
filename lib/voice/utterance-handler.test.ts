@@ -1,3 +1,4 @@
+import { inventoryFor } from '../inventory';
 import { expect, test } from 'vitest';
 import { storeReducer, type StoreState } from '../store';
 import { hotel } from '../../workflows/guest-data/property-guide';
@@ -43,7 +44,7 @@ test('acknowledges a queued order with quantities and deducts stock once', () =>
   const result = handleUtterance('1002 mein do chai bhej do', ctx);
   handleUtterance('1002 mein do chai bhej do', ctx);
   expect(sent).toEqual([]);
-  expect(ctx.state.stock.chai).toBe(2);
+  expect(inventoryFor(ctx.state).items.chai.quantity).toBe(2);
   expect(ctx.state.orders).toHaveLength(1);
   expect(ctx.state.orders[0]).toMatchObject({ id: 'order-1', total: 50, eta: '—', phase: 'QUEUED' });
   expect(result).toMatchObject({ replyLang: 'hinglish', reply: expect.stringContaining('₹50') });
@@ -73,7 +74,7 @@ test('looks up, amends, and cancels an unassigned order by room or ID', () => {
   expect(handleUtterance('Cancel my order in room 2013', ctx).reply).toContain('cancelled');
   expect(handleUtterance('Status of order-1', ctx).reply).toContain('cancelled');
   handleUtterance('Cancel order-1', ctx);
-  expect(ctx.state.stock.chai).toBe(4);
+  expect(inventoryFor(ctx.state).items.chai.quantity).toBe(4);
 });
 
 test('escalates complaints and unanswered hotel questions', () => {

@@ -3,20 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { orderPhase, useStore } from '../lib/store';
+import { orderPhase, useStore, type Order } from '../lib/store';
 import { guestOrders, guestOrderStatus } from '../lib/guest-tracking';
-import { belongsToStay, chargeForOrder } from '../lib/billing';
-import { displayItems, robotRoster } from '../lib/order-details';
+import { belongsToStay, chargeForOrder, currentStay, type BillLine } from '../lib/billing';
+import { displayOrderItems, robotRoster } from '../lib/order-details';
+import { inventoryFor, lineTotal, orderCatalog, orderLines } from '../lib/inventory';
 import { handleUtterance, type AgentResult } from '../lib/voice/agent';
 import { interpretUtterance, type ParsedRequest } from '../lib/voice/parse';
 import { isParsedRequest } from '../lib/voice/request-schema';
-import { menu } from '../workflows/guest-data/room-service-menu';
+import { inventoryCommand, type CreationQuestion, type InventoryCommand } from '../lib/voice/inventory-command';
+import { isInventoryMeaning, resolveInventoryMeaning } from '../lib/voice/inventory-meaning';
 import { rooms, type Room } from '../workflows/guest-data/property-guide';
 import { languages, speechLocale, type Language } from '../workflows/requests';
 import { FleetSimulations, OrderQueue, orderStatus, RobotFleet } from './DeliveryOperations';
 import GuestDeliveryTracker from './GuestDeliveryTracker';
 import { CashConfirmations, ChargeStatus, Checkout, OrderPayment, RoomBill } from './RoomBilling';
 import Accounting from './Accounting';
+import InventoryOperations, { InventoryVoicePreview } from './InventoryOperations';
+import GuestMenu, { OrderReview } from './GuestMenu';
 import GuestVoiceInput, { voiceModeLabels, type VoiceInputMode } from './GuestVoiceInput';
 import { matchingVoice, replyLocales, stopBrowserSpeech } from './replySpeech';
 import { useSarvamPlayback } from './useSarvamPlayback';
@@ -31,6 +35,7 @@ const languageLabels: Record<ParsedRequest['language'], string> = {
 };
 const navigationItems = [
   { id: 'voice', label: 'Front desk', icon: 'M12 18v4m-4 0h8M5 11v1a7 7 0 0 0 14 0v-1M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z' },
+  { id: 'menu', label: 'Menu', icon: 'M5 4h14v16H5zm3 4h8m-8 4h8m-8 4h5' },
   { id: 'queue', label: 'Order Queue', icon: 'M5 5h14v14H5zM8 9h8m-8 3h8m-8 3h5' },
   { id: 'fleet', label: 'Fleet', icon: 'M4 8h16v11H4zM12 8V4M8 13h.01M16 13h.01M8 16h8' },
   { id: 'orders', label: 'Orders', icon: 'M4 7l8-4 8 4v10l-8 4-8-4zm0 0l8 4 8-4m-8 4v10' },
@@ -61,6 +66,14 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   const guestRoom = rooms.find((available) => available === search.get('room')) ?? '';
   const room = view === 'Staff' ? staffRoom : guestRoom;
   const [reply, setReply] = useState<Reply>();
+  const [draft, setDraft] = useState<Order>();
+  const [inventoryPreview, setInventoryPreview] = useState<{
+    command: Extract<InventoryCommand, { kind: 'preview' | 'create' }>; transcript: string;
+  }>();
+  const [inventoryQuestion, setInventoryQuestion] = useState<{ pending: CreationQuestion; transcript: string }>();
+  const [existingItem, setExistingItem] = useState<string>();
+  const [itemLink, setItemLink] = useState<{ id: string; at: number }>();
+  const stockRequest = useRef<AbortController | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -93,6 +106,30 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     if (view === 'Staff') setStaffRoom(value);
     else setGuestContext('room', value);
   }
+
+  function confirmOrder(order: Order, lines: BillLine[]) {
+    const created = apply({
+      type: 'PLACE_ORDER', order: { ...order, createdAt: new Date().toISOString() }, expectedLines: lines,
+    });
+    if (!created) {
+      setVoiceNotice('The menu or stock changed. Review the current order before confirming.');
+      return;
+    }
+    setDraft(undefined);
+    setGuestContext('room', order.room);
+    if (chargeForOrder(getState().billing, order.id)?.status === 'choice') setGuestContext('payment', order.id);
+    else setVoiceNotice('Complimentary order received. Staff can assign it now.');
+  }
+
+  function reviewMenuOrder(units: string[]) {
+    const lines = orderLines(inventoryFor(getState()), units);
+    if (!guestRoom || !lines) return;
+    setDraft({
+      id: crypto.randomUUID(), room: guestRoom, stayId: currentStay(getState().billing, guestRoom).id,
+      items: units, lines, total: lineTotal(lines) / 100,
+      phase: 'QUEUED', eta: '—', createdAt: new Date().toISOString(),
+    });
+  }
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/status', { cache: 'no-store', signal: controller.signal })
@@ -110,6 +147,11 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   }, []);
 
   useEffect(() => () => understandingRequest.current?.abort(), [view, voiceMode]);
+  const stockContext = view === 'Staff' && ['stock', 'voice', null].includes(search.get('tab'));
+  useEffect(() => () => {
+    stockRequest.current?.abort();
+    stockRequest.current = null;
+  }, [stockContext, voiceMode]);
 
   useEffect(() => {
     const synthesis = window.speechSynthesis;
@@ -125,15 +167,72 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     };
   }, []);
 
-  async function submit(text: string) {
+  async function submit(text: string, inventoryOnly = false) {
     const clean = text.trim().slice(0, 500);
     if (!hydrated || !clean) return;
     setVoiceNotice('');
-    const input = interpretUtterance(clean);
+    const liveInventory = inventoryFor(getState());
+    if (view === 'Staff' && !stockRequest.current && !inventoryPreview) {
+      const question = inventoryQuestion;
+      let command = inventoryCommand(clean, liveInventory, question?.pending);
+      const names = orderCatalog(liveInventory);
+      if (inventoryOnly && sarvamConfigured && !question && (!command ||
+          command.kind === 'ask' && !command.pending.draft.name ||
+          command.kind === 'read' && /^(?:Specify|Which item|What selling)/u.test(command.reply))) {
+        const controller = new AbortController();
+        stockRequest.current = controller;
+        setUnderstanding(true);
+        try {
+          const response = await fetch('/api/inventory-understand', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text: clean, catalog: names.map(({ id, englishName, hindiName, aliases, unit }) =>
+              ({ id, englishName, hindiName, aliases, unit })) }),
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+          });
+          const value: unknown = await response.json();
+          if (response.ok && isInventoryMeaning(value)) command = resolveInventoryMeaning(value, clean, inventoryFor(getState())) ?? command;
+        } catch { /* Keep the offline interpretation. */ }
+        finally {
+          if (stockRequest.current === controller) stockRequest.current = null;
+          setUnderstanding(false);
+        }
+        if (controller.signal.aborted) return;
+      }
+      const transcript = question ? `${question.transcript}\n${clean}` : clean;
+      if (command?.kind === 'preview' || command?.kind === 'create') {
+        setInventoryQuestion(undefined);
+        setExistingItem(undefined);
+        setInventoryPreview({ command, transcript });
+        return;
+      }
+      if (command?.kind === 'ask') {
+        setInventoryQuestion({ pending: command.pending, transcript });
+        setExistingItem(undefined);
+        setVoiceNotice(command.reply);
+        return;
+      }
+      if (command?.kind === 'read') {
+        setInventoryQuestion(undefined);
+        setExistingItem(command.existingId);
+        const answer: Reply = { reply: command.reply, replyLang: 'english' };
+        setVoiceNotice(command.reply);
+        setReply(answer);
+        setSarvamReply(false);
+        if (!mutedRef.current) play(answer, false, useBrowserReply, () => setSpeechFailed(true));
+        return;
+      }
+    }
+    if (inventoryOnly && (stockRequest.current || inventoryPreview)) return;
+    const names = orderCatalog(liveInventory);
+    const input = interpretUtterance(clean, names);
+    if (inventoryOnly && input.request.intent !== 'staff_stock') {
+      setVoiceNotice('Try “Add 20 cups of chai” or ask which items are running low.');
+      return;
+    }
     const spokenRoom = rooms.find((available) => available === input.request.room);
     const resume = input.isRoomOnly && spokenRoom && pending;
     const effectiveText = resume ? pending : clean;
-    let parsed = resume ? interpretUtterance(effectiveText).request : input.request;
+    let parsed = resume ? interpretUtterance(effectiveText, names).request : input.request;
     let useSarvam = voiceMode === 'sarvam' && sarvamConfigured;
     if (useSarvam && !input.isRoomOnly) {
       understandingRequest.current?.abort();
@@ -144,11 +243,13 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
         const response = await fetch('/api/understand', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: effectiveText }),
+          body: JSON.stringify({ text: effectiveText, catalog: names.map(({ id, englishName, hindiName, aliases, unit }) =>
+            ({ id, englishName, hindiName, aliases, unit })) }),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
         });
         const result: unknown = await response.json();
-        if (response.ok && response.headers.get('x-mehmaan-understanding') === 'sarvam' && isParsedRequest(result)) {
+        if (response.ok && response.headers.get('x-mehmaan-understanding') === 'sarvam' &&
+            isParsedRequest(result, orderCatalog(inventoryFor(getState())))) {
           parsed = result;
         } else {
           useSarvam = false;
@@ -170,6 +271,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
       dispatch: apply,
       parsedRequest: parsed,
       staffMode: view === 'Staff',
+      reviewOrder: view === 'Guest',
       room: resume ? spokenRoom : room,
       send: fleet.send,
     });
@@ -192,11 +294,9 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     const amended = amendment?.type === 'store' && amendment.action.type === 'CHANGE_ROOM' ? amendment.action.room : undefined;
     const resolvedRoom = rooms.find((available) => available === (amended || parsed.room)) ?? spokenRoom;
     if (resolvedRoom && (parsed.intent !== 'change_room' || (view === 'Staff' && amended))) setRoom(resolvedRoom);
-    const placement = outcome.actions.find((action) => action.type === 'store' && action.action.type === 'PLACE_ORDER');
-    if (view === 'Guest' && placement?.type === 'store' && placement.action.type === 'PLACE_ORDER' &&
-        chargeForOrder(getState().billing, placement.action.order.id)?.status === 'choice') {
-      setGuestContext('payment', placement.action.order.id);
-    }
+    if (outcome.draft) setDraft({
+      ...outcome.draft, lines: orderLines(inventoryFor(getState()), outcome.draft.items),
+    });
     if (parsed.intent === 'order' && !room && !resolvedRoom && !input.mentionedRooms.length) {
       setPending(effectiveText);
     } else if (!input.isRoomOnly || resume) {
@@ -218,13 +318,14 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   }
 
   const staff = view === 'Staff';
-  const navItems = navigationItems.filter(({ id }) => staff ? id !== 'bill' && id !== 'checkout' :
-    id === 'voice' || id === 'orders' || id === 'fleet' || id === 'bill' || id === 'checkout');
+  const navItems = navigationItems.filter(({ id }) => staff ? id !== 'bill' && id !== 'checkout' && id !== 'menu' :
+    id === 'voice' || id === 'menu' || id === 'orders' || id === 'fleet' || id === 'bill' || id === 'checkout');
   const tab = navItems.find(({ id }) => id === search.get('tab'))?.id ?? 'voice';
   function tabHref(destination: Tab, dashboardView: View, paymentId?: string) {
     const params = new URLSearchParams(search.toString());
     params.set('tab', destination);
     params.set('view', dashboardView.toLowerCase());
+    params.delete('stockOrder');
     if (paymentId) params.set('payment', paymentId);
     else params.delete('payment');
     return `?${params.toString()}`;
@@ -237,13 +338,16 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     fleet: robotRoster.length, queue: state.orders.filter(({ id, phase }) =>
       orderPhase(phase) === 'QUEUED' && chargeForOrder(state.billing, id)?.status !== 'choice').length,
     cash: Object.values(state.billing?.attempts ?? {}).filter(({ method, status }) => method === 'cash' && status === 'pending').length,
-    orders: state.orders.length, escalations: openEscalations, stock: menu.length,
+    orders: state.orders.length, escalations: openEscalations,
+    stock: Object.values(inventoryFor(state).items).filter(({ availability }) => availability !== 'archived').length,
   };
   const title = tab === 'voice' ? (staff ? 'Staff voice' : 'Guest requests')
     : !staff && tab === 'orders' ? 'My orders'
     : !staff && tab === 'fleet' ? 'My Fleet'
     : navigationItems.find(({ id }) => id === tab)?.label;
-  const visibleOrders = staff ? [...state.orders].reverse() : guestOrders(state.orders, room, state.billing);
+  const stockOrder = staff && tab === 'orders' ? search.get('stockOrder') : null;
+  const visibleOrders = staff ? state.orders.filter(({ id }) => !stockOrder || id === stockOrder).reverse() :
+    guestOrders(state.orders, room, state.billing);
   const paymentOrder = !staff && hydrated && state.orders.find((order) =>
     order.id === search.get('payment') && belongsToStay(state.billing, order, room));
   const paymentCharge = paymentOrder ? chargeForOrder(state.billing, paymentOrder.id) : undefined;
@@ -300,10 +404,17 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               ? 'Browser storage is unavailable. Changes are kept for this session.'
               : 'Saved data could not be read. Demo data has been restored.'}
           </div>}
-          {staff && <div className="ops-panel ops-notice">
+          {staff && tab !== 'stock' && <div className="ops-panel ops-notice">
             <span className="tag tag-accent">Staff voice mode</span>
             <span>Confirm a delivery, list pending orders, or check item stock by voice.</span>
           </div>}
+          {!staff && draft && <OrderReview draft={draft} onCancel={() => setDraft(undefined)} onConfirm={confirmOrder} />}
+          {!staff && tab === 'menu' && hydrated && <>
+            {voiceNotice && <p role="status">{voiceNotice}</p>}
+            <GuestMenu room={guestRoom} onRoom={setRoom} onReview={reviewMenuOrder} />
+          </>}
+          {staff && inventoryPreview && <InventoryVoicePreview command={inventoryPreview.command} transcript={inventoryPreview.transcript} onClose={() => setInventoryPreview(undefined)}
+            onSaved={setVoiceNotice} />}
 
           {tab === 'voice' && <section className="ops-panel ops-robot" aria-labelledby="voice-title">
             <div className="ops-robot-heading">
@@ -390,13 +501,15 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               onOrderChange={(value) => setGuestContext('order', value)} />)}
 
           {tab === 'orders' && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
+            {stockOrder && <div className="ops-toolbar"><button type="button" className="btn btn-secondary"
+              onClick={() => window.history.replaceState(null, '', tabHref('orders', 'Staff'))}>Show all orders</button></div>}
             {visibleOrders.length ? <table className="table">
               <thead><tr><th>Room</th><th>Items</th><th>Phase</th><th>ETA</th><th>Payment</th></tr></thead>
               <tbody>{visibleOrders.map((row) => {
                 const charge = chargeForOrder(state.billing, row.id);
                 return <tr key={row.id}>
                 <td>{row.room}<br /><small className="ops-order-id text-muted">{row.id}</small></td>
-                <td>{displayItems(row.items)}</td><td>
+                <td>{displayOrderItems(row)}</td><td>
                   <span className="tag tag-accent">{charge?.status === 'choice' ? 'Awaiting payment choice' :
                     staff ? orderStatus(row) : guestOrderStatus(row, state.billing)}</span>
                 </td><td>{row.eta}</td><td>
@@ -432,17 +545,18 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               </tr>)}</tbody>
             </table> : <div className="ops-empty">No requests waiting for staff.</div>}
           </section>}
-          {staff && tab === 'stock' && <section className="ops-panel ops-table" aria-label="Stock" tabIndex={0}>
-            {menu.length ? <table className="table">
-              <thead><tr><th>Item</th><th>In stock</th></tr></thead>
-              <tbody>{menu.map((item) => {
-                const quantity = state.stock[item.id] ?? item.stock;
-                return <tr key={item.id}>
-                  <td>{item.englishName}</td><td><span className={quantity === 0 ? 'tag tag-accent-2' : 'tag tag-neutral'}>{quantity}</span></td>
-                </tr>;
-              })}</tbody>
-            </table> : <div className="ops-empty">The menu is currently empty.</div>}
-          </section>}
+          {staff && tab === 'stock' && hydrated && <InventoryOperations openItem={itemLink} voice={<>
+            <GuestVoiceInput locale={speechLocale(language)} mode={voiceMode} onModeChange={setVoiceMode}
+              manual sarvamConfigured={sarvamConfigured} sarvamStatusError={sarvamStatusError}
+              disabled={understanding} onSubmit={(text) => void submit(text, true)} onListening={handleListening} />
+            {voiceNotice ? <p role="status">{voiceNotice}</p> : reply && <p>{reply.reply}</p>}
+            {inventoryQuestion && <button type="button" className="btn folio-secondary" onClick={() => {
+              setInventoryQuestion(undefined);
+              setVoiceNotice('');
+            }}>Cancel instruction</button>}
+            {existingItem && <button type="button" className="btn folio-secondary" onClick={() =>
+              setItemLink({ id: existingItem, at: Date.now() })}>Open item to restock or edit</button>}
+          </>} />}
         </main>
       </div>
     </div>

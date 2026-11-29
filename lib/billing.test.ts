@@ -1,3 +1,4 @@
+import { inventoryFor } from './inventory';
 import { expect, test } from 'vitest';
 import { belongsToStay, chargeForOrder, currentStay, outstanding, pricePaise, stayCharges, type BillingAction } from './billing';
 import { accountingStatus, accountingStays, paymentTotal, remainingAfterCash } from './accounting';
@@ -84,7 +85,7 @@ test('immediate payment, partial cash and final online settlement unlock checkou
   expect(Object.values(bill.ledger.attempts).filter(({ status }) => status === 'paid')).toHaveLength(3);
   bill.apply({ kind: 'checkout', room, stayId: initial, now });
   expect(currentStay(bill.ledger, room).checkedOutAt).toBe(now);
-  expect(bill.state.stock.coffee).toBe(28);
+  expect(inventoryFor(bill.state).items.coffee.quantity).toBe(28);
   bill.apply({ kind: 'new-stay', room, stayId: initial, id: 'new-guest', now });
   bill.place('second-room', ['coffee', 'coffee'], '2013');
   bill.post('second-room', 'initial-2013');
@@ -142,7 +143,7 @@ test('voids unpaid cancellations, leaves historical orders debt-free, and isolat
   expect(bill.balance).toBe(0);
   expect(bill.ledger.attempts['cash-a'].status).toBe('inactive');
   expect(chargeForOrder(bill.ledger, 'a')?.status).toBe('void');
-  expect(bill.state.stock.coffee).toBe(30);
+  expect(inventoryFor(bill.state).items.coffee.quantity).toBe(30);
   bill.apply({ kind: 'checkout', room, stayId: initial, now });
   bill.apply({ kind: 'new-stay', room, stayId: initial, id: 'second-stay', now });
   bill.place('second', ['coffee']);

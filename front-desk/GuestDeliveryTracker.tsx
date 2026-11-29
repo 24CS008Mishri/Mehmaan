@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { acceptsGuestFrame, deliveryScope, guestOrders, guestOrderStatus } from '../lib/guest-tracking';
-import { displayItems } from '../lib/order-details';
+import { displayOrderItems } from '../lib/order-details';
 import { useStore } from '../lib/store';
 import { rooms } from '../workflows/guest-data/property-guide';
 import LiveRobotViewport from './LiveRobotViewport';
@@ -43,12 +43,12 @@ export default function GuestDeliveryTracker({ fleet, room, orderId, onRoomChang
       {hydrated && orders.length > 1 && <div className="field">
         <label htmlFor="tracking-order">Order to track</label>
         <select className="input" id="tracking-order" value={order.id} onChange={(event) => onOrderChange(event.target.value)}>
-          {orders.map((entry) => <option key={entry.id} value={entry.id}>{displayItems(entry.items)} · {entry.id}</option>)}
+          {orders.map((entry) => <option key={entry.id} value={entry.id}>{displayOrderItems(entry)} · {entry.id}</option>)}
         </select>
       </div>}
     </div>
     {!hydrated ? <p role="status">Loading your orders…</p> : order ? <>
-      <strong>{displayItems(order.items)}</strong>
+      <strong>{displayOrderItems(order)}</strong>
       <small className="ops-order-id text-muted">Order {order.id}</small>
       <p role="status">{guestOrderStatus(order, state.billing)}</p>
     </> : <p role="status">{room ? 'There are no orders for this room yet.' : 'Choose your room to find your orders.'}</p>}
