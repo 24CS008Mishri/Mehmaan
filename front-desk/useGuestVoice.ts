@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { stopBrowserSpeech } from './replySpeech';
 
 type RecognitionResult = ArrayLike<{ transcript: string }> & { isFinal: boolean };
 type Recognition = {
@@ -34,7 +35,7 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
   useEffect(() => () => {
     const session = current.current;
     current.current = null;
-    session?.abort();
+    try { session?.abort(); } catch { /* The recognition session has already ended. */ }
   }, []);
 
   function start() {
@@ -51,8 +52,14 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
       setError('Speech recognition is unsupported in this browser. You can type your request.');
       return;
     }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    const session = new SpeechRecognition();
+    stopBrowserSpeech();
+    let session: Recognition;
+    try {
+      session = new SpeechRecognition();
+    } catch {
+      setError('Speech recognition is unavailable. You can type your request.');
+      return;
+    }
     session.lang = locale;
     session.interimResults = true;
     session.continuous = false;
@@ -72,8 +79,11 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
       setInterim(partial.trim());
     };
     session.onerror = ({ error: reason }) => {
-      if (current.current !== session || reason === 'aborted') return;
-      setError(errors[reason] ?? 'Speech recognition failed. Try again or type your request.');
+      if (current.current !== session) return;
+      current.current = null;
+      setListening(false);
+      setInterim('');
+      if (reason !== 'aborted') setError(errors[reason] ?? 'Speech recognition failed. Try again or type your request.');
     };
     session.onend = () => {
       if (current.current !== session) return;
@@ -92,5 +102,16 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
     }
   }
 
-  return { listening, interim, final, error, start, stop: () => current.current?.stop() };
+  function stop() {
+    try {
+      current.current?.stop();
+    } catch {
+      current.current = null;
+      setListening(false);
+      setInterim('');
+      setError('Speech recognition ended unexpectedly. Try again or type your request.');
+    }
+  }
+
+  return { listening, interim, final, error, start, stop };
 }

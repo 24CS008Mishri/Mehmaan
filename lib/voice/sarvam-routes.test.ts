@@ -12,7 +12,7 @@ const speech = '1002 mein do chai bhej do';
 
 function mockUpstream(body: object) {
   vi.stubEnv('SARVAM_API_KEY', 'mock-server-key');
-  const fetcher = vi.fn(async (_url: string, _options: RequestInit) => Response.json(body));
+  const fetcher = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () => Response.json(body));
   vi.stubGlobal('fetch', fetcher);
   return fetcher;
 }
@@ -77,6 +77,7 @@ test('understanding sends the transcript and catalog and accepts strict JSON', a
 });
 
 test.each([
+  { items: [] },
   { items: [{ id: 'pizza', qty: 1 }] },
   { items: [{ id: 'chai', qty: '-1' }] },
   { room: '1204' },

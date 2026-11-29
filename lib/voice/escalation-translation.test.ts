@@ -21,7 +21,7 @@ test('does not contact Sarvam without a key', async () => {
 
 test('uses the configured server key and returns the English translation', async () => {
   vi.stubEnv('SARVAM_API_KEY', 'test-key');
-  const upstream = vi.fn(async (_url: string, _options: RequestInit) =>
+  const upstream = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () =>
     Response.json({ translated_text: 'The AC is broken.' }),
   );
   vi.stubGlobal('fetch', upstream);

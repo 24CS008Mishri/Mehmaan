@@ -16,14 +16,29 @@ export function matchingVoice(voices: readonly SpeechSynthesisVoice[], lang: Rep
   return exact ?? voices.find((voice) => voice.lang.split(/[-_]/u)[0].toLowerCase() === base);
 }
 
-export function speak(text: string, lang: ReplyLanguage) {
+export function stopBrowserSpeech() {
+  try {
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+  } catch {
+    // The reply remains readable if the operating system's speech service is unavailable.
+  }
+}
+
+export function speak(text: string, lang: ReplyLanguage, onError?: () => void) {
   if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   const synthesis = window.speechSynthesis;
-  synthesis.cancel();
-  const voice = matchingVoice(synthesis.getVoices(), lang);
-  if (!voice) return;
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = replyLocales[lang];
-  utterance.voice = voice;
-  synthesis.speak(utterance);
+  try {
+    stopBrowserSpeech();
+    const voice = matchingVoice(synthesis.getVoices(), lang);
+    if (!voice) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = replyLocales[lang];
+    utterance.voice = voice;
+    utterance.onerror = ({ error }) => {
+      if (error !== 'canceled' && error !== 'interrupted') onError?.();
+    };
+    synthesis.speak(utterance);
+  } catch {
+    onError?.();
+  }
 }

@@ -26,19 +26,22 @@ type CamPose = { name: string; pos?: number[]; mat?: number[]; fovy?: number };
 
 const FOLLOW_HEIGHT = 4.5;
 
-export default function RobotViewport({ onReady, onRobot, onState, onCamera, style }: {
+export interface RobotViewportProps {
   onReady?: (h: SimHandle) => void;
   onRobot?: (r: Robot) => void;
   onState?: (s: EngineState) => void;
   onCamera?: (name: string) => void; // 'follow', 'desk_staff', 'room_3014', ...
+  onError: (message: string) => void;
+  onCommandError?: (message: string) => void;
   style?: React.CSSProperties;
-}) {
+}
+
+export default function RobotViewport({ onReady, onRobot, onState, onCamera, onError, onCommandError, style }: RobotViewportProps) {
   const mount = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // Latest callbacks for the long-lived worker handler, updated after render.
-  const cb = useRef({ onReady, onRobot, onState, onCamera });
-  useEffect(() => { cb.current = { onReady, onRobot, onState, onCamera }; });
+  const cb = useRef({ onReady, onRobot, onState, onCamera, onError, onCommandError });
+  useEffect(() => { cb.current = { onReady, onRobot, onState, onCamera, onError, onCommandError }; });
 
   useEffect(() => {
     const el = mount.current;
@@ -48,8 +51,7 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setError('WebGL is unavailable in this browser');
-      setLoading(false);
+      cb.current.onError('WebGL is unavailable in this browser.');
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -60,8 +62,7 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
       worker = new Worker(new URL('../workflows/robotics/physics.worker.ts', import.meta.url), { type: 'module' });
     } catch {
       renderer.dispose();
-      setError('The simulation worker could not start');
-      setLoading(false);
+      cb.current.onError('The simulation worker could not start.');
       return;
     }
     el.appendChild(canvas);
@@ -77,29 +78,49 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
     camera.position.set(0, 0, FOLLOW_HEIGHT);
     camera.lookAt(0, 0, 0);
 
+    let visible = false;
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
-      if (!w || !h) return;
+      visible = w > 0 && h > 0;
+      if (!visible) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(el);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : undefined;
+    ro?.observe(el);
+    if (!ro) window.addEventListener('resize', resize);
 
     const meshes: (THREE.Mesh | null)[] = [];
     const mat4 = new THREE.Matrix4();
     let robot: Robot = { x: 0, y: 0, yawDeg: 0 };
     let cam: CamPose = { name: 'follow' };
+    let raf = 0;
+    let failed = false;
+    const startupTimer = window.setTimeout(() => fail('MuJoCo did not finish loading.'), 15_000);
+    function fail(message: string) {
+      if (failed) return;
+      failed = true;
+      window.clearTimeout(startupTimer);
+      cancelAnimationFrame(raf);
+      worker.terminate();
+      cb.current.onError(message);
+    }
+    const contextLost = (event: Event) => {
+      event.preventDefault();
+      fail('The browser lost its WebGL connection.');
+    };
+    canvas.addEventListener('webglcontextlost', contextLost);
 
     worker.onerror = (event) => {
-      setError(event.message || 'The simulation worker could not start');
-      setLoading(false);
+      event.preventDefault();
+      fail('The simulation worker stopped responding.');
     };
+    worker.onmessageerror = () => fail('The simulation worker sent an unreadable update.');
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
-      if (msg.type === 'error') { setError(msg.message); setLoading(false); return; }
+      if (msg.type === 'error') { fail('MuJoCo or its scene assets could not load.'); return; }
       if (msg.type === 'static') {
         for (let i = 0; i < msg.ngeom; i++) {
           const type = msg.geomType[i], s = msg.geomSize.subarray(i * 3, i * 3 + 3);
@@ -120,6 +141,7 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
           scene.add(mesh);
           meshes.push(mesh);
         }
+        window.clearTimeout(startupTimer);
         setLoading(false);
         cb.current.onReady?.({
           send: (cmd) => worker.postMessage({ type: 'cmd', cmd }),
@@ -144,13 +166,18 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
       } else if (msg.type === 'state') {
         cb.current.onState?.({ time: msg.time, robot: msg.robot, tasks: msg.tasks });
       } else if (msg.type === 'cmdError') {
-        console.warn('[sim] command rejected:', msg.message);
+        cb.current.onCommandError?.('The simulator rejected the last command. Check the delivery and try again.');
       }
     };
 
-    let raf = 0;
     const camMat = new THREE.Matrix4(), scale = new THREE.Vector3();
     const draw = () => {
+      if (failed) return;
+      raf = requestAnimationFrame(draw);
+      if (!visible) {
+        if (!ro) resize();
+        return;
+      }
       if (cam.pos && cam.mat) {
         // MuJoCo cameras look down their -z with +y up, same as three.js
         const r = cam.mat;
@@ -164,14 +191,20 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
         camera.position.set(robot.x, robot.y, FOLLOW_HEIGHT * Math.max(1, 1.6 / camera.aspect));
         camera.lookAt(robot.x, robot.y, 0);
       }
-      renderer.render(scene, camera);
-      raf = requestAnimationFrame(draw);
+      try {
+        renderer.render(scene, camera);
+      } catch {
+        fail('The robot scene could not be rendered.');
+      }
     };
     raf = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      window.clearTimeout(startupTimer);
+      ro?.disconnect();
+      if (!ro) window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', contextLost);
       worker.terminate();
       for (const mesh of meshes) {
         mesh?.geometry.dispose();
@@ -184,9 +217,9 @@ export default function RobotViewport({ onReady, onRobot, onState, onCamera, sty
 
   return (
     <div ref={mount} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, ...style }}>
-      {(loading || error) && (
+      {loading && (
         <div className="text-muted" role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {error ? `Simulation failed to start: ${error}` : 'Loading MuJoCo…'}
+          Loading MuJoCo…
         </div>
       )}
     </div>

@@ -97,11 +97,12 @@ function BrowserInput({ locale, disabled, onSubmit, onListening }: {
   </>;
 }
 
-export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConfigured, disabled, onSubmit, onListening }: {
+export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConfigured, sarvamStatusError, disabled, onSubmit, onListening }: {
   locale: string;
   mode: VoiceInputMode;
   onModeChange: (mode: VoiceInputMode) => void;
   sarvamConfigured: boolean;
+  sarvamStatusError: boolean;
   disabled: boolean;
   onSubmit: (text: string) => void;
   onListening: (listening: boolean) => void;
@@ -119,7 +120,7 @@ export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConf
           style={sarvamConfigured ? undefined : { cursor: 'not-allowed' }}>
           <input type="radio" name="voice-mode" disabled={!sarvamConfigured} checked={mode === 'sarvam'}
             onChange={() => { setFallbackNotice(false); onModeChange('sarvam'); }} />
-          {sarvamConfigured ? 'Sarvam' : 'Sarvam (key not set)'}
+          {sarvamConfigured ? 'Sarvam' : sarvamStatusError ? 'Sarvam (unavailable)' : 'Sarvam (key not set)'}
         </label>
       </div>
     </div>

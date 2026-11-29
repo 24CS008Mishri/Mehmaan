@@ -52,14 +52,20 @@ interface StoreContextValue {
   state: StoreState;
   dispatch: Dispatch<StoreAction>;
   hydrated: boolean;
+  storageIssue?: StorageIssue;
 }
+
+type StorageIssue = 'unavailable' | 'recovered';
 
 interface ProviderState {
   data: StoreState;
   hydrated: boolean;
+  storageIssue?: StorageIssue;
 }
 
-type ProviderAction = StoreAction | { type: 'HYDRATE'; data: StoreState };
+type ProviderAction = StoreAction |
+  { type: 'HYDRATE'; data: StoreState; storageIssue?: StorageIssue } |
+  { type: 'STORAGE_UNAVAILABLE' };
 
 const STORAGE_KEY = 'mehmaan.store.v1';
 const LEGACY_STORAGE_KEY = 'mehmaan.front-desk.v1';
@@ -165,14 +171,21 @@ function isStoreState(value: unknown): value is StoreState {
   );
 }
 
-function loadState(): StoreState {
+function loadState(): Pick<ProviderState, 'data' | 'storageIssue'> {
+  let stored: string | null;
+  let legacyStored: string | null = null;
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    stored = window.localStorage.getItem(STORAGE_KEY);
+    if (!stored) legacyStored = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+  } catch {
+    return { data: createDemoState(), storageIssue: 'unavailable' };
+  }
+  try {
     if (stored) {
       const data: unknown = JSON.parse(stored);
-      if (isStoreState(data)) return data;
-    } else {
-      const legacy: unknown = JSON.parse(window.localStorage.getItem(LEGACY_STORAGE_KEY) ?? 'null');
+      if (isStoreState(data)) return { data };
+    } else if (legacyStored) {
+      const legacy: unknown = JSON.parse(legacyStored);
       if (isRecord(legacy) && Array.isArray(legacy.deliveries) && Array.isArray(legacy.escalations)) {
         const createdAt = new Date().toISOString();
         const orders = legacy.deliveries.filter(isRecord).flatMap((row): Order[] => {
@@ -191,13 +204,13 @@ function loadState(): StoreState {
             urgency: 'normal', status: row.resolved ? 'Resolved' : 'Open', createdAt,
           }];
         });
-        return { ...createDemoState(), orders, escalations };
+        return { data: { ...createDemoState(), orders, escalations } };
       }
     }
   } catch {
-    // Unavailable storage and malformed JSON both fall back to demo data.
+    return { data: createDemoState(), storageIssue: 'recovered' };
   }
-  return createDemoState();
+  return { data: createDemoState(), storageIssue: stored || legacyStored ? 'recovered' : undefined };
 }
 
 export function storeReducer(state: StoreState, action: StoreAction): StoreState {
@@ -244,20 +257,23 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
 function providerReducer(state: ProviderState, action: ProviderAction): ProviderState {
   if (action.type === 'HYDRATE') {
-    return state.hydrated ? state : { data: action.data, hydrated: true };
+    return state.hydrated ? state : { data: action.data, hydrated: true, storageIssue: action.storageIssue };
+  }
+  if (action.type === 'STORAGE_UNAVAILABLE') {
+    return state.storageIssue === 'unavailable' ? state : { ...state, storageIssue: 'unavailable' };
   }
   return { ...state, data: storeReducer(state.data, action) };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [{ data, hydrated }, dispatchInternal] = useReducer(
+  const [{ data, hydrated, storageIssue }, dispatchInternal] = useReducer(
     providerReducer,
     undefined,
     (): ProviderState => ({ data: createDemoState(), hydrated: false }),
   );
 
   useEffect(() => {
-    dispatchInternal({ type: 'HYDRATE', data: loadState() });
+    dispatchInternal({ type: 'HYDRATE', ...loadState() });
   }, []);
 
   useEffect(() => {
@@ -265,7 +281,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
-      // The reducer remains usable when persistence fails.
+      dispatchInternal({ type: 'STORAGE_UNAVAILABLE' });
     }
   }, [data, hydrated]);
 
@@ -273,14 +289,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (action.type === 'RESET_DEMO') {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
       } catch {
-        // Reset the in-memory state even if storage is unavailable.
+        dispatchInternal({ type: 'STORAGE_UNAVAILABLE' });
       }
     }
     dispatchInternal(action);
   }, [dispatchInternal]);
 
-  return createElement(StoreContext.Provider, { value: { state: data, dispatch, hydrated } }, children);
+  return createElement(StoreContext.Provider, { value: { state: data, dispatch, hydrated, storageIssue } }, children);
 }
 
 export function useStore(): StoreContextValue {

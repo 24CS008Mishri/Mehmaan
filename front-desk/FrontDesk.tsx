@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { storeReducer, useStore, type StoreAction } from '../lib/store';
@@ -12,13 +13,25 @@ import { rooms, type Room } from '../workflows/guest-data/property-guide';
 import { languages, speechLocale, type Language } from '../workflows/requests';
 import type { Cmd, Phase } from '../workflows/robotics/delivery-controller';
 import GuestVoiceInput, { voiceModeLabels, type VoiceInputMode } from './GuestVoiceInput';
-import { matchingVoice, replyLocales } from './replySpeech';
+import { matchingVoice, replyLocales, stopBrowserSpeech } from './replySpeech';
 import { useSarvamPlayback } from './useSarvamPlayback';
-import RobotViewport, { type EngineState, type SimHandle } from './RobotViewport';
+import type { EngineState, RobotViewportProps, SimHandle } from './RobotViewport';
+import SimulationPlaceholder, { simulationHeight } from './SimulationPlaceholder';
 
 type View = 'Guest' | 'Staff';
 type HistoryEntry = Pick<ParsedRequest, 'intent' | 'language'> & { id: number; text: string };
 type Reply = Pick<AgentResult, 'reply' | 'replyLang'>;
+
+function SimulatorModuleUnavailable({ onError }: { onError?: (message: string) => void }) {
+  const message = 'The simulator could not load. Try again or continue using the front desk.';
+  useEffect(() => { onError?.(message); }, [onError]);
+  return <SimulationPlaceholder message={message} />;
+}
+
+const RobotViewport = dynamic<RobotViewportProps>(
+  () => import('./RobotViewport').then(({ default: Viewport }) => Viewport, () => SimulatorModuleUnavailable),
+  { ssr: false, loading: () => <SimulationPlaceholder /> },
+);
 
 const languageLabels: Record<ParsedRequest['language'], string> = {
   english: 'English', hindi: 'Hindi', gujarati: 'Gujarati', hinglish: 'Hinglish', unknown: 'Unknown',
@@ -45,15 +58,18 @@ const navigationItems = [
 type Tab = (typeof navigationItems)[number]['id'];
 
 export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
-  const { state, dispatch, hydrated } = useStore();
+  const { state, dispatch, hydrated, storageIssue } = useStore();
   const currentState = useRef(state);
   const search = useSearchParams();
   const view: View = search.get('view') === 'guest' ? 'Guest' : 'Staff';
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [voiceMode, setVoiceMode] = useState<VoiceInputMode>('wispr');
   const [sarvamConfigured, setSarvamConfigured] = useState(false);
+  const [sarvamStatusError, setSarvamStatusError] = useState(false);
   const [understanding, setUnderstanding] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState('');
   const [sarvamReply, setSarvamReply] = useState(false);
+  const [speechFailed, setSpeechFailed] = useState(false);
   const [language, setLanguage] = useState<Language>('en-IN');
   const [room, setRoom] = useState<Room | ''>('');
   const [reply, setReply] = useState<Reply>();
@@ -64,6 +80,10 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   const [pending, setPending] = useState('');
   const [listening, setListening] = useState(false);
   const [sim, setSim] = useState<SimHandle>();
+  const [simRequested, setSimRequested] = useState(search.get('tab') === 'fleet');
+  const [simFailure, setSimFailure] = useState('');
+  const [simAttempt, setSimAttempt] = useState(0);
+  const [simCommandError, setSimCommandError] = useState('');
   const [active, setActive] = useState<{ id: string | null; phase: Phase | 'IDLE' }>({ id: null, phase: 'IDLE' });
   const snapshot = useRef<EngineState | undefined>(undefined);
   const sent = useRef(new Set<string>());
@@ -74,44 +94,67 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     if (active) stopPlayback();
     setListening(active);
   }, [stopPlayback]);
+  const failSimulator = useCallback((message: string) => {
+    setSim(undefined);
+    setSimFailure(message);
+    setActive({ id: null, phase: 'IDLE' });
+    sent.current.clear();
+    snapshot.current = undefined;
+  }, []);
 
   useEffect(() => { currentState.current = state; }, [state]);
 
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/status', { cache: 'no-store', signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((status) => { if (!controller.signal.aborted) setSarvamConfigured(status?.sarvam === true); })
-      .catch(() => {});
+      .then((response) => {
+        if (!response.ok) throw new Error('Voice status unavailable');
+        return response.json();
+      })
+      .then((status) => {
+        if (controller.signal.aborted) return;
+        if (status?.sarvam === true) setSarvamConfigured(true);
+        else if (status?.error !== 'key_not_set') setSarvamStatusError(true);
+      })
+      .catch(() => { if (!controller.signal.aborted) setSarvamStatusError(true); });
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    setUnderstanding(false);
-    return () => understandingRequest.current?.abort();
-  }, [view, voiceMode]);
+  useEffect(() => () => understandingRequest.current?.abort(), [view, voiceMode]);
 
   useEffect(() => {
     const synthesis = window.speechSynthesis;
     if (!synthesis || !window.SpeechSynthesisUtterance) return;
-    const refreshVoices = () => setVoices(synthesis.getVoices());
+    const refreshVoices = () => {
+      try { setVoices(synthesis.getVoices()); } catch { setVoices([]); }
+    };
     synthesis.addEventListener('voiceschanged', refreshVoices);
     refreshVoices();
     return () => {
       synthesis.removeEventListener('voiceschanged', refreshVoices);
-      synthesis.cancel();
+      stopBrowserSpeech();
     };
   }, []);
 
   useEffect(() => {
     if (!hydrated || !sim) return;
-    for (const order of state.orders) {
-      if (order.id.startsWith('demo-order-') || !resumable.has(order.phase) || sent.current.has(order.id)) continue;
-      if (!rooms.some((available) => available === order.room)) continue;
-      sim.send({ cmd: 'dispatch', task_id: order.id, room: order.room, items: order.items });
-      sent.current.add(order.id);
-    }
-  }, [hydrated, sim, state.orders]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      for (const order of currentState.current.orders) {
+        if (order.id.startsWith('demo-order-') || !resumable.has(order.phase) || sent.current.has(order.id)) continue;
+        if (!rooms.some((available) => available === order.room)) continue;
+        try {
+          sim.send({ cmd: 'dispatch', task_id: order.id, room: order.room, items: order.items });
+        } catch {
+          failSimulator('The robot simulator disconnected.');
+          return;
+        }
+        sent.current.add(order.id);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [failSimulator, hydrated, sim, state.orders]);
 
   function apply(action: StoreAction) {
     currentState.current = storeReducer(currentState.current, action);
@@ -121,6 +164,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   async function submit(text: string) {
     const clean = text.trim().slice(0, 500);
     if (!hydrated || !clean) return;
+    setVoiceNotice('');
     const input = interpretUtterance(clean);
     const spokenRoom = rooms.find((available) => available === input.request.room);
     const resume = input.isRoomOnly && spokenRoom && pending;
@@ -154,6 +198,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
         }
       }
       if (controller.signal.aborted) return;
+      if (!useSarvam) setVoiceNotice('Sarvam understanding was unavailable. Used local parsing.');
     }
     const escalationIndex = currentState.current.escalations.length;
     const outcome = handleUtterance(effectiveText, {
@@ -163,10 +208,20 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
       staffMode: view === 'Staff',
       snapshot: snapshot.current,
       room: resume ? spokenRoom : room,
-      send: sim ? (command: Cmd) => {
-        sim.send(command);
-        if (command.cmd === 'dispatch') sent.current.add(command.task_id);
-      } : undefined,
+      send: (command: Cmd) => {
+        if (!sim) {
+          if (command.cmd !== 'dispatch') throw new Error('The robot simulator is unavailable');
+          setSimRequested(true);
+          return;
+        }
+        try {
+          sim.send(command);
+          if (command.cmd === 'dispatch') sent.current.add(command.task_id);
+        } catch (error) {
+          failSimulator('The robot simulator disconnected.');
+          if (command.cmd !== 'dispatch') throw error;
+        }
+      },
     });
     const escalation = currentState.current.escalations[escalationIndex];
     if (escalation && sarvamConfigured && parsed.language !== 'english' && parsed.language !== 'unknown') {
@@ -197,7 +252,13 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     const answer = { reply: outcome.reply, replyLang: outcome.replyLang };
     setReply(answer);
     setSarvamReply(useSarvam);
-    if (!mutedRef.current) play(answer, useSarvam, () => setSarvamReply(false));
+    setSpeechFailed(false);
+    if (!mutedRef.current) play(answer, useSarvam, useBrowserReply, () => setSpeechFailed(true));
+  }
+
+  function useBrowserReply() {
+    setSarvamReply(false);
+    setVoiceNotice('Sarvam playback was unavailable. Switched to browser speech.');
   }
 
   function updateRobot(engine: EngineState) {
@@ -242,6 +303,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               const href = tabHref(id, view);
               return <Link key={id} href={href} prefetch={false} onNavigate={(event) => {
                 event.preventDefault();
+                if (id === 'fleet') setSimRequested(true);
                 if (id !== tab) window.history.pushState(null, '', href);
               }} aria-current={tab === id ? 'page' : undefined}>
               <svg className="ops-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
@@ -273,6 +335,14 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
             {offlineDemo && <span className="tag tag-outline">Offline demo mode</span>}
           </header>
           <div className="ops-section-head"><h1>{title}</h1></div>
+          {storageIssue && <div className="ops-panel ops-notice" role="status">
+            {storageIssue === 'unavailable'
+              ? 'Browser storage is unavailable. Changes are kept for this session.'
+              : 'Saved data could not be read. Demo data has been restored.'}
+          </div>}
+          {simFailure && tab !== 'fleet' && <div className="ops-panel ops-notice" role="status">
+            The robot simulator is unavailable. New orders will wait in the queue.
+          </div>}
           {staff && <div className="ops-panel ops-notice">
             <span className="tag tag-accent">Staff voice mode</span>
             <span>Confirm a delivery, list pending orders, or check item stock by voice.</span>
@@ -298,7 +368,8 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               </div>
             </div>
             <GuestVoiceInput locale={speechLocale(language)} mode={voiceMode} onModeChange={setVoiceMode}
-              sarvamConfigured={sarvamConfigured} disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening} />
+              sarvamConfigured={sarvamConfigured} sarvamStatusError={sarvamStatusError}
+              disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening} />
             {understanding && <p role="status">Understanding the request…</p>}
             {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
               onClick={() => submit(room)}>Use room {room}</button>}
@@ -314,24 +385,29 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
                   {muted ? 'Muted' : 'Mute'}
                 </button>
                 {reply && (replyVoice || replayWithSarvam) && <button type="button" className="btn btn-secondary" disabled={muted}
-                  onClick={() => play(reply, replayWithSarvam, () => setSarvamReply(false))}>Replay reply</button>}
+                  onClick={() => {
+                    setSpeechFailed(false);
+                    play(reply, replayWithSarvam, useBrowserReply, () => setSpeechFailed(true));
+                  }}>Replay reply</button>}
               </div>
               <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
                 style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                {reply?.reply}
+                {reply?.reply ?? <small className="text-muted">Replies appear here after a request.</small>}
               </div>
               {reply && !replyVoice && !replayWithSarvam && <small className="text-muted">
                 No {languageLabels[reply.replyLang]} voice is available in this browser.
               </small>}
+              {speechFailed && <small className="text-muted" role="status">Voice playback failed. The reply is available above.</small>}
+              {voiceNotice && <small className="text-muted" role="status">{voiceNotice}</small>}
             </section>
-            {staff && history.length > 0 && <div className="ops-panel ops-table">
-              <table className="table">
+            {staff && <div className="ops-panel ops-table">
+              {history.length ? <table className="table">
                 <caption>Last 5 utterances</caption>
                 <thead><tr><th>Utterance</th><th>Detected language</th><th>Parsed intent</th></tr></thead>
                 <tbody>{history.map((entry) => <tr key={entry.id}>
                   <td style={{ overflowWrap: 'anywhere' }}>{entry.text}</td><td>{languageLabels[entry.language]}</td><td>{entry.intent}</td>
                 </tr>)}</tbody>
-              </table>
+              </table> : <p className="ops-empty text-muted">No utterances yet.</p>}
             </div>}
           </section>}
 
@@ -339,13 +415,25 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
             className="ops-panel ops-robot" aria-labelledby="robot-title">
             <div className="ops-robot-heading">
               <h2 className="card-title" id="robot-title" style={{ margin: 0 }}>Robot simulation</h2>
-              <span>{sim ? phaseLabels[active.phase] : 'Connecting'}</span>
+              <span>{simFailure ? 'Unavailable' : sim ? phaseLabels[active.phase] : 'Connecting'}</span>
             </div>
-            <RobotViewport onReady={setSim} onState={updateRobot} style={{ height: 'min(65vh, 680px)' }} />
+            {simRequested || tab === 'fleet' ? simFailure ? <>
+              <SimulationPlaceholder message={`Simulation unavailable. ${simFailure}`} />
+              <button type="button" className="btn btn-secondary" onClick={() => {
+                setSimFailure('');
+                setSimCommandError('');
+                setSimRequested(true);
+                setSimAttempt((attempt) => attempt + 1);
+              }}>Retry simulator</button>
+            </> : <RobotViewport key={simAttempt} onReady={setSim} onState={updateRobot}
+              onError={failSimulator} onCommandError={setSimCommandError} style={{ height: simulationHeight }} /> : null}
+            {simCommandError && <div className="ops-panel ops-notice" role="status">{simCommandError}</div>}
             {showActiveOrder && <div>Room {activeDelivery.room} · {displayItems(activeDelivery.items)}</div>}
             {activeDelivery?.phase !== 'DONE' &&
               ((staff && active.phase === 'COLLECTING') || (showActiveOrder && active.phase === 'ARRIVED')) &&
-              <button type="button" className="btn btn-secondary" onClick={() => sim?.confirm()}>
+              <button type="button" className="btn btn-secondary" onClick={() => {
+                try { sim?.confirm(); } catch { failSimulator('The robot simulator disconnected.'); }
+              }}>
               {active.phase === 'COLLECTING' ? 'Confirm bin loaded' : 'Confirm items collected'}
             </button>}
           </section>
@@ -384,7 +472,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
             </table> : <div className="ops-empty">No requests waiting for staff.</div>}
           </section>}
           {staff && tab === 'stock' && <section className="ops-panel ops-table" aria-label="Stock" tabIndex={0}>
-            <table className="table">
+            {menu.length ? <table className="table">
               <thead><tr><th>Item</th><th>In stock</th></tr></thead>
               <tbody>{menu.map((item) => {
                 const quantity = state.stock[item.id] ?? item.stock;
@@ -392,7 +480,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
                   <td>{item.englishName}</td><td><span className={quantity === 0 ? 'tag tag-accent-2' : 'tag tag-neutral'}>{quantity}</span></td>
                 </tr>;
               })}</tbody>
-            </table>
+            </table> : <div className="ops-empty">The menu is currently empty.</div>}
           </section>}
         </main>
       </div>

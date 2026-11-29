@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { AgentResult } from '../lib/voice/agent';
-import { replyLocales, speak } from './replySpeech';
+import { replyLocales, speak, stopBrowserSpeech } from './replySpeech';
 
 type SpeechReply = Pick<AgentResult, 'reply' | 'replyLang'>;
 
@@ -11,14 +11,14 @@ export function useSarvamPlayback() {
   const stop = useCallback(() => {
     active.current?.cancel();
     active.current = null;
-    window.speechSynthesis?.cancel();
+    stopBrowserSpeech();
   }, []);
   useEffect(() => stop, [stop]);
 
-  function play({ reply, replyLang }: SpeechReply, useSarvam: boolean, onBrowserFallback: () => void) {
+  function play({ reply, replyLang }: SpeechReply, useSarvam: boolean, onBrowserFallback: () => void, onError: () => void) {
     stop();
     if (!useSarvam) {
-      speak(reply, replyLang);
+      speak(reply, replyLang, onError);
       return;
     }
     const controller = new AbortController();
@@ -35,7 +35,7 @@ export function useSarvamPlayback() {
       release();
       active.current = null;
       onBrowserFallback();
-      speak(reply, replyLang);
+      speak(reply, replyLang, onError);
     }
     active.current = {
       cancel() {
