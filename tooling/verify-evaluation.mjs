@@ -63,6 +63,20 @@ try {
     return { ctx, page };
   }
   const { ctx, page } = await visitor();
+  async function checkTheme() {
+    await page.evaluate(() => {
+      for (const selector of ['.talk-stage', '.ops-role-switch button[aria-pressed="true"]']) {
+        if (!getComputedStyle(document.querySelector(selector)).backgroundImage.includes('linear-gradient')) {
+          throw new Error('Expected the voice gradient on ' + selector);
+        }
+      }
+      if (document.documentElement.scrollWidth > innerWidth) throw new Error('The voice dashboard overflows horizontally.');
+    });
+  }
+  await checkTheme();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkTheme();
+  await page.setViewportSize({ width: 1280, height: 720 });
   const initial = await state(ctx);
   const say = async (text, reply) => {
     const draft = page.getByRole('textbox', { name: 'Type your request' });
@@ -85,6 +99,7 @@ try {
   assert(order);
   await button(page, 'Staff').click();
   await page.getByRole('link', { name: 'MAYA', exact: true }).waitFor();
+  await checkTheme();
   await page.getByRole('link', { name: /^Order Queue/ }).click();
   const queueRow = page.getByRole('region', { name: 'Waiting orders' }).getByRole('row').filter({ hasText: order.id });
   await page.getByText(/2 × Water bottle/).first().waitFor();
