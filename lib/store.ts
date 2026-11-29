@@ -40,6 +40,7 @@ export interface StoreState {
 
 export type StoreAction =
   | { type: 'ADD_ORDER'; order: Order }
+  | { type: 'PLACE_ORDER'; order: Order; remainingStock: Stock }
   | { type: 'UPDATE_ORDER'; id: string; changes: Partial<Omit<Order, 'id'>> }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
@@ -179,6 +180,14 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     case 'ADD_ORDER':
       if (state.orders.some((order) => order.id === action.order.id)) return state;
       return { ...state, orders: [...state.orders, action.order] };
+
+    case 'PLACE_ORDER':
+      if (state.orders.some((order) => order.id === action.order.id)) return state;
+      return {
+        ...state,
+        orders: [...state.orders, action.order],
+        stock: { ...state.stock, ...action.remainingStock },
+      };
 
     case 'UPDATE_ORDER':
       return {

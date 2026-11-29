@@ -45,6 +45,10 @@ export function totalLength(p: Pt[]) {
   return s;
 }
 
+export function estimateTravelSeconds(path: Pt[]) {
+  return totalLength(path) / DRIVE_SPEED_MPS;
+}
+
 function pointAt(p: Pt[], s: number): Pt {
   let rem = s;
   for (let i = 0; i < p.length - 1; i++) {
@@ -124,7 +128,7 @@ export class Engine {
     if (!p) throw new Error(`no waypoint path for room ${room}`);
     return p;
   }
-  etaFor(room: string) { return totalLength(this.path(room)) / DRIVE_SPEED_MPS; }
+  etaFor(room: string) { return estimateTravelSeconds(this.path(room)); }
 
   handle(c: Cmd, now: number) {
     const t = this.tasks[c.task_id];

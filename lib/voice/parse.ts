@@ -64,6 +64,11 @@ interface RoomMatch {
 }
 
 function roomAt(tokens: string[], start: number): RoomMatch | undefined {
+  const explicit = roomLabel.test(tokens[start - 1]) ||
+    (/^(?:number|no|नंबर|નંબર)$/u.test(tokens[start - 1]) && roomLabel.test(tokens[start - 2]));
+  if (explicit && /^\d{5,}$/u.test(tokens[start])) {
+    return { start, end: start + 1, value: tokens[start] };
+  }
   const first = number(tokens[start]);
   if (first === undefined) return undefined;
   if (/^\d{3,4}$/u.test(tokens[start])) {
@@ -112,6 +117,7 @@ function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   if (first >= 10 && second !== undefined && second >= 10 && second <= 99) {
     return { start, end: start + 2, value: String(first * 100 + second) };
   }
+  if (explicit && /^\d+$/u.test(tokens[start])) return { start, end: start + 1, value: tokens[start] };
 }
 
 const supplementalAliases: Record<string, readonly string[]> = {
@@ -183,7 +189,7 @@ const rules = {
   staff_pending: /\b(?:pending|outstanding|open orders|baaki orders)\b|लंबित|बाकी ऑर्डर|બાકી ઓર્ડર/u,
   status: /\b(?:status|track|where is my order|where is the robot|order kahan|kitni der|order kya hua|order kyare|kyare aavshe|has .+ arrived|(?:when|did|has|is|was)\b.*\b(?:order|delivery|delivered|arrive\w*))\b|कहाँ है|कहां है|कब आएगा|पहुँचा क्या|ક્યાં છે|ક્યારે આવશે/u,
   staff_delivered: /\b(?:delivered|handed over|delivery complete|pahunch gaya|pahunch gayi|mil gaya|pahochi gayu|pahonchi gayu)\b|(?:pahunch|पहुँच|पहुंच)\s+(?:गया|गई)|डिलीवरी हो गई|પહોંચી ગયું/u,
-  hotel_info: /\b(?:check ?(?:in|out)|wifi|wi fi|password|breakfast|parking|laundry|facilities|temple|mandir|restaurants?|auto(?: rickshaw)?|rickshaw|luggage)\b|चेक\s*(?:इन|आउट)|वाई\s*फाई|नाश्ता|मंदिर|पार्किंग|વાઈ\s*ફાઈ|મંદિર|રિક્શા|નાસ્તો/u,
+  hotel_info: /\b(?:check ?(?:in|out)|wifi|wi fi|password|breakfast|parking|laundry|facilities|amenities|temple|mandir|restaurants?|auto(?: rickshaw)?|rickshaw|luggage)\b|चेक\s*(?:इन|आउट)|वाई\s*फाई|पासवर्ड|नाश्ता|मंदिर|पार्किंग|सुविधा|रिक्शा|रेस्तरां|ચેક\s*(?:ઇન|આઉટ)|વાઈ\s*ફાઈ|પાસવર્ડ|મંદિર|રિક્શા|રિક્ષા|નાસ્તો|સુવિધા|રેસ્ટોર/u,
   order: /\b(?:send|bring|order|deliver|need|want|can i have|chahiye|bhej\w*|de do|dena|mokl\w*|aapo|apjo|joie|joye|joitu|lavjo|laavo)\b|भेज|चाहिए|दे दो|दीजिए|ला दो|મોકલ|આપો|આપજો|જોઈએ|લાવો/u,
 };
 
@@ -197,13 +203,13 @@ function languageOf(original: string, text: string): ParsedRequest['language'] {
   return /[a-z]/u.test(text) ? 'english' : 'unknown';
 }
 
-export function parseRequest(text: string): ParsedRequest {
+export function interpretUtterance(text: string): { request: ParsedRequest; mentionedRooms: string[] } {
   const normalized = normalize(text);
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
   const urgency = /\b(?:urgent(?:ly)?|asap|emergency|immediately|jaldi|turant|tatkal)\b|जल्दी|तुरंत|तत्काल|તરત|જલ્દી/u.test(normalized) ? 'high' : 'normal';
   let intent: Intent = 'unknown';
-  const priority = ['change_room', 'cancel', 'complaint', 'staff_stock', 'staff_pending', 'status', 'staff_delivered', 'hotel_info'] as const;
+  const priority = ['complaint', 'change_room', 'cancel', 'staff_stock', 'staff_pending', 'status', 'staff_delivered', 'hotel_info'] as const;
   for (const candidate of priority) {
     if (!rules[candidate].test(normalized)) continue;
     intent = candidate;
@@ -240,7 +246,13 @@ export function parseRequest(text: string): ParsedRequest {
   const items = Array.from(quantities, ([id, qty]) => ({ id, qty }));
   const unmasked = words.filter((word) => word && word !== 'please' && !conjunction.test(word)).length;
   if (intent === 'unknown' && items.length && (allowFuzzy || itemWords === unmasked)) intent = 'order';
-  if (intent === 'unknown') return { intent, room, items: [], urgency, language, confidence: 0 };
-  const confidence = fuzzy ? 0.78 : intent === 'change_room' && !room ? 0.65 : 0.96;
-  return { intent, room, items, urgency, language, confidence };
+  const confidence = intent === 'unknown' ? 0 : fuzzy ? 0.78 : intent === 'change_room' && !room ? 0.65 : 0.96;
+  return {
+    request: { intent, room, items: intent === 'unknown' ? [] : items, urgency, language, confidence },
+    mentionedRooms: rooms.map(({ value }) => value),
+  };
+}
+
+export function parseRequest(text: string): ParsedRequest {
+  return interpretUtterance(text).request;
 }

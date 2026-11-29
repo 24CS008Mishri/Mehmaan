@@ -1,0 +1,251 @@
+import type { Dispatch } from 'react';
+import type { EngineState, SimHandle } from '../../front-desk/RobotViewport';
+import routes from '../../public/hotel-world/room-routes.json';
+import { hotel, localizedHotelFacts, rooms, type Room } from '../../workflows/guest-data/property-guide';
+import { menu } from '../../workflows/guest-data/room-service-menu';
+import { estimateTravelSeconds, type Cmd, type Phase, type Pt } from '../../workflows/robotics/delivery-controller';
+import type { Stock, StoreAction, StoreState } from '../store';
+import { interpretUtterance, type ParsedRequest } from './parse';
+
+type ReplyLanguage = Exclude<ParsedRequest['language'], 'unknown'>;
+export type AgentAction = { type: 'store'; action: StoreAction } | { type: 'sim'; command: Cmd };
+
+export interface AgentContext {
+  state: StoreState;
+  dispatch: Dispatch<StoreAction>;
+  send?: SimHandle['send'];
+  snapshot?: Pick<EngineState, 'tasks'>;
+  room?: string;
+  makeId?: () => string;
+  now?: () => Date;
+}
+
+export interface AgentResult {
+  reply: string;
+  replyLang: ReplyLanguage;
+  actions: AgentAction[];
+}
+
+const replies = {
+  english: {
+    room: 'Please choose room 1002, 2013, 3014, or 3005.',
+    item: 'I could not match that item to the menu.',
+    stock: 'There is not enough stock for that order.',
+    unavailable: 'The robot is unavailable right now.',
+    missing: 'I could not find a matching delivery for that room.',
+    escalate: 'I’ve passed this to the front desk. The manager will respond.',
+    ordered: (price: string, seconds: number) => `Total ${price}. Estimated travel time after loading is ${seconds} seconds.`,
+    recalled: 'I’ve asked the robot to return to the desk.',
+    amended: (room: Room) => `I’ve sent the room change to ${room}.`,
+    status: (phase: string) => `Delivery status: ${phase}.`,
+    info: (fact: string) => fact,
+    checkIn: (time: string) => `Check-in is at ${time}.`,
+    checkOut: (time: string) => `Checkout is at ${time}.`,
+  },
+  hindi: {
+    room: 'कृपया कमरा 1002, 2013, 3014 या 3005 चुनें।',
+    item: 'यह सामान मेनू में नहीं मिला।',
+    stock: 'इस ऑर्डर के लिए स्टॉक कम है।',
+    unavailable: 'रोबोट अभी उपलब्ध नहीं है।',
+    missing: 'इस कमरे की डिलीवरी नहीं मिली।',
+    escalate: 'मैंने यह बात रिसेप्शन को भेज दी है। मैनेजर जवाब देंगे।',
+    ordered: (price: string, seconds: number) => `कुल ${price}। सामान रखने के बाद पहुँचने में लगभग ${seconds} सेकंड लगेंगे।`,
+    recalled: 'मैंने रोबोट को रिसेप्शन पर लौटने को कहा है।',
+    amended: (room: Room) => `मैंने कमरा ${room} में भेजने का निर्देश दिया है।`,
+    status: (phase: string) => `डिलीवरी की स्थिति: ${phase}।`,
+    info: (fact: string) => `होटल की जानकारी: ${fact}`,
+    checkIn: (time: string) => `चेक-इन का समय ${time} है।`,
+    checkOut: (time: string) => `चेकआउट का समय ${time} है।`,
+  },
+  gujarati: {
+    room: 'કૃપા કરીને રૂમ 1002, 2013, 3014 અથવા 3005 પસંદ કરો.',
+    item: 'આ વસ્તુ મેનુમાં મળી નથી.',
+    stock: 'આ ઓર્ડર માટે પૂરતો સ્ટોક નથી.',
+    unavailable: 'રોબોટ અત્યારે ઉપલબ્ધ નથી.',
+    missing: 'આ રૂમની ડિલિવરી મળી નથી.',
+    escalate: 'મેં આ વિનંતી રિસેપ્શનને મોકલી છે. મેનેજર જવાબ આપશે.',
+    ordered: (price: string, seconds: number) => `કુલ ${price}. સામાન મૂક્યા પછી પહોંચવામાં લગભગ ${seconds} સેકન્ડ લાગશે.`,
+    recalled: 'મેં રોબોટને રિસેપ્શન પર પાછા આવવા કહ્યું છે.',
+    amended: (room: Room) => `મેં રૂમ ${room} માટે ફેરફાર મોકલ્યો છે.`,
+    status: (phase: string) => `ડિલિવરીની સ્થિતિ: ${phase}.`,
+    info: (fact: string) => `હોટેલની માહિતી: ${fact}`,
+    checkIn: (time: string) => `ચેક-ઇનનો સમય ${time} છે.`,
+    checkOut: (time: string) => `ચેકઆઉટનો સમય ${time} છે.`,
+  },
+  hinglish: {
+    room: 'Please room 1002, 2013, 3014 ya 3005 chuniye.',
+    item: 'Yeh item menu mein nahi mila.',
+    stock: 'Is order ke liye stock kam hai.',
+    unavailable: 'Robot abhi available nahi hai.',
+    missing: 'Is room ki delivery nahi mili.',
+    escalate: 'Maine front desk ko bhej diya hai. Manager jawab denge.',
+    ordered: (price: string, seconds: number) => `Total ${price}. Loading ke baad lagbhag ${seconds} seconds lagenge.`,
+    recalled: 'Maine robot ko front desk lautne ko kaha hai.',
+    amended: (room: Room) => `Room ${room} ka change bhej diya hai.`,
+    status: (phase: string) => `Delivery status: ${phase}.`,
+    info: (fact: string) => `Hotel ki jaankari: ${fact}`,
+    checkIn: (time: string) => `Check-in ${time} par hai.`,
+    checkOut: (time: string) => `Checkout ${time} par hai.`,
+  },
+};
+
+const phaseLabels: Record<Phase, Record<ReplyLanguage, string>> = {
+  QUEUED: { english: 'queued', hindi: 'कतार में', gujarati: 'કતારમાં', hinglish: 'queue mein' },
+  COLLECTING: { english: 'waiting for loading', hindi: 'सामान रखा जा रहा है', gujarati: 'સામાન મૂકવાની રાહમાં', hinglish: 'loading ka intezaar' },
+  EN_ROUTE: { english: 'on the way', hindi: 'रास्ते में', gujarati: 'રસ્તામાં', hinglish: 'raaste mein' },
+  ARRIVED: { english: 'at your room', hindi: 'कमरे पर पहुँच गई है', gujarati: 'રૂમ પર પહોંચી છે', hinglish: 'room par pahunch gayi hai' },
+  RETURNING: { english: 'returning to the desk', hindi: 'रिसेप्शन लौट रहा है', gujarati: 'રિસેપ્શન પર પાછો ફરે છે', hinglish: 'front desk laut raha hai' },
+  RECALLED: { english: 'recalled', hindi: 'वापस बुलाया गया है', gujarati: 'પાછો બોલાવ્યો છે', hinglish: 'wapas bulaya gaya hai' },
+  PARKING: { english: 'parking at the desk', hindi: 'रिसेप्शन पर रुक रहा है', gujarati: 'રિસેપ્શન પર ઊભો રહી રહ્યો છે', hinglish: 'front desk par park ho raha hai' },
+  DONE: { english: 'delivered', hindi: 'सामान पहुँचा दिया गया है', gujarati: 'સામાન પહોંચાડ્યો છે', hinglish: 'delivery ho gayi' },
+  AT_DESK: { english: 'back at the desk', hindi: 'रिसेप्शन पर लौट आया है', gujarati: 'રિસેપ્શન પર પાછો આવ્યો છે', hinglish: 'front desk par laut aaya hai' },
+};
+
+const catalog = new Map(menu.map((item) => [item.id, item]));
+const amendable = ['QUEUED', 'COLLECTING', 'EN_ROUTE'];
+const recallable = [...amendable, 'ARRIVED'];
+
+function validRoom(value?: string): Room | undefined {
+  return rooms.find((room) => room === value);
+}
+
+type OrderQuote = { error: 'item' | 'stock' } | { units: string[]; total: number; remainingStock: Stock };
+
+export function quoteOrder(items: ParsedRequest['items'], stock: Stock): OrderQuote {
+  if (!items.length) return { error: 'item' };
+  const quantities = new Map<string, number>();
+  for (const { id, qty } of items) {
+    if (!catalog.has(id) || !Number.isSafeInteger(qty) || qty <= 0) return { error: 'item' };
+    quantities.set(id, (quantities.get(id) ?? 0) + qty);
+  }
+  const remainingStock: Stock = {};
+  const units: string[] = [];
+  let total = 0;
+  for (const [id, qty] of quantities) {
+    const item = catalog.get(id)!;
+    const available = Object.hasOwn(stock, id) ? stock[id] : item.stock;
+    if (!Number.isSafeInteger(available) || available < qty) return { error: 'stock' };
+    remainingStock[id] = available - qty;
+    total += Number(item.price.slice(1)) * qty;
+    for (let index = 0; index < qty; index++) units.push(id);
+  }
+  return { units, total, remainingStock };
+}
+
+export function answerHotelQuestion(text: string, language: ReplyLanguage): string | undefined {
+  const question = text.normalize('NFKC').toLowerCase();
+  const copy = replies[language];
+  const facts = language === 'hindi' || language === 'gujarati' ? localizedHotelFacts[language] : hotel;
+  if (/late[\s-]*(?:check[\s-]*out)|(?:der se|देर से|મોડું).*(?:check|चेक|ચેક)/u.test(question)) return copy.info(facts.lateCheckout.join(' '));
+  if (/check[\s-]*in|चेक[\s-]*इन|ચેક[\s-]*ઇન/u.test(question)) {
+    return /fee|charge|price|early|cost|शुल्क|ફી/u.test(question) ? undefined : copy.checkIn(hotel.checkIn);
+  }
+  if (/check[\s-]*out|चेक[\s-]*आउट|ચેક[\s-]*આઉટ/u.test(question)) {
+    return /fee|charge|price|cost|शुल्क|ફી/u.test(question) ? undefined : copy.checkOut(hotel.checkOut);
+  }
+  if (/password|पासवर्ड|પાસવર્ડ|speed|fast|mbps|open|close|hours|fee|fare|price|charge|कब|कितने बजे|ક્યારે|કેટલા વાગ્યે/u.test(question)) return undefined;
+  if (/wi[\s-]*fi|वाई[\s-]*फाई|વાઈ[\s-]*ફાઈ/u.test(question)) return copy.info(hotel.wifi.network);
+  if (/facilities|amenities|सुविधा|સુવિધા/u.test(question)) return copy.info(facts.facilities.join(', '));
+  if (/temple|mandir|मंदिर|મંદિર/u.test(question)) return copy.info(facts.nearbyTemple);
+  if (/restaurant|रेस्तरां|રેસ્ટોર/u.test(question)) return copy.info(facts.nearbyRestaurants.join('; '));
+  if (/auto|rickshaw|रिक्शा|રિક્ષા|રિક્શા/u.test(question)) return copy.info(facts.autoRickshawOptions.join(' '));
+}
+
+export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
+  const { request, mentionedRooms } = interpretUtterance(text);
+  const replyLang = request.language === 'unknown' ? 'english' : request.language;
+  const copy = replies[replyLang];
+  const actions: AgentAction[] = [];
+  const result = (reply: string): AgentResult => ({ reply, replyLang, actions });
+  const room = validRoom(request.room || (mentionedRooms.length ? undefined : ctx.room));
+  const now = () => (ctx.now?.() ?? new Date()).toISOString();
+
+  function update(action: StoreAction) {
+    ctx.dispatch(action);
+    actions.push({ type: 'store', action });
+  }
+
+  function send(command: Cmd) {
+    if (!ctx.send) return false;
+    try {
+      ctx.send(command);
+    } catch {
+      return false;
+    }
+    actions.push({ type: 'sim', command });
+    return true;
+  }
+
+  function escalate() {
+    update({
+      type: 'ADD_ESCALATION',
+      escalation: {
+        originalText: text,
+        englishTranslation: replyLang === 'english' ? text : '',
+        room: room ?? '',
+        urgency: request.urgency,
+        status: 'Open',
+        createdAt: now(),
+      },
+    });
+    return result(copy.escalate);
+  }
+
+  switch (request.intent) {
+    case 'order': {
+      if (!room) return result(copy.room);
+      const quote = quoteOrder(request.items, ctx.state.stock);
+      if ('error' in quote) return result(copy[quote.error]);
+      const id = ctx.makeId?.() ?? crypto.randomUUID();
+      const eta = Math.ceil(estimateTravelSeconds(routes[room] as Pt[]));
+      const order = {
+        id, room, items: quote.units, total: quote.total, phase: 'QUEUED',
+        eta: `${eta} s`, createdAt: now(),
+      };
+      if (ctx.state.orders.some((existing) => existing.id === id)) return result(copy.unavailable);
+      if (!send({ cmd: 'dispatch', task_id: id, room, items: quote.units })) return result(copy.unavailable);
+      update({ type: 'PLACE_ORDER', order, remainingStock: quote.remainingStock });
+      return result(copy.ordered(`₹${quote.total}`, eta));
+    }
+    case 'cancel':
+    case 'change_room':
+    case 'status': {
+      const changing = request.intent === 'change_room';
+      const source = changing ? validRoom(mentionedRooms.length > 1 ? mentionedRooms[0] : ctx.room) : room;
+      if (!source || (changing && !validRoom(request.room))) return result(copy.room);
+      if (!ctx.snapshot) return result(copy.unavailable);
+      const tasks = Object.values(ctx.snapshot.tasks).reverse();
+      const eligible = changing ? amendable : request.intent === 'cancel' ? recallable : undefined;
+      const task = tasks.find((entry) =>
+        entry.room === source &&
+        (!eligible || eligible.includes(entry.phase)) &&
+        (request.intent !== 'cancel' || request.items.every(({ id }) => entry.items.includes(id))),
+      );
+      if (!task) return result(copy.missing);
+      if (request.intent === 'status') return result(copy.status(phaseLabels[task.phase][replyLang]));
+      if (request.intent === 'cancel') {
+        return result(send({ cmd: 'recall', task_id: task.task_id }) ? copy.recalled : copy.unavailable);
+      }
+      const destination = validRoom(request.room)!;
+      if (!send({ cmd: 'amend', task_id: task.task_id, new_room: destination })) return result(copy.unavailable);
+      update({
+        type: 'UPDATE_ORDER',
+        id: task.task_id,
+        changes: { room: destination, eta: `${Math.ceil(estimateTravelSeconds(routes[destination] as Pt[]))} s` },
+      });
+      return result(copy.amended(destination));
+    }
+    case 'hotel_info': {
+      const answer = answerHotelQuestion(text, replyLang);
+      return answer ? result(answer) : escalate();
+    }
+    case 'unknown':
+      if (!text.trim()) return result(copy.item);
+      return escalate();
+    case 'complaint':
+    case 'staff_delivered':
+    case 'staff_pending':
+    case 'staff_stock':
+      return escalate();
+  }
+}
