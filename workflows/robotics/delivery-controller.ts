@@ -4,8 +4,7 @@
  * waypoints, the desk loading scene, the room hand-over, parking). Keep the
  * two in step -- the docstrings on the Python side explain every "why".
  *
- * One robot only: the browser runs one MuJoCo world, so a second order waits
- * QUEUED until the robot is free (the Python stack runs two).
+ * Each engine controls one robot in its own MuJoCo world.
  *
  * Pure logic over the `Sim` interface; workflows/robotics/mujoco-adapter.ts is the MuJoCo side.
  * `now` is sim time in seconds, so the Node self-check runs deterministically.
@@ -108,7 +107,9 @@ export type Task = {
   task_id: string; room: string; items: string[]; priority: string; phase: Phase;
   dispatched_at: number | null; arrived_at: number | null; progress_m: number; eta_seconds: number;
   announced: boolean; reason: string | null;
+  collected?: boolean;
   _leg: boolean; _load?: string; _arr?: string; _arrT?: number; _park?: Phase; _restore?: boolean; _complete?: boolean;
+  _returnFrom?: string;
 };
 
 export type Cmd =
@@ -120,9 +121,14 @@ export type Cmd =
 
 export class Engine {
   tasks: Record<string, Task> = {};
-  robot = { robot_id: 'robot_1', phase: 'IDLE' as Phase | 'IDLE', pose_frac: 0, battery: 100, current_task: null as string | null };
+  robot: { robot_id: string; phase: Phase | 'IDLE'; pose_frac: number; battery: number; current_task: string | null };
   private sim: Sim; private paths: Paths; private speed: number;
-  constructor(sim: Sim, paths: Paths, speed = DRIVE_SPEED_MPS) { this.sim = sim; this.paths = paths; this.speed = speed; }
+  constructor(sim: Sim, paths: Paths, speed = DRIVE_SPEED_MPS, robotId = 'robot_1') {
+    this.sim = sim;
+    this.paths = paths;
+    this.speed = speed;
+    this.robot = { robot_id: robotId, phase: 'IDLE', pose_frac: 0, battery: 100, current_task: null };
+  }
 
   path(room: string) {
     const p = this.paths[room];
@@ -134,20 +140,29 @@ export class Engine {
   handle(c: Cmd, now: number) {
     const t = this.tasks[c.task_id];
     if (c.cmd === 'dispatch') {
+      if (t) return;
       this.tasks[c.task_id] = {
         task_id: c.task_id, room: c.room, items: [...(c.items ?? [])], priority: c.priority ?? 'normal',
         phase: 'QUEUED', dispatched_at: null, arrived_at: null, progress_m: 0, eta_seconds: this.etaFor(c.room),
         announced: false, reason: null, _leg: false,
       };
     } else if (c.cmd === 'amend') {
-      if (!t || ['ARRIVED', 'RETURNING', 'PARKING', 'DONE', 'AT_DESK'].includes(t.phase)) return;
+      if (!t || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(t.phase)) return;
       const items = [...t.items]; // a list: duplicates are the quantity
       for (const x of c.remove ?? []) { const i = items.indexOf(x); if (i >= 0) items.splice(i, 1); }
       t.items = [...items, ...(c.add ?? [])];
-      if (c.new_room) { t.room = c.new_room; t.eta_seconds = this.etaFor(c.new_room); }
+      if (c.new_room && c.new_room !== t.room) {
+        const eta = this.etaFor(c.new_room);
+        if (t.phase === 'EN_ROUTE' && !t._returnFrom) {
+          t._returnFrom = t.room;
+          t._leg = false;
+        }
+        t.room = c.new_room;
+        t.eta_seconds = eta;
+      }
       if (t.phase === 'EN_ROUTE') t.dispatched_at = now;
     } else if (c.cmd === 'recall') {
-      if (!t) return;
+      if (!t || t.collected) return;
       if (t.phase === 'QUEUED') t.phase = 'AT_DESK';
       else if (t.phase === 'COLLECTING') { t.phase = 'PARKING'; t._park = 'AT_DESK'; t._restore = true; delete t._load; }
       else if (t.phase === 'EN_ROUTE') { t.phase = 'RECALLED'; t.dispatched_at = now; t._leg = false; }
@@ -190,10 +205,15 @@ export class Engine {
     switch (t.phase) {
       case 'COLLECTING': this.loading(t, now, confirmed); return 0;
       case 'EN_ROUTE': {
-        const p = this.path(t.room);
+        // Retrace the original corridor route before heading to a different room.
+        const p = t._returnFrom ? [...this.path(t._returnFrom)].reverse() : this.path(t.room);
         if (!t._leg) { if (rotateToward(sim, bearingFromHere(sim, p))) t._leg = true; return 0; }
         const r = purePursuit(sim, p, this.speed);
         t.progress_m = r.progress;
+        if (t._returnFrom) {
+          if (r.done) { sim.stopBase(); delete t._returnFrom; t._leg = false; }
+          return r.done ? 0 : r.frac;
+        }
         if (r.done) { sim.stopBase(); t.phase = 'ARRIVED'; t.arrived_at = now; t._arr = 'turn'; }
         return r.frac;
       }
@@ -202,7 +222,10 @@ export class Engine {
       case 'RECALLED': return this.driveHome(t, 'AT_DESK');
       case 'PARKING':
         if (t._restore) { delete t._restore; sim.closeDoor(); sim.setCamera('follow'); }
-        if (rotateToward(sim, CANONICAL_PARK_YAW)) { t.phase = t._park!; delete t._park; }
+        if (rotateToward(sim, CANONICAL_PARK_YAW) && sim.doorFraction() <= 0.05) {
+          t.phase = t._park!;
+          delete t._park;
+        }
         return 1;
       default: return null;
     }
@@ -212,7 +235,7 @@ export class Engine {
     const sim = this.sim;
     sim.closeDoor();
     if (t._restore) { delete t._restore; sim.setRoomDoor(t.room, false); sim.setCamera('follow'); }
-    const p = [...this.path(t.room)].reverse();
+    const p = [...this.path(t._returnFrom ?? t.room)].reverse();
     if (!t._leg) { if (rotateToward(sim, bearingFromHere(sim, p))) t._leg = true; return 1; }
     const r = purePursuit(sim, p, this.speed);
     t.progress_m = r.progress;
@@ -242,7 +265,11 @@ export class Engine {
     } else if (step === 'room_opening') {
       if (!sim.hasRoomDoor(room) || sim.roomDoorFraction(room) >= 0.98) { sim.openDoor(); t._arrT = now; t._arr = 'cargo_open'; }
     } else if (step === 'cargo_open') {
-      if (confirmed || t._complete || now - t._arrT! >= CARGO_HOLD_S) { sim.closeDoor(); t._arr = 'cargo_closing'; }
+      if (confirmed || t._complete || now - t._arrT! >= CARGO_HOLD_S) {
+        t.collected = true;
+        sim.closeDoor();
+        t._arr = 'cargo_closing';
+      }
     } else if (step === 'cargo_closing') {
       if (sim.doorFraction() <= 0.05) { sim.setRoomDoor(room, false); t._arr = 'room_closing'; }
     } else if (step === 'room_closing' && sim.roomDoorFraction(room) <= 0.02) {

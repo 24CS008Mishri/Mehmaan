@@ -6,11 +6,27 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useReducer,
-  type Dispatch,
+  useRef,
+  useState,
   type ReactNode,
 } from 'react';
+import { catalog, catalogId, itemQuantities, robotRoster, roomEta, validRoom } from './order-details';
 import { rooms } from '../workflows/guest-data/property-guide';
+import type { Phase } from '../workflows/robotics/delivery-controller';
+import {
+  addOrderCharge, applyBilling, chargeForOrder, currentStay, pricePaise, voidUnpaidCharge,
+  type BillLine, type Billing, type BillingAction,
+} from './billing';
+
+export interface Assignment {
+  id: string;
+  robotId: string;
+  phase: Phase;
+  progress: number;
+  binOpen?: boolean;
+  loadConfirmed?: boolean;
+  interrupted?: boolean;
+}
 
 export interface Order {
   id: string;
@@ -20,6 +36,12 @@ export interface Order {
   phase: string;
   eta: string;
   createdAt: string;
+  assignment?: Assignment;
+  stockReserved?: boolean;
+  loaded?: boolean;
+  collected?: boolean;
+  stayId?: string;
+  stayRoom?: string;
 }
 
 export interface Escalation {
@@ -37,12 +59,18 @@ export interface StoreState {
   orders: Order[];
   escalations: Escalation[];
   stock: Stock;
+  billing?: Billing;
 }
 
 export type StoreAction =
-  | { type: 'ADD_ORDER'; order: Order }
-  | { type: 'PLACE_ORDER'; order: Order; remainingStock: Stock }
-  | { type: 'UPDATE_ORDER'; id: string; changes: Partial<Omit<Order, 'id'>> }
+  | { type: 'PLACE_ORDER'; order: Order }
+  | { type: 'BILLING'; action: BillingAction }
+  | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string }
+  | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION'; id: string; missionId: string }
+  | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean }
+  | { type: 'RECOVER_ORDER'; id: string; delivered?: boolean }
+  | { type: 'CANCEL_ORDER'; id: string }
+  | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
   | { type: 'SET_STOCK'; itemId: string; quantity: number }
@@ -50,7 +78,8 @@ export type StoreAction =
 
 interface StoreContextValue {
   state: StoreState;
-  dispatch: Dispatch<StoreAction>;
+  dispatch: (action: StoreAction) => boolean;
+  getState: () => StoreState;
   hydrated: boolean;
   storageIssue?: StorageIssue;
 }
@@ -62,10 +91,6 @@ interface ProviderState {
   hydrated: boolean;
   storageIssue?: StorageIssue;
 }
-
-type ProviderAction = StoreAction |
-  { type: 'HYDRATE'; data: StoreState; storageIssue?: StorageIssue } |
-  { type: 'STORAGE_UNAVAILABLE' };
 
 const STORAGE_KEY = 'mehmaan.store.v1';
 const LEGACY_STORAGE_KEY = 'mehmaan.front-desk.v1';
@@ -143,7 +168,19 @@ function isOrder(value: unknown): value is Order {
     value.total >= 0 &&
     typeof value.phase === 'string' &&
     typeof value.eta === 'string' &&
-    typeof value.createdAt === 'string'
+    typeof value.createdAt === 'string' &&
+    (value.stockReserved === undefined || typeof value.stockReserved === 'boolean') &&
+    (value.loaded === undefined || typeof value.loaded === 'boolean') &&
+    (value.collected === undefined || typeof value.collected === 'boolean') &&
+    (value.stayId === undefined || typeof value.stayId === 'string') &&
+    (value.stayRoom === undefined || typeof value.stayRoom === 'string') &&
+    (value.assignment === undefined || (
+      isRecord(value.assignment) &&
+      typeof value.assignment.id === 'string' &&
+      typeof value.assignment.robotId === 'string' &&
+      typeof value.assignment.phase === 'string' &&
+      typeof value.assignment.progress === 'number'
+    ))
   );
 }
 
@@ -167,8 +204,35 @@ function isStoreState(value: unknown): value is StoreState {
     Array.isArray(value.escalations) &&
     value.escalations.every(isEscalation) &&
     isRecord(value.stock) &&
-    Object.values(value.stock).every(isQuantity)
+    Object.values(value.stock).every(isQuantity) &&
+    (value.billing === undefined || (isRecord(value.billing) && isRecord(value.billing.stays) &&
+      isRecord(value.billing.charges) && isRecord(value.billing.attempts) &&
+      (value.billing.archivedStays === undefined || isRecord(value.billing.archivedStays))))
   );
+}
+
+export function orderPhase(phase: string) {
+  const key = phase.toUpperCase().replaceAll(' ', '_');
+  return key === 'DELIVERED' ? 'DONE' : key === 'RECALLED' || key === 'AT_DESK' ? 'CANCELLED' : key;
+}
+
+export function needsRecovery(order: Order) {
+  return order.assignment ? Boolean(order.assignment.interrupted) :
+    ['COLLECTING', 'EN_ROUTE', 'ARRIVED', 'RETURNING', 'PARKING'].includes(orderPhase(order.phase));
+}
+
+export function restoreOrders(state: StoreState): StoreState {
+  return {
+    ...state,
+    orders: state.orders.map((order) => {
+      const phase = orderPhase(order.phase);
+      return {
+        ...order, phase, eta: phase === 'QUEUED' ? '—' : order.eta,
+        items: order.items.map(catalogId),
+        assignment: order.assignment && { ...order.assignment, interrupted: true },
+      };
+    }),
+  };
 }
 
 function loadState(): Pick<ProviderState, 'data' | 'storageIssue'> {
@@ -178,12 +242,12 @@ function loadState(): Pick<ProviderState, 'data' | 'storageIssue'> {
     stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) legacyStored = window.localStorage.getItem(LEGACY_STORAGE_KEY);
   } catch {
-    return { data: createDemoState(), storageIssue: 'unavailable' };
+    return { data: restoreOrders(createDemoState()), storageIssue: 'unavailable' };
   }
   try {
     if (stored) {
       const data: unknown = JSON.parse(stored);
-      if (isStoreState(data)) return { data };
+      if (isStoreState(data)) return { data: restoreOrders(data) };
     } else if (legacyStored) {
       const legacy: unknown = JSON.parse(legacyStored);
       if (isRecord(legacy) && Array.isArray(legacy.deliveries) && Array.isArray(legacy.escalations)) {
@@ -204,36 +268,124 @@ function loadState(): Pick<ProviderState, 'data' | 'storageIssue'> {
             urgency: 'normal', status: row.resolved ? 'Resolved' : 'Open', createdAt,
           }];
         });
-        return { data: { ...createDemoState(), orders, escalations } };
+        return { data: restoreOrders({ ...createDemoState(), orders, escalations }) };
       }
     }
   } catch {
-    return { data: createDemoState(), storageIssue: 'recovered' };
+    return { data: restoreOrders(createDemoState()), storageIssue: 'recovered' };
   }
-  return { data: createDemoState(), storageIssue: stored || legacyStored ? 'recovered' : undefined };
+  return { data: restoreOrders(createDemoState()), storageIssue: stored || legacyStored ? 'recovered' : undefined };
 }
 
 export function storeReducer(state: StoreState, action: StoreAction): StoreState {
+  const order = 'id' in action ? state.orders.find((row) => row.id === action.id) : undefined;
+  const assignment = order?.assignment;
+  const sameMission = assignment && 'missionId' in action && assignment.id === action.missionId;
+  const replace = (next: Order, stock = state.stock) => ({
+    ...state, stock, orders: state.orders.map((row) => row === order ? next : row),
+  });
+
   switch (action.type) {
-    case 'ADD_ORDER':
+    case 'PLACE_ORDER': {
       if (state.orders.some((order) => order.id === action.order.id)) return state;
-      return { ...state, orders: [...state.orders, action.order] };
-
-    case 'PLACE_ORDER':
-      if (state.orders.some((order) => order.id === action.order.id)) return state;
-      return {
-        ...state,
-        orders: [...state.orders, action.order],
-        stock: { ...state.stock, ...action.remainingStock },
+      if (!validRoom(action.order.room) || !action.order.items.length) return state;
+      const stay = currentStay(state.billing, action.order.room);
+      if (stay.checkedOutAt) return state;
+      const stock = { ...state.stock };
+      const lines: BillLine[] = [];
+      for (const [id, quantity] of itemQuantities(action.order.items)) {
+        const item = catalog.get(id);
+        if (!item) return state;
+        const available = stock[id] ?? item.stock;
+        if (available < quantity) return state;
+        stock[id] = available - quantity;
+        lines.push({ itemId: id, name: item.englishName, quantity, unitPaise: pricePaise(item.price) });
+      }
+      const waiting = {
+        ...action.order, phase: 'QUEUED', eta: '—', stayId: stay.id, stayRoom: stay.room,
+        total: lines.reduce((sum, line) => sum + line.unitPaise * line.quantity, 0) / 100,
+        assignment: undefined, stockReserved: true, loaded: false, collected: false,
       };
+      const billing = addOrderCharge(state.billing, waiting, lines);
+      return { ...state, stock, orders: [...state.orders, waiting], ...(billing && { billing }) };
+    }
 
-    case 'UPDATE_ORDER':
-      return {
-        ...state,
-        orders: state.orders.map((order) =>
-          order.id === action.id ? { ...order, ...action.changes } : order,
-        ),
-      };
+    case 'BILLING': {
+      const billing = applyBilling(state.billing, action.action);
+      return billing === state.billing ? state : { ...state, billing };
+    }
+
+    case 'ASSIGN_ORDER': {
+      if (!order || orderPhase(order.phase) !== 'QUEUED' || assignment || !action.missionId ||
+          chargeForOrder(state.billing, order.id)?.status === 'choice' ||
+          !robotRoster.some(({ id }) => id === action.robotId) ||
+          state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
+      const room = validRoom(order.room);
+      if (!room) return state;
+      return replace({
+        ...order, phase: 'COLLECTING', eta: roomEta(room),
+        assignment: { id: action.missionId, robotId: action.robotId, phase: 'COLLECTING', progress: 0 },
+      });
+    }
+
+    case 'CONFIRM_LOAD':
+    case 'RELEASE_ORDER':
+      if (!order || !assignment || !sameMission || assignment.interrupted || order.phase !== 'COLLECTING') return state;
+      if (action.type === 'CONFIRM_LOAD' && (assignment.loadConfirmed || !assignment.binOpen)) return state;
+      return action.type === 'CONFIRM_LOAD'
+        ? replace({ ...order, assignment: { ...assignment, loadConfirmed: true } })
+        : replace({ ...order, phase: 'QUEUED', eta: '—', assignment: undefined });
+
+    case 'INTERRUPT_MISSION':
+      if (!order || !assignment || !sameMission || assignment.interrupted) return state;
+      return replace({ ...order, assignment: { ...assignment, interrupted: true } });
+
+    case 'SYNC_MISSION': {
+      if (!order || !assignment || !sameMission || assignment.interrupted || assignment.robotId !== action.robotId ||
+          action.phase === 'QUEUED') return state;
+      const phase = order.phase === 'CANCELLED' ? 'CANCELLED' : action.phase;
+      const parked = action.atDesk && (action.phase === 'DONE' || action.phase === 'AT_DESK');
+      const collected = Boolean(order.collected || action.collected);
+      if (!parked && phase === order.phase && action.phase === assignment.phase &&
+          action.progress === assignment.progress && action.binOpen === assignment.binOpen &&
+          collected === Boolean(order.collected)) return state;
+      return replace({
+        ...order, phase, eta: phase === 'EN_ROUTE' || phase === 'COLLECTING' ? order.eta : '—',
+        loaded: order.loaded || phase === 'EN_ROUTE', collected,
+        assignment: parked ? undefined : { ...assignment, phase: action.phase, progress: action.progress, binOpen: action.binOpen },
+      });
+    }
+
+    case 'RECOVER_ORDER': {
+      if (!order || !needsRecovery(order)) return state;
+      const phase = orderPhase(order.phase);
+      const delivered = order.collected || phase === 'DONE' || phase === 'RETURNING' || phase === 'PARKING' ||
+        (action.delivered && phase === 'ARRIVED');
+      return replace({
+        ...order, phase: phase === 'CANCELLED' ? phase : delivered ? 'DONE' : 'QUEUED',
+        eta: '—', assignment: undefined, loaded: order.loaded || order.assignment?.loadConfirmed,
+      });
+    }
+
+    case 'CANCEL_ORDER': {
+      if (!order || order.collected || !['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED'].includes(orderPhase(order.phase))) return state;
+      const stock = { ...state.stock };
+      if (order.stockReserved && !order.loaded && !assignment?.loadConfirmed) {
+        for (const [id, quantity] of itemQuantities(order.items)) {
+          const item = catalog.get(id);
+          if (item) stock[id] = (stock[id] ?? item.stock) + quantity;
+        }
+      }
+      const updated = replace({ ...order, phase: 'CANCELLED', eta: '—' }, stock);
+      const billing = voidUnpaidCharge(state.billing, order.id);
+      return billing === state.billing ? updated : { ...updated, billing };
+    }
+
+    case 'CHANGE_ROOM': {
+      const room = validRoom(action.room);
+      if (!order || !room || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(orderPhase(order.phase))) return state;
+      return replace({ ...order, room, eta: assignment ? roomEta(room) : '—' });
+    }
 
     case 'ADD_ESCALATION':
       return { ...state, escalations: [...state.escalations, action.escalation] };
@@ -251,53 +403,48 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       return { ...state, stock: { ...state.stock, [action.itemId]: action.quantity } };
 
     case 'RESET_DEMO':
-      return createDemoState();
+      return restoreOrders(createDemoState());
   }
 }
 
-function providerReducer(state: ProviderState, action: ProviderAction): ProviderState {
-  if (action.type === 'HYDRATE') {
-    return state.hydrated ? state : { data: action.data, hydrated: true, storageIssue: action.storageIssue };
+function persist(data: StoreState, reset = false) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (reset) window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
   }
-  if (action.type === 'STORAGE_UNAVAILABLE') {
-    return state.storageIssue === 'unavailable' ? state : { ...state, storageIssue: 'unavailable' };
-  }
-  return { ...state, data: storeReducer(state.data, action) };
+}
+
+function usePersistentStore(): StoreContextValue {
+  const [state, setState] = useState<ProviderState>(() => ({ data: restoreOrders(createDemoState()), hydrated: false }));
+  const current = useRef(state);
+
+  useEffect(() => {
+    if (current.current.hydrated) return;
+    const { data, storageIssue } = loadState();
+    current.current = { data, hydrated: true, storageIssue: persist(data) ? storageIssue : 'unavailable' };
+    setState(current.current);
+  }, []);
+
+  const getState = useCallback(() => current.current.data, []);
+  const dispatch = useCallback((action: StoreAction) => {
+    const previous = current.current;
+    if (!previous.hydrated) return false;
+    const data = storeReducer(previous.data, action);
+    if (data === previous.data) return false;
+    const stored = persist(data, action.type === 'RESET_DEMO');
+    current.current = { ...previous, data, storageIssue: stored ? previous.storageIssue : 'unavailable' };
+    setState(current.current);
+    return true;
+  }, []);
+
+  return { state: state.data, dispatch, getState, hydrated: state.hydrated, storageIssue: state.storageIssue };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [{ data, hydrated, storageIssue }, dispatchInternal] = useReducer(
-    providerReducer,
-    undefined,
-    (): ProviderState => ({ data: createDemoState(), hydrated: false }),
-  );
-
-  useEffect(() => {
-    dispatchInternal({ type: 'HYDRATE', ...loadState() });
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      dispatchInternal({ type: 'STORAGE_UNAVAILABLE' });
-    }
-  }, [data, hydrated]);
-
-  const dispatch = useCallback<Dispatch<StoreAction>>((action) => {
-    if (action.type === 'RESET_DEMO') {
-      try {
-        window.localStorage.removeItem(STORAGE_KEY);
-        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      } catch {
-        dispatchInternal({ type: 'STORAGE_UNAVAILABLE' });
-      }
-    }
-    dispatchInternal(action);
-  }, [dispatchInternal]);
-
-  return createElement(StoreContext.Provider, { value: { state: data, dispatch, hydrated, storageIssue } }, children);
+  return createElement(StoreContext.Provider, { value: usePersistentStore() }, children);
 }
 
 export function useStore(): StoreContextValue {

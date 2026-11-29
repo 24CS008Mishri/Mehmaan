@@ -13,33 +13,36 @@ function setup(staffMode = true) {
     escalations: [],
     stock: { chai: 7 },
   };
-  const sent: Cmd[] = [];
+  const sent: { robotId: string; orderId: string; command: Cmd }[] = [];
   const context: AgentContext = {
     get state() { return state; },
     staffMode,
     dispatch: (action) => { state = storeReducer(state, action); },
-    send: (command) => sent.push(command),
+    send: (robotId, orderId, command) => sent.push({ robotId, orderId, command }),
   };
   return { context, sent };
 }
 
-test('marks the pending room order delivered and completes its simulator task once', () => {
+test('requires arrival and routes staff handover to the assigned robot and mission', () => {
   const { context, sent } = setup();
-  const first = handleUtterance('1002 ka order pahunch gaya', context);
-  expect(first.reply).toContain('delivered mark');
-  expect(context.state.orders[1]).toMatchObject({ phase: 'DONE', eta: '—' });
+  expect(handleUtterance('1002 ka order pahunch gaya', context).actions).toEqual([]);
+  context.dispatch({ type: 'ASSIGN_ORDER', id: 'pending', robotId: 'robot_1', missionId: 'mission-1' });
+  context.dispatch({
+    type: 'SYNC_MISSION', id: 'pending', robotId: 'robot_1', missionId: 'mission-1', phase: 'ARRIVED',
+    progress: 100, atDesk: false, binOpen: false,
+  });
+  expect(handleUtterance('1002 ka order pahunch gaya', context).reply).toContain('delivered mark');
+  expect(sent).toEqual([{ robotId: 'robot_1', orderId: 'pending', command: { cmd: 'complete', task_id: 'mission-1' } }]);
   expect(context.state.orders[2].phase).toBe('En route');
-  handleUtterance('1002 ka order pahunch gaya', context);
-  expect(sent).toEqual([{ cmd: 'complete', task_id: 'pending' }]);
 });
 
 test('lists pending rooms, items and phases without including completed orders', () => {
   const { context } = setup();
   const result = handleUtterance('ab kya pending hai', context);
-  expect(result.reply).toBe('Pending orders:\nRoom 1002: chai, queue mein.\nRoom 2013: chai, raaste mein.');
+  expect(result.reply).toBe('Pending orders:\nRoom 1002: chai, staff assignment ka intezaar.\nRoom 2013: chai, Staff ko delivery check karni hai. Pichhla status: raaste mein.');
   expect(result.replyLang).toBe('hinglish');
   expect(result.actions).toEqual([]);
-  handleUtterance('1002 ka order pahunch gaya', context);
+  handleUtterance('Cancel my order in room 1002', context);
   expect(handleUtterance('What is pending for room 1002?', context).reply).toBe('No pending orders.');
 });
 

@@ -1,23 +1,21 @@
 import type { Dispatch } from 'react';
-import type { EngineState, SimHandle } from '../../front-desk/RobotViewport';
-import routes from '../../public/hotel-world/room-routes.json';
-import { hotel, localizedHotelFacts, rooms, type Room } from '../../workflows/guest-data/property-guide';
-import { menu } from '../../workflows/guest-data/room-service-menu';
-import { estimateTravelSeconds, type Cmd, type Phase, type Pt } from '../../workflows/robotics/delivery-controller';
-import type { Stock, StoreAction, StoreState } from '../store';
+import { hotel, localizedHotelFacts, type Room } from '../../workflows/guest-data/property-guide';
+import type { Cmd, Phase } from '../../workflows/robotics/delivery-controller';
+import { catalog, itemQuantities, validRoom } from '../order-details';
+import { belongsToStay, chargeForOrder, currentStay, formatINR, pricePaise } from '../billing';
+import { needsRecovery, orderPhase, type Assignment, type Order, type Stock, type StoreAction, type StoreState } from '../store';
 import { interpretUtterance, type ParsedRequest } from './parse';
 import { isUrgentEscalation, offlineEnglishTranslation } from './escalation-phrases';
 
 type ReplyLanguage = Exclude<ParsedRequest['language'], 'unknown'>;
-export type AgentAction = { type: 'store'; action: StoreAction } | { type: 'sim'; command: Cmd };
+export type AgentAction = { type: 'store'; action: StoreAction } | { type: 'sim'; robotId: string; command: Cmd };
 
 export interface AgentContext {
   state: StoreState;
   dispatch: Dispatch<StoreAction>;
   staffMode?: boolean;
   parsedRequest?: ParsedRequest;
-  send?: SimHandle['send'];
-  snapshot?: Pick<EngineState, 'tasks'>;
+  send?: (robotId: string, orderId: string, command: Cmd) => void;
   room?: string;
   makeId?: () => string;
   now?: () => Date;
@@ -38,7 +36,11 @@ const replies = {
     unavailable: 'The robot is unavailable right now.',
     missing: 'I could not find a matching delivery for that room.',
     escalate: 'I’ll let the manager know. The manager will respond.',
-    ordered: (price: string, seconds: number) => `Total ${price}. Estimated travel time after loading is ${seconds} seconds.`,
+    ordered: (price: string) => `The hotel received your order. ${price ? `Total ${price}. Please choose how to pay.` : 'Your order is complimentary.'}`,
+    closed: 'This stay has checked out. Start a new stay from Checkout to place an order.',
+    paymentChoice: 'waiting for your payment choice',
+    cancelled: 'Your order has been cancelled.',
+    interrupted: 'Staff need to check this delivery. Last known status',
     recalled: 'I’ve asked the robot to return to the desk.',
     amended: (room: Room) => `I’ve sent the room change to ${room}.`,
     status: (phase: string) => `Delivery status: ${phase}.`,
@@ -54,7 +56,11 @@ const replies = {
     unavailable: 'रोबोट अभी उपलब्ध नहीं है।',
     missing: 'इस कमरे की डिलीवरी नहीं मिली।',
     escalate: 'मैं मैनेजर को बता देता हूँ।',
-    ordered: (price: string, seconds: number) => `कुल ${price}। सामान रखने के बाद पहुँचने में लगभग ${seconds} सेकंड लगेंगे।`,
+    ordered: (price: string) => `होटल को आपका ऑर्डर मिल गया है। ${price ? `कुल ${price}। भुगतान का तरीका चुनें।` : 'यह ऑर्डर मुफ़्त है।'}`,
+    closed: 'इस कमरे का चेकआउट हो चुका है। नया ऑर्डर देने के लिए नई बुकिंग शुरू करें।',
+    paymentChoice: 'भुगतान का तरीका चुनने की प्रतीक्षा में',
+    cancelled: 'आपका ऑर्डर रद्द कर दिया गया है।',
+    interrupted: 'स्टाफ को यह डिलीवरी जाँचनी है। पिछली स्थिति',
     recalled: 'मैंने रोबोट को रिसेप्शन पर लौटने को कहा है।',
     amended: (room: Room) => `मैंने कमरा ${room} में भेजने का निर्देश दिया है।`,
     status: (phase: string) => `डिलीवरी की स्थिति: ${phase}।`,
@@ -70,7 +76,11 @@ const replies = {
     unavailable: 'રોબોટ અત્યારે ઉપલબ્ધ નથી.',
     missing: 'આ રૂમની ડિલિવરી મળી નથી.',
     escalate: 'હું મેનેજરને જણાવી દઉં છું.',
-    ordered: (price: string, seconds: number) => `કુલ ${price}. સામાન મૂક્યા પછી પહોંચવામાં લગભગ ${seconds} સેકન્ડ લાગશે.`,
+    ordered: (price: string) => `હોટેલને તમારો ઓર્ડર મળી ગયો છે. ${price ? `કુલ ${price}. ચુકવણીની રીત પસંદ કરો.` : 'આ ઓર્ડર મફત છે.'}`,
+    closed: 'આ રૂમનું ચેકઆઉટ થઈ ગયું છે. નવો ઓર્ડર આપવા માટે નવો રોકાણ શરૂ કરો.',
+    paymentChoice: 'ચુકવણીની રીત પસંદ કરવાની રાહમાં',
+    cancelled: 'તમારો ઓર્ડર રદ કરવામાં આવ્યો છે.',
+    interrupted: 'સ્ટાફે આ ડિલિવરી તપાસવાની છે. છેલ્લી સ્થિતિ',
     recalled: 'મેં રોબોટને રિસેપ્શન પર પાછા આવવા કહ્યું છે.',
     amended: (room: Room) => `મેં રૂમ ${room} માટે ફેરફાર મોકલ્યો છે.`,
     status: (phase: string) => `ડિલિવરીની સ્થિતિ: ${phase}.`,
@@ -86,7 +96,11 @@ const replies = {
     unavailable: 'Robot abhi available nahi hai.',
     missing: 'Is room ki delivery nahi mili.',
     escalate: 'Main manager ko bata deta hoon.',
-    ordered: (price: string, seconds: number) => `Total ${price}. Loading ke baad lagbhag ${seconds} seconds lagenge.`,
+    ordered: (price: string) => `Hotel ko aapka order mil gaya hai. ${price ? `Total ${price}. Payment ka tareeka chuniye.` : 'Yeh order complimentary hai.'}`,
+    closed: 'Is room ka checkout ho gaya hai. Naya order dene ke liye Checkout se naya stay shuru kijiye.',
+    paymentChoice: 'payment ka tareeka chunne ka intezaar',
+    cancelled: 'Aapka order cancel ho gaya hai.',
+    interrupted: 'Staff ko delivery check karni hai. Pichhla status',
     recalled: 'Maine robot ko front desk lautne ko kaha hai.',
     amended: (room: Room) => `Room ${room} ka change bhej diya hai.`,
     status: (phase: string) => `Delivery status: ${phase}.`,
@@ -96,9 +110,10 @@ const replies = {
   },
 };
 
-const phaseLabels: Record<Phase, Record<ReplyLanguage, string>> = {
-  QUEUED: { english: 'queued', hindi: 'कतार में', gujarati: 'કતારમાં', hinglish: 'queue mein' },
+const phaseLabels: Record<Phase | 'CANCELLED' | 'PREPARING', Record<ReplyLanguage, string>> = {
+  QUEUED: { english: 'waiting for staff assignment', hindi: 'स्टाफ से रोबोट तय होने की प्रतीक्षा में', gujarati: 'સ્ટાફ રોબોટ પસંદ કરે તેની રાહમાં', hinglish: 'staff assignment ka intezaar' },
   COLLECTING: { english: 'waiting for loading', hindi: 'सामान रखा जा रहा है', gujarati: 'સામાન મૂકવાની રાહમાં', hinglish: 'loading ka intezaar' },
+  PREPARING: { english: 'loaded and preparing to leave', hindi: 'सामान रख दिया गया है और रोबोट निकलने की तैयारी में है', gujarati: 'સામાન મૂકાઈ ગયો છે અને રોબોટ નીકળવાની તૈયારીમાં છે', hinglish: 'loading ho gayi hai aur robot nikalne ki taiyaari mein hai' },
   EN_ROUTE: { english: 'on the way', hindi: 'रास्ते में', gujarati: 'રસ્તામાં', hinglish: 'raaste mein' },
   ARRIVED: { english: 'at your room', hindi: 'कमरे पर पहुँच गई है', gujarati: 'રૂમ પર પહોંચી છે', hinglish: 'room par pahunch gayi hai' },
   RETURNING: { english: 'returning to the desk', hindi: 'रिसेप्शन लौट रहा है', gujarati: 'રિસેપ્શન પર પાછો ફરે છે', hinglish: 'front desk laut raha hai' },
@@ -106,9 +121,9 @@ const phaseLabels: Record<Phase, Record<ReplyLanguage, string>> = {
   PARKING: { english: 'parking at the desk', hindi: 'रिसेप्शन पर रुक रहा है', gujarati: 'રિસેપ્શન પર ઊભો રહી રહ્યો છે', hinglish: 'front desk par park ho raha hai' },
   DONE: { english: 'delivered', hindi: 'सामान पहुँचा दिया गया है', gujarati: 'સામાન પહોંચાડ્યો છે', hinglish: 'delivery ho gayi' },
   AT_DESK: { english: 'back at the desk', hindi: 'रिसेप्शन पर लौट आया है', gujarati: 'રિસેપ્શન પર પાછો આવ્યો છે', hinglish: 'front desk par laut aaya hai' },
+  CANCELLED: { english: 'cancelled', hindi: 'रद्द', gujarati: 'રદ', hinglish: 'cancel ho gaya hai' },
 };
 
-const catalog = new Map(menu.map((item) => [item.id, item]));
 const amendable = ['QUEUED', 'COLLECTING', 'EN_ROUTE'];
 const recallable = [...amendable, 'ARRIVED'];
 
@@ -151,17 +166,9 @@ const staffReplies = {
   },
 };
 
-function orderPhase(phase: string) {
-  return phase.toUpperCase().replaceAll(' ', '_');
-}
-
 function itemLabel(id: string, language: ReplyLanguage) {
   const item = catalog.get(id);
   return (language === 'hindi' ? item?.hindiName : language === 'hinglish' ? item?.aliases[0] : item?.englishName) ?? id;
-}
-
-function validRoom(value?: string): Room | undefined {
-  return rooms.find((room) => room === value);
 }
 
 type OrderQuote = { error: 'item' | 'stock' } | { units: string[]; total: number; remainingStock: Stock };
@@ -175,16 +182,16 @@ export function quoteOrder(items: ParsedRequest['items'], stock: Stock): OrderQu
   }
   const remainingStock: Stock = {};
   const units: string[] = [];
-  let total = 0;
+  let totalPaise = 0;
   for (const [id, qty] of quantities) {
     const item = catalog.get(id)!;
     const available = Object.hasOwn(stock, id) ? stock[id] : item.stock;
     if (!Number.isSafeInteger(available) || available < qty) return { error: 'stock' };
     remainingStock[id] = available - qty;
-    total += Number(item.price.slice(1)) * qty;
+    totalPaise += pricePaise(item.price) * qty;
     for (let index = 0; index < qty; index++) units.push(id);
   }
-  return { units, total, remainingStock };
+  return { units, total: totalPaise / 100, remainingStock };
 }
 
 export function answerHotelQuestion(text: string, language: ReplyLanguage): string | undefined {
@@ -207,9 +214,15 @@ export function answerHotelQuestion(text: string, language: ReplyLanguage): stri
 }
 
 export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
-  const local = interpretUtterance(text);
+  const tokens: string[] = text.toLowerCase().match(/[a-z0-9_-]+/g) ?? [];
+  const explicit = ctx.state.orders.find(({ id }) =>
+    tokens.some((token, index) => token === id.toLowerCase() && (/[-_\d]/u.test(token) || tokens[index - 1] === 'id')),
+  );
+  const reference = explicit?.id.toLowerCase() ?? tokens.find((token) =>
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$|^demo-order-\d+$/u.test(token));
+  const local = interpretUtterance(reference ? text.toLowerCase().replace(reference, '') : text);
   const { mentionedRooms, isRoomOnly } = local;
-  const request = ctx.parsedRequest ?? local.request;
+  const request = reference ? local.request : ctx.parsedRequest ?? local.request;
   const replyLang = request.language === 'unknown' ? 'english' : request.language;
   const copy = replies[replyLang];
   const actions: AgentAction[] = [];
@@ -223,15 +236,24 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
     actions.push({ type: 'store', action });
   }
 
-  function send(command: Cmd) {
+  function send(order: Order, assignment: Assignment, command: Cmd) {
     if (!ctx.send) return false;
     try {
-      ctx.send(command);
+      ctx.send(assignment.robotId, order.id, command);
     } catch {
       return false;
     }
-    actions.push({ type: 'sim', command });
+    actions.push({ type: 'sim', robotId: assignment.robotId, command });
     return true;
+  }
+
+  function status(order: Order) {
+    if (chargeForOrder(ctx.state.billing, order.id)?.status === 'choice') return copy.paymentChoice;
+    if (!ctx.staffMode && orderPhase(order.phase) !== 'CANCELLED' &&
+        (order.collected || ['RETURNING', 'PARKING'].includes(orderPhase(order.phase)))) return phaseLabels.DONE[replyLang];
+    const phase = order.phase === 'COLLECTING' && order.assignment?.loadConfirmed ? 'PREPARING' : orderPhase(order.phase);
+    const label = phaseLabels[phase as keyof typeof phaseLabels]?.[replyLang] ?? order.phase;
+    return needsRecovery(order) ? `${copy.interrupted}: ${label}` : label;
   }
 
   function escalate() {
@@ -252,51 +274,46 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
   switch (request.intent) {
     case 'order': {
       if (!room) return result(copy.room);
+      if (currentStay(ctx.state.billing, room).checkedOutAt) return result(copy.closed);
       const quote = quoteOrder(request.items, ctx.state.stock);
       if ('error' in quote) return result(copy[quote.error]);
       const id = ctx.makeId?.() ?? crypto.randomUUID();
-      const eta = Math.ceil(estimateTravelSeconds(routes[room] as Pt[]));
-      const order = {
-        id, room, items: quote.units, total: quote.total, phase: 'QUEUED',
-        eta: `${eta} s`, createdAt: now(),
-      };
       if (ctx.state.orders.some((existing) => existing.id === id)) return result(copy.unavailable);
-      if (!send({ cmd: 'dispatch', task_id: id, room, items: quote.units })) return result(copy.unavailable);
-      update({ type: 'PLACE_ORDER', order, remainingStock: quote.remainingStock });
-      return result(copy.ordered(`₹${quote.total}`, eta));
+      update({ type: 'PLACE_ORDER', order: {
+        id, room, items: quote.units, total: quote.total, phase: 'QUEUED', eta: '—', createdAt: now(),
+      } });
+      return result(copy.ordered(quote.total ? formatINR(Math.round(quote.total * 100)) : ''));
     }
     case 'cancel':
     case 'change_room':
     case 'status': {
       const changing = request.intent === 'change_room';
       const source = changing ? validRoom(mentionedRooms.length > 1 ? mentionedRooms[0] : ctx.room) : room;
-      if (!source || (changing && !validRoom(request.room))) return result(copy.room);
-      if (!ctx.snapshot) return result(copy.unavailable);
-      const tasks = Object.values(ctx.snapshot.tasks).reverse();
+      if (reference && !explicit) return result(copy.missing);
+      if ((!explicit && !source) || (changing && !validRoom(request.room))) return result(copy.room);
       const eligible = changing ? amendable : request.intent === 'cancel' ? recallable : undefined;
-      const task = tasks.find((entry) =>
-        entry.room === source &&
-        (!eligible || eligible.includes(entry.phase)) &&
-        (!eligible || !ctx.state.orders.some((order) => order.id === entry.task_id && orderPhase(order.phase) === 'DONE')) &&
-        (request.intent !== 'cancel' || request.items.every(({ id }) => entry.items.includes(id))),
+      const candidates = explicit ? [explicit] : [...ctx.state.orders].reverse();
+      const guestRoom = validRoom(ctx.room) ?? source ?? validRoom(explicit?.room);
+      const order = candidates.find((entry) =>
+        (ctx.staffMode
+          ? explicit || entry.room === source
+          : guestRoom && belongsToStay(ctx.state.billing, entry, guestRoom) &&
+            (explicit || source === guestRoom || entry.room === source)) &&
+        (!eligible || eligible.includes(orderPhase(entry.phase))) &&
+        (request.intent !== 'cancel' ||
+          (!entry.collected && request.items.every(({ id, qty }) => (itemQuantities(entry.items).get(id) ?? 0) >= qty))),
       );
-      if (!task) return result(copy.missing);
-      if (request.intent === 'status') {
-        const completed = ctx.state.orders.some((order) => order.id === task.task_id && orderPhase(order.phase) === 'DONE');
-        return result(copy.status(phaseLabels[completed ? 'DONE' : task.phase][replyLang]));
-      }
+      if (!order) return result(copy.missing);
+      if (request.intent === 'status') return result(copy.status(status(order)));
+      const live = order.assignment && !order.assignment.interrupted ? order.assignment : undefined;
       if (request.intent === 'cancel') {
-        if (!send({ cmd: 'recall', task_id: task.task_id })) return result(copy.unavailable);
-        update({ type: 'UPDATE_ORDER', id: task.task_id, changes: { phase: 'RECALLED' } });
-        return result(copy.recalled);
+        if (live && !send(order, live, { cmd: 'recall', task_id: live.id })) return result(copy.unavailable);
+        update({ type: 'CANCEL_ORDER', id: order.id });
+        return result(live ? `${copy.cancelled} ${copy.recalled}` : copy.cancelled);
       }
       const destination = validRoom(request.room)!;
-      if (!send({ cmd: 'amend', task_id: task.task_id, new_room: destination })) return result(copy.unavailable);
-      update({
-        type: 'UPDATE_ORDER',
-        id: task.task_id,
-        changes: { room: destination, eta: `${Math.ceil(estimateTravelSeconds(routes[destination] as Pt[]))} s` },
-      });
+      if (live && !send(order, live, { cmd: 'amend', task_id: live.id, new_room: destination })) return result(copy.unavailable);
+      update({ type: 'CHANGE_ROOM', id: order.id, room: destination });
       return result(copy.amended(destination));
     }
     case 'hotel_info': {
@@ -321,30 +338,27 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
         }).join(' '));
       }
 
-      const pending = ctx.state.orders.filter((order) => recallable.includes(orderPhase(order.phase)));
+      const pending = ctx.state.orders.filter((order) =>
+        recallable.includes(orderPhase(order.phase)) || needsRecovery(order));
       if (request.intent === 'staff_pending') {
         const matching = mentionedRooms.length ? pending.filter((order) => order.room === request.room) : pending;
         if (mentionedRooms.length && !request.room) return result(copy.room);
         if (!matching.length) return result(staff.empty);
         const lines = matching.map((order) => {
-          const phase = orderPhase(order.phase) as Phase;
           const items = order.items.map((id) => itemLabel(id, replyLang)).join(', ');
-          return `${staff.room} ${order.room}: ${items}, ${phaseLabels[phase][replyLang]}.`;
+          return `${staff.room} ${order.room}: ${items}, ${status(order)}.`;
         });
         return result(`${staff.pending}:\n${lines.join('\n')}`);
       }
 
-      if (!room) return result(copy.room);
-      const candidates = pending.filter((order) => order.room === room);
-      const order = candidates.find((entry) => ctx.snapshot?.tasks[entry.id]?.phase === 'ARRIVED') ??
-        candidates.find((entry) => {
-          const phase = ctx.snapshot?.tasks[entry.id]?.phase;
-          return phase === 'EN_ROUTE' || phase === 'COLLECTING';
-        }) ?? candidates[0];
+      if (!room && !explicit) return result(reference ? copy.missing : copy.room);
+      const order = (explicit ? [explicit] : pending.filter((order) => order.room === room)).find(
+        (entry) => orderPhase(entry.phase) === 'ARRIVED' && !entry.collected && entry.assignment && !entry.assignment.interrupted,
+      );
       if (!order) return result(copy.missing);
-      if (!send({ cmd: 'complete', task_id: order.id })) return result(copy.unavailable);
-      update({ type: 'UPDATE_ORDER', id: order.id, changes: { phase: 'DONE', eta: '—' } });
-      return result(staff.delivered(room));
+      const assignment = order.assignment!;
+      if (!send(order, assignment, { cmd: 'complete', task_id: assignment.id })) return result(copy.unavailable);
+      return result(staff.delivered(validRoom(order.room)!));
     }
   }
 }

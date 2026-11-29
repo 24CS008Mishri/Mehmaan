@@ -1,29 +1,22 @@
 import { expect, test } from 'vitest';
 import { storeReducer, type StoreState } from '../store';
 import { hotel } from '../../workflows/guest-data/property-guide';
-import { type Cmd, type Task } from '../../workflows/robotics/delivery-controller';
+import type { Cmd } from '../../workflows/robotics/delivery-controller';
 import { answerHotelQuestion, handleUtterance, quoteOrder, type AgentContext } from './agent';
 
-function harness(tasks: Record<string, Task> = {}, stock: StoreState['stock'] = {}) {
+function harness(stock: StoreState['stock'] = {}) {
   let state: StoreState = { orders: [], escalations: [], stock };
   const sent: Cmd[] = [];
   const ctx: AgentContext = {
     get state() { return state; },
     dispatch: (action) => { state = storeReducer(state, action); },
-    send: (command) => { sent.push(command); },
-    snapshot: { tasks },
+    send: (_robot, _order, command) => { sent.push(command); },
     room: '1002',
     makeId: () => 'order-1',
     now: () => new Date('2026-11-29T06:30:00.000Z'),
   };
   return { ctx, sent };
 }
-
-const queued: Task = {
-  task_id: 'existing', room: '1002', items: ['chai'], priority: 'normal', phase: 'QUEUED',
-  dispatched_at: null, arrived_at: null, progress_m: 0, eta_seconds: 10,
-  announced: false, reason: null, _leg: false,
-};
 
 test('quotes catalog prices and combines quantities without mutating stock', () => {
   const stock = { chai: 5 };
@@ -45,18 +38,21 @@ test('uses hotel facts for answers and declines unknown details', () => {
   expect(answerHotelQuestion('What is the temple opening fee?', 'english')).toBeUndefined();
 });
 
-test('dispatches an order with quantities, deducts stock, and quotes engine travel time', () => {
-  const { ctx, sent } = harness({}, { chai: 4 });
+test('acknowledges a queued order with quantities and deducts stock once', () => {
+  const { ctx, sent } = harness({ chai: 4 });
   const result = handleUtterance('1002 mein do chai bhej do', ctx);
-  expect(sent).toEqual([{ cmd: 'dispatch', task_id: 'order-1', room: '1002', items: ['chai', 'chai'] }]);
+  handleUtterance('1002 mein do chai bhej do', ctx);
+  expect(sent).toEqual([]);
   expect(ctx.state.stock.chai).toBe(2);
-  expect(ctx.state.orders[0]).toMatchObject({ id: 'order-1', total: 50, eta: '10 s', phase: 'QUEUED' });
+  expect(ctx.state.orders).toHaveLength(1);
+  expect(ctx.state.orders[0]).toMatchObject({ id: 'order-1', total: 50, eta: '—', phase: 'QUEUED' });
   expect(result).toMatchObject({ replyLang: 'hinglish', reply: expect.stringContaining('₹50') });
-  expect(result.actions.map(({ type }) => type)).toEqual(['sim', 'store']);
+  expect(result.reply).toContain('order mil gaya');
+  expect(result.actions.map(({ type }) => type)).toEqual(['store']);
 });
 
 test('rejects invalid explicit rooms and out-of-stock orders without effects', () => {
-  const { ctx, sent } = harness({}, { chai: 0 });
+  const { ctx, sent } = harness({ chai: 0 });
   for (const room of ['1204', '42', '10002']) {
     const result = handleUtterance(`Send chai to room ${room}`, ctx);
     expect(result.reply).toContain('3005');
@@ -67,22 +63,17 @@ test('rejects invalid explicit rooms and out-of-stock orders without effects', (
   expect(sent).toEqual([]);
 });
 
-test('keeps stock and orders intact when the robot send fails', () => {
-  const { ctx } = harness({}, { chai: 4 });
+test('looks up, amends, and cancels an unassigned order by room or ID', () => {
+  const { ctx } = harness({ chai: 4 });
   ctx.send = () => { throw new Error('worker closed'); };
-  expect(handleUtterance('Send chai', ctx).actions).toEqual([]);
-  expect(ctx.state).toEqual({ orders: [], escalations: [], stock: { chai: 4 } });
-});
-
-test('uses snapshot task IDs for recall and amend and reads status from the snapshot', () => {
-  const { ctx, sent } = harness({ existing: queued });
-  expect(handleUtterance('Where is my order?', ctx).reply).toContain('queued');
-  handleUtterance('Change my order to room 2013', ctx);
-  handleUtterance('Cancel my order', ctx);
-  expect(sent).toEqual([
-    { cmd: 'amend', task_id: 'existing', new_room: '2013' },
-    { cmd: 'recall', task_id: 'existing' },
-  ]);
+  handleUtterance('Send chai', ctx);
+  expect(handleUtterance('Where is my order?', ctx).reply).toContain('waiting for your payment choice');
+  handleUtterance('Change order order-1 to room 2013', ctx);
+  expect(ctx.state.orders[0]).toMatchObject({ room: '2013', phase: 'QUEUED' });
+  expect(handleUtterance('Cancel my order in room 2013', ctx).reply).toContain('cancelled');
+  expect(handleUtterance('Status of order-1', ctx).reply).toContain('cancelled');
+  handleUtterance('Cancel order-1', ctx);
+  expect(ctx.state.stock.chai).toBe(4);
 });
 
 test('escalates complaints and unanswered hotel questions', () => {
