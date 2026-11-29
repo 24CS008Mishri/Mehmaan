@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentResult } from '../lib/voice/agent';
 import { replyLocales, speak, stopBrowserSpeech } from './replySpeech';
 
@@ -8,19 +8,18 @@ type SpeechReply = Pick<AgentResult, 'reply' | 'replyLang'>;
 
 export function useSarvamPlayback() {
   const active = useRef<{ cancel: () => void } | null>(null);
+  const [playing, setPlaying] = useState(false);
   const stop = useCallback(() => {
-    active.current?.cancel();
+    const previous = active.current;
     active.current = null;
+    previous?.cancel();
     stopBrowserSpeech();
+    setPlaying(false);
   }, []);
   useEffect(() => stop, [stop]);
 
   function play({ reply, replyLang }: SpeechReply, useSarvam: boolean, onBrowserFallback: () => void, onError: () => void) {
     stop();
-    if (!useSarvam) {
-      speak(reply, replyLang, onError);
-      return;
-    }
     const controller = new AbortController();
     let audio: HTMLAudioElement | undefined;
     let url: string | undefined;
@@ -29,20 +28,24 @@ export function useSarvamPlayback() {
       if (url) URL.revokeObjectURL(url);
       url = undefined;
     }
-    function fallback() {
-      if (controller.signal.aborted) return;
-      controller.abort();
-      release();
+    let usingBrowser = false;
+    const playback = { cancel() { controller.abort(); release(); } };
+    function finish() {
+      if (active.current !== playback) return;
       active.current = null;
-      onBrowserFallback();
-      speak(reply, replyLang, onError);
+      playback.cancel();
+      setPlaying(false);
     }
-    active.current = {
-      cancel() {
-        controller.abort();
-        release();
-      },
-    };
+    function playInBrowser() {
+      if (active.current !== playback || usingBrowser) return;
+      usingBrowser = true;
+      release();
+      if (useSarvam) onBrowserFallback();
+      speak(reply, replyLang, onError, finish);
+    }
+    active.current = playback;
+    setPlaying(true);
+    if (!useSarvam) { playInBrowser(); return; }
 
     void (async () => {
       try {
@@ -58,17 +61,13 @@ export function useSarvamPlayback() {
         if (!blob.size) throw new Error('Audio unavailable');
         url = URL.createObjectURL(blob);
         audio = new Audio(url);
-        audio.addEventListener('ended', () => {
-          if (controller.signal.aborted) return;
-          active.current = null;
-          release();
-        }, { once: true });
-        audio.addEventListener('error', fallback, { once: true });
+        audio.addEventListener('ended', finish, { once: true });
+        audio.addEventListener('error', playInBrowser, { once: true });
         await audio.play();
       } catch {
-        fallback();
+        playInBrowser();
       }
     })();
   }
-  return { play, stop };
+  return { play, stop, playing };
 }

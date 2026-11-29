@@ -3,7 +3,7 @@ import { rooms as availableRooms } from '../../workflows/guest-data/property-gui
 import { hasServiceFault } from './escalation-phrases';
 
 export type Intent =
-  | 'order' | 'cancel' | 'change_room' | 'status' | 'hotel_info'
+  | 'order' | 'availability' | 'cancel' | 'change_room' | 'status' | 'hotel_info'
   | 'complaint' | 'staff_delivered' | 'staff_pending' | 'staff_stock' | 'unknown';
 
 export interface ParsedRequest {
@@ -174,12 +174,13 @@ const rules = {
   change_room: /\b(?:change|switch|move|transfer)\b.*\broom\b|(?:\broom\b|कमरा|कमरे|રૂમ).*(?:badal|badlo|बदल|બદલ|change)/u,
   cancel: /\b(?:cancel|cancle|radd|rad karo|mat bhej|dont send|nahi chahiye|nathi joitu)\b|कैंसल|कैंसिल|रद्द|मत भेज|ન મોકલ|કેન્સલ/u,
   complaint: /\b(?:complaint|broken|dirty|noisy|leak\w*|not working|doesnt work|kharab|gand[ai]|shikayat|taklif|chaltu nathi|badbu)\b|शिकायत|खराब|गंद|काम नहीं|नहीं आया|बदबू|ફરિયાદ|ખરાબ|ગંદ|તકલીફ|કામ નથી/u,
+  availability: /^(?:please )?(?:(?:is|are|any)\b.*\b(?:available|in stock|left)\b|(?:do you have|have you got)\b)/u,
   staff_stock: /\b(?:stock|inventory|stocktake|kitna bacha|ketlu bachu)\b|स्टॉक|भंडार|સ્ટોક/u,
   staff_pending: /\b(?:pending|outstanding|open orders|baaki orders)\b|लंबित|बाकी ऑर्डर|બાકી ઓર્ડર/u,
-  status: /\b(?:status|track|where is my order|where is the robot|order kahan|kitni der|order kya hua|order kyare|kyare aavshe|has .+ arrived|(?:when|did|has|is|was)\b.*\b(?:order|delivery|delivered|arrive\w*))\b|कहाँ है|कहां है|कब आएगा|पहुँचा क्या|ક્યાં છે|ક્યારે આવશે/u,
+  status: /\b(?:status|track|(?:where is|wheres) my order|where is the robot|order kahan|kitni der|order kya hua|order kyare|kyare aavshe|has .+ arrived|(?:when|did|has|is|was)\b.*\b(?:order|delivery|delivered|arrive\w*))\b|कहाँ है|कहां है|कब आएगा|पहुँचा क्या|ક્યાં છે|ક્યારે આવશે/u,
   staff_delivered: /\b(?:delivered|handed over|delivery complete|pahunch gaya|pahunch gayi|mil gaya|pahochi gayu|pahonchi gayu)\b|(?:pahunch|पहुँच|पहुंच)\s+(?:गया|गई)|डिलीवरी हो गई|પહોંચી ગયું/u,
   hotel_info: /\b(?:check ?(?:in|out)|wifi|wi fi|password|breakfast|parking|laundry|facilities|amenities|temple|mandir|restaurants?|auto(?: rickshaw)?|rickshaw|luggage)\b|चेक\s*(?:इन|आउट)|वाई\s*फाई|पासवर्ड|नाश्ता|मंदिर|पार्किंग|सुविधा|रिक्शा|रेस्तरां|ચેક\s*(?:ઇન|આઉટ)|વાઈ\s*ફાઈ|પાસવર્ડ|મંદિર|રિક્શા|રિક્ષા|નાસ્તો|સુવિધા|રેસ્ટોર/u,
-  order: /\b(?:send|bring|order|deliver|need|want|can i have|chahiye|bhej\w*|de do|dena|mokl\w*|aapo|apjo|joie|joye|joitu|lavjo|laavo)\b|भेज|चाहिए|दे दो|दीजिए|ला दो|મોકલ|આપો|આપજો|જોઈએ|લાવો/u,
+  order: /\b(?:send|bring|order|deliver|need|want|(?:can|could|may) (?:i|we) (?:have|get)|(?:could|can|would) you (?:send|bring|get)|chahiye|bhej\w*|de do|dena|mokl\w*|aapo|apjo|joie|joye|joitu|lavjo|laavo)\b|भेज|चाहिए|दे दो|दीजिए|ला दो|મોકલ|આપો|આપજો|જોઈએ|લાવો/u,
 };
 
 function languageOf(original: string, text: string): ParsedRequest['language'] {
@@ -198,7 +199,7 @@ export function interpretUtterance(text: string, catalog: readonly CatalogName[]
   const language = languageOf(text, normalized);
   const urgency = /\b(?:urgent(?:ly)?|asap|emergency|immediately|jaldi|turant|tatkal)\b|जल्दी|तुरंत|तत्काल|તરત|જલ્દી/u.test(normalized) ? 'high' : 'normal';
   let intent: Intent = hasServiceFault(normalized) ? 'complaint' : 'unknown';
-  const priority = ['complaint', 'change_room', 'cancel', 'staff_stock', 'staff_pending', 'status', 'staff_delivered', 'hotel_info'] as const;
+  const priority = ['complaint', 'change_room', 'cancel', 'availability', 'staff_stock', 'staff_pending', 'status', 'staff_delivered', 'hotel_info'] as const;
   for (const candidate of priority) {
     if (intent !== 'unknown') break;
     if (!rules[candidate].test(normalized)) continue;
@@ -247,6 +248,8 @@ export function interpretUtterance(text: string, catalog: readonly CatalogName[]
   }
   const items = Array.from(quantities, ([id, qty]) => ({ id, qty }));
   const unmasked = words.filter((word) => word && word !== 'please' && !conjunction.test(word)).length;
+  if (intent === 'availability' && !items.length && rules.hotel_info.test(normalized)) intent = 'hotel_info';
+  if (intent === 'unknown' && items.length && /\b(?:where (?:is|are)|wheres) my\b/u.test(normalized)) intent = 'status';
   if (intent === 'unknown' && items.length && (allowFuzzy || itemWords === unmasked)) intent = 'order';
   const confidence = intent === 'unknown' ? 0 : fuzzy ? 0.78 : intent === 'change_room' && !room ? 0.65 : 0.96;
   return {

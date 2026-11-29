@@ -124,5 +124,13 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
     }
   }
 
-  return { listening, interim, final, error, start, stop };
+  function cancel() {
+    const session = current.current;
+    current.current = null;
+    try { session?.abort(); } catch { /* The recognition session has already ended. */ }
+    setListening(false);
+    setInterim('');
+  }
+
+  return { listening, interim, final, error, start, stop, cancel };
 }

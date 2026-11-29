@@ -24,21 +24,27 @@ export function stopBrowserSpeech() {
   }
 }
 
-export function speak(text: string, lang: ReplyLanguage, onError?: () => void) {
-  if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+export function speak(text: string, lang: ReplyLanguage, onError?: () => void, onEnd?: () => void) {
+  if (typeof window === 'undefined' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    onEnd?.();
+    return;
+  }
   const synthesis = window.speechSynthesis;
   try {
     stopBrowserSpeech();
     const voice = matchingVoice(synthesis.getVoices(), lang);
-    if (!voice) return;
+    if (!voice) { onEnd?.(); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = replyLocales[lang];
     utterance.voice = voice;
+    utterance.onend = () => onEnd?.();
     utterance.onerror = ({ error }) => {
       if (error !== 'canceled' && error !== 'interrupted') onError?.();
+      onEnd?.();
     };
     synthesis.speak(utterance);
   } catch {
     onError?.();
+    onEnd?.();
   }
 }

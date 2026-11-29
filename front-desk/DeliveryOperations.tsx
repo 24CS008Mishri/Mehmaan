@@ -72,6 +72,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
   const [selectedId, setSelectedId] = useState('');
   const [selectedRobot, setSelectedRobot] = useState('');
   const [notice, setNotice] = useState('');
+  const [assigning, setAssigning] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
@@ -107,13 +108,19 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
       {paymentPending.length > 0 && <p className="text-muted">
         {paymentPending.length} {paymentPending.length === 1 ? 'order is' : 'orders are'} awaiting a guest payment choice.
       </p>}
-      {selected && <form className="field" onSubmit={(event) => {
+      {selected && <form className="field" onSubmit={async (event) => {
         event.preventDefault();
-        if (!choosingRobot) return;
-        if (fleet.assign(selected.id, choosingRobot)) {
+        if (!choosingRobot || assigning) return;
+        setAssigning(true);
+        setNotice('Waiting for the robot to acknowledge the assignment…');
+        const result = await fleet.assign(selected.id, choosingRobot);
+        setAssigning(false);
+        if (result === 'accepted') {
           setNotice(`Room ${selected.room} assigned to ${available.find(({ id }) => id === choosingRobot)?.name}.`);
           setSelectedId('');
           setSelectedRobot('');
+        } else if (result === 'interrupted') {
+          setNotice('The robot did not confirm the assignment. Check Active assignments and recovery.');
         } else {
           setNotice('The assignment could not be made. Choose an available robot and try again.');
         }
@@ -126,7 +133,7 @@ export function OrderQueue({ fleet }: { fleet: Fleet }) {
             <option value="">Choose a robot</option>
             {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
-          <button type="submit" className="btn btn-primary" disabled={!choosingRobot}>Confirm assignment</button>
+          <button type="submit" className="btn btn-primary" disabled={!choosingRobot || assigning}>Confirm assignment</button>
         </> : <p role="status">{allBusy ? 'All robots are busy. This order will stay in the queue.' :
           'No robot is ready. This order will stay in the queue.'}</p>}
       </form>}

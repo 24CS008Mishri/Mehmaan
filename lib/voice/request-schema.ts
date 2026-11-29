@@ -3,7 +3,7 @@ import { defaultCatalog, type CatalogName } from '../inventory';
 import type { ParsedRequest } from './parse';
 
 const intents = [
-  'order', 'cancel', 'change_room', 'status', 'hotel_info', 'complaint',
+  'order', 'availability', 'cancel', 'change_room', 'status', 'hotel_info', 'complaint',
   'staff_delivered', 'staff_pending', 'staff_stock', 'unknown',
 ] as const satisfies readonly ParsedRequest['intent'][];
 const languages = ['english', 'hindi', 'hinglish', 'gujarati', 'unknown'] as const;

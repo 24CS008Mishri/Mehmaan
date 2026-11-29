@@ -39,6 +39,31 @@ test('uses hotel facts for answers and declines unknown details', () => {
   expect(answerHotelQuestion('What is the temple opening fee?', 'english')).toBeUndefined();
 });
 
+test('answers availability and sends polite item requests to order review', () => {
+  const { ctx } = harness({ towel: 1 });
+  ctx.reviewOrder = true;
+  const available = handleUtterance('Do you have a towel available?', ctx);
+  expect(available.reply).toContain('Available');
+  expect(available.actions).toEqual([]);
+  expect(handleUtterance('Do you have two towels available?', ctx).reply).toContain('Unavailable');
+  const request = handleUtterance('Could we get another towel up here?', ctx);
+  expect(request.draft?.items).toEqual(['towel']);
+  expect(request.actions).toEqual([]);
+  expect(ctx.state.orders).toEqual([]);
+});
+
+test('looks up the named item in the guest room without changing orders', () => {
+  const { ctx } = harness({ chai: 3, towel: 3 });
+  handleUtterance('Send chai to room 1002', ctx);
+  ctx.makeId = () => 'order-2';
+  handleUtterance('Send a towel to room 1002', ctx);
+  const latest = handleUtterance('Where is my order?', ctx);
+  const named = handleUtterance('Where’s my chai?', ctx);
+  expect(latest.reply).not.toContain('payment choice');
+  expect(named.reply).toContain('payment ka tareeka');
+  expect(named.actions).toEqual([]);
+});
+
 test('acknowledges a queued order with quantities and deducts stock once', () => {
   const { ctx, sent } = harness({ chai: 4 });
   const result = handleUtterance('1002 mein do chai bhej do', ctx);

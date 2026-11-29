@@ -10,7 +10,7 @@ import { belongsToStay, chargeForOrder, currentStay, type BillLine } from '../li
 import { displayOrderItems, robotRoster } from '../lib/order-details';
 import { inventoryFor, lineTotal, orderCatalog, orderLines } from '../lib/inventory';
 import { handleUtterance, type AgentResult } from '../lib/voice/agent';
-import { interpretUtterance, type ParsedRequest } from '../lib/voice/parse';
+import { interpretUtterance, normalize, type ParsedRequest } from '../lib/voice/parse';
 import { isParsedRequest } from '../lib/voice/request-schema';
 import { inventoryCommand, type CreationQuestion, type InventoryCommand } from '../lib/voice/inventory-command';
 import { isInventoryMeaning, resolveInventoryMeaning } from '../lib/voice/inventory-meaning';
@@ -31,6 +31,10 @@ import { useFleet } from './useFleet';
 type View = 'Guest' | 'Staff';
 type HistoryEntry = Pick<ParsedRequest, 'intent' | 'language'> & { id: number; text: string };
 type Reply = Pick<AgentResult, 'reply' | 'replyLang'>;
+type VoiceConversation = {
+  pending?: { text: string; parsed: ParsedRequest };
+  turn?: { request: string; answer: Reply; sarvam: boolean };
+};
 
 const languageLabels: Record<ParsedRequest['language'], string> = {
   english: 'English', hindi: 'Hindi', gujarati: 'Gujarati', hinglish: 'Hinglish', unknown: 'Unknown',
@@ -61,13 +65,16 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   const [sarvamStatusError, setSarvamStatusError] = useState(false);
   const [understanding, setUnderstanding] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
-  const [sarvamReply, setSarvamReply] = useState(false);
   const [speechFailed, setSpeechFailed] = useState(false);
   const [language, setLanguage] = useState<Language>('en-IN');
   const [staffRoom, setStaffRoom] = useState<Room | ''>('');
   const guestRoom = rooms.find((available) => available === search.get('room')) ?? '';
   const room = view === 'Staff' ? staffRoom : guestRoom;
-  const [reply, setReply] = useState<Reply>();
+  const [conversations, setConversations] = useState<Partial<Record<View, VoiceConversation>>>({});
+  const conversation = conversations[view];
+  const pending = conversation?.pending;
+  const turn = conversation?.turn;
+  const reply = turn?.answer;
   const [draft, setDraft] = useState<Order>();
   const [inventoryPreview, setInventoryPreview] = useState<{
     command: Extract<InventoryCommand, { kind: 'preview' | 'create' }>; transcript: string;
@@ -80,13 +87,12 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   const mutedRef = useRef(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [pending, setPending] = useState('');
   const [listening, setListening] = useState(false);
   const [simRequested, setSimRequested] = useState(view === 'Staff' &&
     (search.get('tab') === 'fleet' || search.get('tab') === 'queue'));
   const nextHistoryId = useRef(0);
   const understandingRequest = useRef<AbortController | null>(null);
-  const { play, stop: stopPlayback } = useSarvamPlayback();
+  const { play, stop: stopPlayback, playing: playingReply } = useSarvamPlayback();
   const handleListening = useCallback((active: boolean) => {
     if (active) stopPlayback();
     setListening(active);
@@ -173,6 +179,40 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     const clean = text.trim().slice(0, 500);
     if (!hydrated || !clean) return;
     setVoiceNotice('');
+    const assignmentCommand = /^(?:please )?(?:dispatch|assign) (?:the )?(?:order|delivery)(?:(?: (?:for|to|in))? (room\b.*))?$/u.exec(normalize(clean));
+    if (!inventoryOnly && assignmentCommand) {
+      const parsed = interpretUtterance(clean);
+      const destination = assignmentCommand[1]
+        ? parsed.mentionedRooms.length === 1 && parsed.request.room
+        : room;
+      const respond = (reply: string) => publishReply(clean, { reply, replyLang: 'english' }, false);
+      if (view !== 'Staff') return respond('Staff assign deliveries from the order queue.');
+      if (!destination) return respond('Choose a room or say “Dispatch the order for room 2013.”');
+      const live = getState();
+      const waiting = live.orders.filter((order) => order.room === destination &&
+        orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
+        chargeForOrder(live.billing, order.id)?.status !== 'choice');
+      if (!waiting.length) return respond(`No order for room ${destination} is ready to assign.`);
+      if (waiting.length > 1) return respond(`Room ${destination} has multiple waiting orders. Select one in Order Queue.`);
+      const controller = new AbortController();
+      understandingRequest.current?.abort();
+      understandingRequest.current = controller;
+      setSimRequested(true);
+      setUnderstanding(true);
+      try {
+        const { result, robot } = await fleet.assignAvailable(waiting[0].id, controller.signal);
+        if (controller.signal.aborted) return;
+        if (result === 'accepted') respond(`${robot} accepted the order for room ${destination}. Confirm the bin is loaded in Order Queue before it leaves.`);
+        else if (result === 'interrupted') respond('The robot did not confirm the assignment. Check recovery in Order Queue.');
+        else respond('The order could not be assigned. Check robot availability and the order in Order Queue.');
+      } finally {
+        if (understandingRequest.current === controller) {
+          understandingRequest.current = null;
+          setUnderstanding(false);
+        }
+      }
+      return;
+    }
     const liveInventory = inventoryFor(getState());
     if (view === 'Staff' && !stockRequest.current && !inventoryPreview) {
       const question = inventoryQuestion;
@@ -205,22 +245,24 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
         setInventoryQuestion(undefined);
         setExistingItem(undefined);
         setInventoryPreview({ command, transcript });
+        if (!inventoryOnly) publishReply(clean, {
+          reply: 'Review the proposed inventory changes before confirming.',
+          replyLang: 'english',
+        }, false);
         return;
       }
       if (command?.kind === 'ask') {
         setInventoryQuestion({ pending: command.pending, transcript });
         setExistingItem(undefined);
-        setVoiceNotice(command.reply);
+        if (inventoryOnly) setVoiceNotice(command.reply);
+        else publishReply(clean, { reply: command.reply, replyLang: 'english' }, false);
         return;
       }
       if (command?.kind === 'read') {
         setInventoryQuestion(undefined);
         setExistingItem(command.existingId);
         const answer: Reply = { reply: command.reply, replyLang: 'english' };
-        setVoiceNotice(command.reply);
-        setReply(answer);
-        setSarvamReply(false);
-        if (!mutedRef.current) play(answer, false, useBrowserReply, () => setSpeechFailed(true));
+        publishReply(clean, answer, false);
         return;
       }
     }
@@ -233,8 +275,8 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     }
     const spokenRoom = rooms.find((available) => available === input.request.room);
     const resume = input.isRoomOnly && spokenRoom && pending;
-    const effectiveText = resume ? pending : clean;
-    let parsed = resume ? interpretUtterance(effectiveText, names).request : input.request;
+    const effectiveText = resume ? resume.text : clean;
+    let parsed = resume ? resume.parsed : input.request;
     let useSarvam = sarvamConfigured && (!inventoryOnly || voiceMode === 'sarvam');
     if (useSarvam && !input.isRoomOnly) {
       understandingRequest.current?.abort();
@@ -299,23 +341,34 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     if (outcome.draft) setDraft({
       ...outcome.draft, lines: orderLines(inventoryFor(getState()), outcome.draft.items),
     });
-    if (parsed.intent === 'order' && !room && !resolvedRoom && !input.mentionedRooms.length) {
-      setPending(effectiveText);
-    } else if (!input.isRoomOnly || resume) {
-      setPending('');
-    }
+    const needsRoom = parsed.intent === 'order' && !room && !resolvedRoom && !input.mentionedRooms.length;
+    setConversations((previous) => ({
+      ...previous,
+      [view]: { ...previous[view], pending: needsRoom ? { text: effectiveText, parsed } :
+        input.isRoomOnly && !resume ? previous[view]?.pending : undefined },
+    }));
 
     const entry = { id: nextHistoryId.current++, text: clean, language: parsed.language, intent: parsed.intent };
     setHistory((previous) => [entry, ...previous].slice(0, 5));
-    const answer = { reply: outcome.reply, replyLang: outcome.replyLang };
-    setReply(answer);
-    setSarvamReply(useSarvam);
+    publishReply(clean, outcome, useSarvam);
+  }
+
+  function publishReply(request: string, { reply, replyLang }: Reply, sarvam: boolean) {
+    const answer = { reply, replyLang };
+    setConversations((previous) => ({
+      ...previous,
+      [view]: { ...previous[view], turn: { request, answer, sarvam } },
+    }));
     setSpeechFailed(false);
-    if (!mutedRef.current) play(answer, useSarvam, useBrowserReply, () => setSpeechFailed(true));
+    if (!mutedRef.current) play(answer, sarvam, useBrowserReply, () => setSpeechFailed(true));
   }
 
   function useBrowserReply() {
-    setSarvamReply(false);
+    setConversations((previous) => {
+      const current = previous[view];
+      if (!current?.turn) return previous;
+      return { ...previous, [view]: { ...current, turn: { ...current.turn, sarvam: false } } };
+    });
     setVoiceNotice('Sarvam playback was unavailable. Switched to browser speech.');
   }
 
@@ -354,7 +407,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     order.id === search.get('payment') && belongsToStay(state.billing, order, room));
   const paymentCharge = paymentOrder ? chargeForOrder(state.billing, paymentOrder.id) : undefined;
   const replyVoice = reply && matchingVoice(voices, reply.replyLang);
-  const replayWithSarvam = sarvamReply;
+  const replayWithSarvam = turn?.sarvam ?? false;
   const voiceReply = <>
     {understanding && <p role="status">Understanding the request…</p>}
     {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
@@ -376,6 +429,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
             play(reply, replayWithSarvam, useBrowserReply, () => setSpeechFailed(true));
           }}>Replay reply</button>}
       </div>
+      {turn && <small className="text-muted">Request: {turn.request}</small>}
       <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
         style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
         {reply?.reply ?? <small className="text-muted">Replies appear here after a request.</small>}
@@ -472,7 +526,8 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
               </div>
             </div>
             <VoiceRequestInput key={view} locale={speechLocale(language)} sarvamConfigured={sarvamConfigured}
-              disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening}>
+              disabled={!hydrated || understanding} playingReply={playingReply} onInterrupt={stopPlayback}
+              onSubmit={submit} onListening={handleListening}>
               {voiceReply}
             </VoiceRequestInput>
             {staff && <div className="ops-panel ops-table">

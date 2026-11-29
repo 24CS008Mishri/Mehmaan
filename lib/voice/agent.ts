@@ -282,6 +282,20 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
   }
 
   switch (request.intent) {
+    case 'availability': {
+      if (!request.items.length) return result(copy.item);
+      const messages = {
+        english: ['Available', 'Unavailable'],
+        hindi: ['उपलब्ध है', 'उपलब्ध नहीं है'],
+        gujarati: ['ઉપલબ્ધ છે', 'ઉપલબ્ધ નથી'],
+        hinglish: ['Available hai', 'Available nahi hai'],
+      }[replyLang];
+      return result(request.items.map(({ id, qty }) => {
+        const item = inventory.items[id];
+        const available = item?.availability === 'active' && item.quantity >= qty;
+        return `${itemLabel(item, replyLang) || id} — ${messages[available ? 0 : 1]}.`;
+      }).join(' '));
+    }
     case 'order': {
       if (!room) return result(copy.room);
       const stay = currentStay(ctx.state.billing, room);
@@ -313,8 +327,8 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
           : guestRoom && belongsToStay(ctx.state.billing, entry, guestRoom) &&
             (explicit || source === guestRoom || entry.room === source)) &&
         (!eligible || eligible.includes(orderPhase(entry.phase))) &&
-        (request.intent !== 'cancel' ||
-          (!entry.collected && request.items.every(({ id, qty }) => (itemQuantities(entry.items).get(id) ?? 0) >= qty))),
+        (request.intent !== 'cancel' || !entry.collected) &&
+        (changing || request.items.every(({ id, qty }) => (itemQuantities(entry.items).get(id) ?? 0) >= qty)),
       );
       if (!order) return result(copy.missing);
       if (request.intent === 'status') return result(copy.status(status(order)));

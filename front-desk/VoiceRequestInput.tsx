@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import SarvamVoiceInput from './SarvamVoiceInput';
 import { useVoice } from './useGuestVoice';
 
 const subscribe = () => () => {};
 const browserMicAvailable = () => 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
 
-function VoiceMicButton({ active, disabled, onClick, stream }: {
+function VoiceMicButton({ active, disabled, onClick, stream, label }: {
   active: boolean;
   disabled: boolean;
   onClick: () => void;
   stream?: MediaStream | null;
+  label?: string;
 }) {
   const rings = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -78,14 +79,16 @@ function VoiceMicButton({ active, disabled, onClick, stream }: {
         </svg>
       </span>
     </span>
-    <strong>{active ? 'Done speaking' : 'Tap to speak'}</strong>
+    <strong>{label ?? (active ? 'Done speaking' : 'Tap to speak')}</strong>
   </button>;
 }
 
-export default function VoiceRequestInput({ locale, sarvamConfigured, disabled, onSubmit, onListening, children }: {
+export default function VoiceRequestInput({ locale, sarvamConfigured, disabled, playingReply, onInterrupt, onSubmit, onListening, children }: {
   locale: string;
   sarvamConfigured: boolean;
   disabled: boolean;
+  playingReply: boolean;
+  onInterrupt: () => void;
   onSubmit: (text: string) => void;
   onListening: (active: boolean) => void;
   children: ReactNode;
@@ -93,22 +96,42 @@ export default function VoiceRequestInput({ locale, sarvamConfigured, disabled, 
   const [draft, setDraft] = useState('');
   const [sarvamActive, setSarvamActive] = useState(false);
   const [sarvamFailed, setSarvamFailed] = useState(false);
+  const [sarvamCapture, setSarvamCapture] = useState(0);
+  const [sessionOpen, setSessionOpen] = useState(false);
   const browserAvailable = useSyncExternalStore(subscribe, browserMicAvailable, () => true);
   const voice = useVoice(locale, onSubmit);
   const useSarvam = sarvamConfigured && !sarvamFailed && (!browserAvailable || Boolean(voice.error));
   const active = voice.listening || sarvamActive;
+  const live = sessionOpen && !voice.error && !useSarvam;
+  const resumeListening = useEffectEvent(voice.start);
+  useEffect(() => {
+    if (live && !active && !disabled && !playingReply) resumeListening();
+  }, [live, active, disabled, playingReply]);
   useEffect(() => { onListening(active); }, [active, onListening]);
   useEffect(() => () => onListening(false), [onListening]);
 
   return <div className="voice-request-layout">
     <div className="voice-speech">
-      {useSarvam ? <SarvamVoiceInput key={locale} locale={locale} disabled={disabled}
+      {useSarvam ? <SarvamVoiceInput key={locale + ':' + sarvamCapture} locale={locale} disabled={disabled}
         onSubmit={onSubmit} onListening={setSarvamActive} onFallback={() => setSarvamFailed(true)}
         MicButton={VoiceMicButton} /> :
-        <VoiceMicButton active={voice.listening} disabled={disabled && !voice.listening}
-          onClick={voice.listening ? voice.stop : voice.start} />}
+        <VoiceMicButton active={voice.listening} disabled={disabled && !live && !playingReply}
+          label={playingReply ? 'Interrupt reply' : live ? 'End voice session' : 'Tap to speak'}
+          onClick={() => {
+            if (playingReply) {
+              onInterrupt();
+            } else if (live) {
+              setSessionOpen(false);
+              voice.cancel();
+              return;
+            }
+            setSessionOpen(true);
+            voice.start();
+          }} />}
       <p className="text-muted">Speak in your own language</p>
-      {voice.listening && <p role="status">{[voice.final, voice.interim].filter(Boolean).join(' ') || 'Listening…'}</p>}
+      <p role="status">{voice.listening
+        ? [voice.final, voice.interim].filter(Boolean).join(' ') || 'Listening…'
+        : voice.final}</p>
       {sarvamFailed ? <p role="status">Voice transcription didn’t work. Try the mic again or type your request.</p> :
         voice.error && <p role="status">{useSarvam ? 'Try tapping the mic again or type your request.' : voice.error}</p>}
     </div>
@@ -116,14 +139,20 @@ export default function VoiceRequestInput({ locale, sarvamConfigured, disabled, 
       <form className="field voice-request-form" onSubmit={(event) => {
         event.preventDefault();
         const text = draft.trim();
-        if (!text || disabled || active) return;
+        if (!text || disabled) return;
+        if (voice.listening) voice.cancel();
+        if (sarvamActive) {
+          setSarvamCapture((capture) => capture + 1);
+          setSarvamActive(false);
+        }
+        if (playingReply) onInterrupt();
         setDraft('');
         onSubmit(text);
       }}>
         <label htmlFor="voice-request">Type your request</label>
         <textarea id="voice-request" className="input" rows={4} maxLength={500} value={draft}
           onChange={(event) => setDraft(event.target.value)} />
-        <button type="submit" className="btn btn-secondary" disabled={disabled || active || !draft.trim()}>Send</button>
+        <button type="submit" className="btn btn-secondary" disabled={disabled || !draft.trim()}>Send</button>
       </form>
       {children}
     </div>
