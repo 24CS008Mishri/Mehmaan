@@ -29,6 +29,7 @@ export interface AgentResult {
 const replies = {
   english: {
     room: 'Please choose room 1002, 2013, 3014, or 3005.',
+    roomSelected: (room: Room) => `Room ${room} selected.`,
     item: 'I could not match that item to the menu.',
     stock: 'There is not enough stock for that order.',
     unavailable: 'The robot is unavailable right now.',
@@ -44,6 +45,7 @@ const replies = {
   },
   hindi: {
     room: 'कृपया कमरा 1002, 2013, 3014 या 3005 चुनें।',
+    roomSelected: (room: Room) => `कमरा ${room} चुन लिया है।`,
     item: 'यह सामान मेनू में नहीं मिला।',
     stock: 'इस ऑर्डर के लिए स्टॉक कम है।',
     unavailable: 'रोबोट अभी उपलब्ध नहीं है।',
@@ -59,6 +61,7 @@ const replies = {
   },
   gujarati: {
     room: 'કૃપા કરીને રૂમ 1002, 2013, 3014 અથવા 3005 પસંદ કરો.',
+    roomSelected: (room: Room) => `રૂમ ${room} પસંદ કર્યો છે.`,
     item: 'આ વસ્તુ મેનુમાં મળી નથી.',
     stock: 'આ ઓર્ડર માટે પૂરતો સ્ટોક નથી.',
     unavailable: 'રોબોટ અત્યારે ઉપલબ્ધ નથી.',
@@ -74,6 +77,7 @@ const replies = {
   },
   hinglish: {
     room: 'Please room 1002, 2013, 3014 ya 3005 chuniye.',
+    roomSelected: (room: Room) => `Room ${room} select ho gaya hai.`,
     item: 'Yeh item menu mein nahi mila.',
     stock: 'Is order ke liye stock kam hai.',
     unavailable: 'Robot abhi available nahi hai.',
@@ -152,12 +156,13 @@ export function answerHotelQuestion(text: string, language: ReplyLanguage): stri
 }
 
 export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
-  const { request, mentionedRooms } = interpretUtterance(text);
+  const { request, mentionedRooms, isRoomOnly } = interpretUtterance(text);
   const replyLang = request.language === 'unknown' ? 'english' : request.language;
   const copy = replies[replyLang];
   const actions: AgentAction[] = [];
   const result = (reply: string): AgentResult => ({ reply, replyLang, actions });
   const room = validRoom(request.room || (mentionedRooms.length ? undefined : ctx.room));
+  if (isRoomOnly) return result(room ? copy.roomSelected(room) : copy.room);
   const now = () => (ctx.now?.() ?? new Date()).toISOString();
 
   function update(action: StoreAction) {
@@ -224,7 +229,9 @@ export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
       if (!task) return result(copy.missing);
       if (request.intent === 'status') return result(copy.status(phaseLabels[task.phase][replyLang]));
       if (request.intent === 'cancel') {
-        return result(send({ cmd: 'recall', task_id: task.task_id }) ? copy.recalled : copy.unavailable);
+        if (!send({ cmd: 'recall', task_id: task.task_id })) return result(copy.unavailable);
+        update({ type: 'UPDATE_ORDER', id: task.task_id, changes: { phase: 'RECALLED' } });
+        return result(copy.recalled);
       }
       const destination = validRoom(request.room)!;
       if (!send({ cmd: 'amend', task_id: task.task_id, new_room: destination })) return result(copy.unavailable);

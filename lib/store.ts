@@ -10,6 +10,7 @@ import {
   type Dispatch,
   type ReactNode,
 } from 'react';
+import { rooms } from '../workflows/guest-data/property-guide';
 
 export interface Order {
   id: string;
@@ -50,6 +51,7 @@ export type StoreAction =
 interface StoreContextValue {
   state: StoreState;
   dispatch: Dispatch<StoreAction>;
+  hydrated: boolean;
 }
 
 interface ProviderState {
@@ -60,6 +62,7 @@ interface ProviderState {
 type ProviderAction = StoreAction | { type: 'HYDRATE'; data: StoreState };
 
 const STORAGE_KEY = 'mehmaan.store.v1';
+const LEGACY_STORAGE_KEY = 'mehmaan.front-desk.v1';
 
 export const StoreContext = createContext<StoreContextValue | null>(null);
 
@@ -168,6 +171,28 @@ function loadState(): StoreState {
     if (stored) {
       const data: unknown = JSON.parse(stored);
       if (isStoreState(data)) return data;
+    } else {
+      const legacy: unknown = JSON.parse(window.localStorage.getItem(LEGACY_STORAGE_KEY) ?? 'null');
+      if (isRecord(legacy) && Array.isArray(legacy.deliveries) && Array.isArray(legacy.escalations)) {
+        const createdAt = new Date().toISOString();
+        const orders = legacy.deliveries.filter(isRecord).flatMap((row): Order[] => {
+          if (typeof row.id !== 'string' || typeof row.phase !== 'string' || !Array.isArray(row.items)) return [];
+          const room = rooms.find((value) => value === row.room);
+          if (!room) return [];
+          const items = row.items.filter((item): item is string => typeof item === 'string').map((item) =>
+            item === 'water' ? 'water-bottle' : item === 'blanket' ? 'extra-blanket' : item,
+          );
+          return [{ id: row.id, room, items, phase: row.phase, total: 0, eta: '—', createdAt }];
+        });
+        const escalations = legacy.escalations.filter(isRecord).flatMap((row): Escalation[] => {
+          if (typeof row.text !== 'string') return [];
+          return [{
+            originalText: row.text, englishTranslation: '', room: rooms.find((room) => room === row.room) ?? '',
+            urgency: 'normal', status: row.resolved ? 'Resolved' : 'Open', createdAt,
+          }];
+        });
+        return { ...createDemoState(), orders, escalations };
+      }
     }
   } catch {
     // Unavailable storage and malformed JSON both fall back to demo data.
@@ -255,7 +280,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dispatchInternal(action);
   }, [dispatchInternal]);
 
-  return createElement(StoreContext.Provider, { value: { state: data, dispatch } }, children);
+  return createElement(StoreContext.Provider, { value: { state: data, dispatch, hydrated } }, children);
 }
 
 export function useStore(): StoreContextValue {

@@ -1,55 +1,33 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { storeReducer, useStore, type StoreAction } from '../lib/store';
+import { handleUtterance, type AgentResult } from '../lib/voice/agent';
+import { interpretUtterance, type ParsedRequest } from '../lib/voice/parse';
+import { menu } from '../workflows/guest-data/room-service-menu';
+import { rooms, type Room } from '../workflows/guest-data/property-guide';
+import { languages, speechLocale, type Language } from '../workflows/requests';
+import type { Cmd, Phase } from '../workflows/robotics/delivery-controller';
+import GuestVoiceInput from './GuestVoiceInput';
 import RobotViewport, { type EngineState, type SimHandle } from './RobotViewport';
-import type { Phase } from '../workflows/robotics/delivery-controller';
-import { interpret, isRoom, items, languages, rooms, speechLocale, type Item, type Language, type Room } from '../workflows/requests';
 
-type Recognition = {
-  lang: string;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  abort(): void;
-};
-type Delivery = { id: string; room: Room; items: Item[]; phase: Phase };
-type Escalation = { id: string; room?: Room; text: string; resolved: boolean };
-type Records = { deliveries: Delivery[]; escalations: Escalation[] };
 type Tab = 'Front desk' | 'Fleet' | 'Deliveries' | 'Escalations';
+type HistoryEntry = Pick<ParsedRequest, 'intent' | 'language'> & { id: number; text: string };
+type Reply = Pick<AgentResult, 'reply' | 'replyLang'>;
 
-const storageKey = 'mehmaan.front-desk.v1';
-const initialRecords: Records = { deliveries: [], escalations: [] };
-const messages = {
-  'en-IN': {
-    room: 'Which room should I send this to?',
-    roomSelected: (room: Room) => `Room ${room} selected.`,
-    invalid: 'Please choose room 1002, 2013, 3014, or 3005.',
-    queued: (room: Room) => `I’ve queued your delivery to room ${room}. Staff will load the robot at the front desk.`,
-    escalated: 'I’ve passed your request to the front desk for a staff member to review.',
-  },
-  'hi-IN': {
-    room: 'यह किस कमरे में भेजना है?',
-    roomSelected: (room: Room) => `कमरा ${room} चुन लिया है।`,
-    invalid: 'कृपया कमरा 1002, 2013, 3014 या 3005 चुनें।',
-    queued: (room: Room) => `कमरा ${room} के लिए आपकी डिलीवरी दर्ज है। रिसेप्शन पर स्टाफ रोबोट में सामान रखेगा।`,
-    escalated: 'मैंने आपका अनुरोध रिसेप्शन की टीम को भेज दिया है।',
-  },
-  'gu-IN': {
-    room: 'આ કયા રૂમમાં મોકલવું છે?',
-    roomSelected: (room: Room) => `રૂમ ${room} પસંદ કર્યો છે.`,
-    invalid: 'કૃપા કરીને રૂમ 1002, 2013, 3014 અથવા 3005 પસંદ કરો.',
-    queued: (room: Room) => `રૂમ ${room} માટે તમારી ડિલિવરી નોંધાઈ ગઈ છે. રિસેપ્શન પર સ્ટાફ રોબોટમાં સામાન મૂકશે.`,
-    escalated: 'મેં તમારી વિનંતી રિસેપ્શનની ટીમને મોકલી છે.',
-  },
-  hinglish: {
-    room: 'किस room में भेजना है?',
-    roomSelected: (room: Room) => `Room ${room} select हो गया है।`,
-    invalid: 'Please room 1002, 2013, 3014 या 3005 चुनिए।',
-    queued: (room: Room) => `Room ${room} की delivery queue में है। Front desk पर staff robot में सामान रखेगा।`,
-    escalated: 'मैंने आपकी request front desk की team को भेज दी है।',
-  },
+const replyLocales: Record<Reply['replyLang'], string> = {
+  english: 'en-IN', hindi: 'hi-IN', gujarati: 'gu-IN', hinglish: 'hi-IN',
 };
+const languageLabels: Record<ParsedRequest['language'], string> = {
+  english: 'English', hindi: 'Hindi', gujarati: 'Gujarati', hinglish: 'Hinglish', unknown: 'Unknown',
+};
+const itemNames = new Map(menu.map(({ id, englishName }) => [id, englishName]));
+const resumable = new Set(['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED']);
+
+function displayItems(items: readonly string[]) {
+  return items.map((id) => itemNames.get(id) ?? id).join(', ');
+}
+
 const phaseLabels: Record<Phase | 'IDLE', string> = {
   IDLE: 'At desk', QUEUED: 'Queued', COLLECTING: 'Waiting for staff to load', EN_ROUTE: 'En route',
   ARRIVED: 'At room', RETURNING: 'Returning to desk', RECALLED: 'Recalled', PARKING: 'Parking',
@@ -63,191 +41,100 @@ const icons = [
   'M12 9v4m0 4h.01M3 19l9-15 9 15z',
 ];
 
-function loadRecords(): Records {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Records | null;
-    if (!saved || !Array.isArray(saved.deliveries) || !Array.isArray(saved.escalations)) return initialRecords;
-    return {
-      deliveries: saved.deliveries.filter((row) => isRoom(row.room)).map((row) => ({
-        ...row,
-        phase: ['DONE', 'AT_DESK'].includes(row.phase) ? row.phase
-          : ['RETURNING', 'PARKING'].includes(row.phase) ? 'DONE' : 'QUEUED',
-      })),
-      escalations: saved.escalations,
-    };
-  } catch {
-    return initialRecords;
-  }
-}
-
-export default function FrontDesk({ optionalKeySet }: { optionalKeySet: boolean }) {
-  const [records, setRecords] = useState<Records>(initialRecords);
-  const [loaded, setLoaded] = useState(false);
+export default function FrontDesk() {
+  const { state, dispatch, hydrated } = useStore();
+  const currentState = useRef(state);
   const [tab, setTab] = useState<Tab>('Front desk');
   const [navigation, setNavigation] = useState(true);
   const [language, setLanguage] = useState<Language>('en-IN');
   const [room, setRoom] = useState<Room | ''>('');
-  const [text, setText] = useState('');
-  const [pending, setPending] = useState<Item[]>([]);
-  const [reply, setReply] = useState('');
-  const [voiceError, setVoiceError] = useState('');
+  const [reply, setReply] = useState<Reply>();
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [pending, setPending] = useState('');
   const [listening, setListening] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [sim, setSim] = useState<SimHandle>();
   const [active, setActive] = useState<{ id: string | null; phase: Phase | 'IDLE' }>({ id: null, phase: 'IDLE' });
-  const recognition = useRef<Recognition | null>(null);
-  const dispatched = useRef(new Set<string>());
-  const submitting = useRef(false);
-  const spokenLocale = speechLocale(language);
+  const snapshot = useRef<EngineState | undefined>(undefined);
+  const sent = useRef(new Set<string>());
+  const nextHistoryId = useRef(0);
+
+  useEffect(() => { currentState.current = state; }, [state]);
 
   useEffect(() => {
-    setRecords(loadRecords());
-    setLoaded(true);
-    return () => recognition.current?.abort();
-  }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(records)); } catch {
-      setVoiceError('Requests are available in this tab. Browser storage is unavailable.');
+    if (!hydrated || !sim) return;
+    for (const order of state.orders) {
+      if (order.id.startsWith('demo-order-') || !resumable.has(order.phase) || sent.current.has(order.id)) continue;
+      if (!rooms.some((available) => available === order.room)) continue;
+      sim.send({ cmd: 'dispatch', task_id: order.id, room: order.room, items: order.items });
+      sent.current.add(order.id);
     }
-  }, [loaded, records]);
+  }, [hydrated, sim, state.orders]);
 
-  useEffect(() => {
-    if (!sim) return;
-    for (const row of records.deliveries) {
-      if (row.phase !== 'QUEUED' || dispatched.current.has(row.id)) continue;
-      sim.send({ cmd: 'dispatch', task_id: row.id, room: row.room, items: row.items });
-      dispatched.current.add(row.id);
-    }
-  }, [records.deliveries, sim]);
+  function apply(action: StoreAction) {
+    currentState.current = storeReducer(currentState.current, action);
+    dispatch(action);
+  }
 
-  function speak(message: string) {
+  function speak({ reply: message, replyLang }: Reply) {
     if (!('speechSynthesis' in window)) return;
+    const locale = replyLocales[replyLang];
     const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = spokenLocale;
-    const voices = speechSynthesis.getVoices();
-    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === spokenLocale.toLowerCase())
-      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(spokenLocale.slice(0, 2))) ?? null;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utterance);
+    utterance.lang = locale;
+    const voices = window.speechSynthesis.getVoices();
+    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === locale.toLowerCase())
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.slice(0, 2))) ?? null;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
   }
 
-  function answer(message: string) {
-    setReply(message);
-    speak(message);
-  }
-
-  async function submit(utterance: string) {
-    const clean = utterance.trim().slice(0, 500);
-    if (!clean || submitting.current) return;
-    submitting.current = true;
-    setBusy(true);
-    setText('');
-    try {
-      const instruction = interpret(clean);
-      const selectedRoom = instruction.room || room;
-      if (instruction.invalidRoom && (instruction.items.length || instruction.isNumberOnly || pending.length) && !instruction.isComplaint) {
-        if (instruction.items.length) setPending(instruction.items);
-        setRoom('');
-        answer(messages[language].invalid);
-        return;
-      }
-      if (instruction.room) setRoom(instruction.room);
-      if (instruction.isRoomOnly && instruction.room && !pending.length) {
-        answer(messages[language].roomSelected(instruction.room));
-        return;
-      }
-      let requested = instruction.isRoomOnly ? pending : instruction.items;
-      if (!requested.length && !instruction.isComplaint && !instruction.invalidRoom && optionalKeySet) {
-        const response = await fetch('/api/interpret', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: clean }),
-        }).catch(() => null);
-        const result = response?.ok ? await response.json().catch(() => null) : null;
-        if (Array.isArray(result?.items)) requested = items.filter((item) => result.items.includes(item));
-      }
-      if (requested.length && !selectedRoom) {
-        setPending(requested);
-        answer(messages[language].room);
-        return;
-      }
-      setPending([]);
-      const id = crypto.randomUUID();
-      if (requested.length && selectedRoom) {
-        setRecords((current) => ({
-          ...current,
-          deliveries: [...current.deliveries, { id, room: selectedRoom, items: requested, phase: 'QUEUED' }],
-        }));
-        answer(messages[language].queued(selectedRoom));
-      } else {
-        setRecords((current) => ({
-          ...current,
-          escalations: [...current.escalations, { id, room: instruction.invalidRoom ? undefined : selectedRoom || undefined, text: clean, resolved: false }],
-        }));
-        answer(messages[language].escalated);
-      }
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  }
-
-  function toggleMic() {
-    if (recognition.current) {
-      recognition.current.abort();
-      return;
-    }
-    setVoiceError('');
-    const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
-    const SpeechRecognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceError('Speech recognition is unavailable in this browser. Type your request below.');
-      return;
-    }
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-    const listener = new SpeechRecognition();
-    recognition.current = listener;
-    listener.lang = spokenLocale;
-    listener.onresult = (event) => { void submit(event.results[0][0].transcript); };
-    listener.onerror = ({ error }) => {
-      if (error !== 'aborted') setVoiceError(`Speech recognition failed (${error}). You can type your request.`);
-    };
-    listener.onend = () => {
-      recognition.current = null;
-      setListening(false);
-    };
-    try {
-      listener.start();
-      setListening(true);
-    } catch {
-      recognition.current = null;
-      setVoiceError('The microphone could not start. You can type your request.');
-    }
-  }
-
-  function updateRobot(state: EngineState) {
-    const { current_task: id, phase } = state.robot;
-    setActive((current) => current.id === id && current.phase === phase ? current : { id, phase });
-    setRecords((current) => {
-      const changed = current.deliveries.some((row) => state.tasks[row.id] && state.tasks[row.id].phase !== row.phase);
-      if (!changed) return current;
-      return { ...current, deliveries: current.deliveries.map((row) => {
-        const task = state.tasks[row.id];
-        return task && task.phase !== row.phase ? { ...row, phase: task.phase } : row;
-      }) };
+  function submit(text: string) {
+    const clean = text.trim().slice(0, 500);
+    if (!hydrated || !clean) return;
+    const input = interpretUtterance(clean);
+    const spokenRoom = rooms.find((available) => available === input.request.room);
+    const resume = input.isRoomOnly && spokenRoom && pending;
+    const effectiveText = resume ? pending : clean;
+    const parsed = resume ? interpretUtterance(effectiveText).request : input.request;
+    const outcome = handleUtterance(effectiveText, {
+      state: currentState.current,
+      dispatch: apply,
+      snapshot: snapshot.current,
+      room: resume ? spokenRoom : room,
+      send: sim ? (command: Cmd) => {
+        sim.send(command);
+        if (command.cmd === 'dispatch') sent.current.add(command.task_id);
+      } : undefined,
     });
+    const amended = outcome.actions.some((action) => action.type === 'sim' && action.command.cmd === 'amend');
+    if (spokenRoom && (parsed.intent !== 'change_room' || amended)) setRoom(spokenRoom);
+    if (parsed.intent === 'order' && !room && !spokenRoom && !input.mentionedRooms.length) {
+      setPending(effectiveText);
+    } else if (!input.isRoomOnly || resume) {
+      setPending('');
+    }
+
+    const entry = { id: nextHistoryId.current++, text: clean, language: parsed.language, intent: parsed.intent };
+    setHistory((previous) => [entry, ...previous].slice(0, 5));
+    const answer = { reply: outcome.reply, replyLang: outcome.replyLang };
+    setReply(answer);
+    speak(answer);
   }
 
-  const openCases = records.escalations.filter((row) => !row.resolved).length;
-  const activeDelivery = records.deliveries.find((row) => row.id === active.id);
-  const counts = [null, 1, records.deliveries.length, openCases];
-
-  function sendTyped(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void submit(text);
+  function updateRobot(engine: EngineState) {
+    snapshot.current = engine;
+    const { current_task: id, phase } = engine.robot;
+    setActive((current) => current.id === id && current.phase === phase ? current : { id, phase });
+    if (!hydrated) return;
+    for (const order of currentState.current.orders) {
+      const task = engine.tasks[order.id];
+      if (!task || order.phase === task.phase || order.phase === 'RECALLED') continue;
+      apply({ type: 'UPDATE_ORDER', id: order.id, changes: { phase: task.phase } });
+    }
   }
+
+  const openCases = state.escalations.filter((row) => row.status !== 'Resolved').length;
+  const activeDelivery = state.orders.find((row) => row.id === active.id);
+  const counts = [null, 1, state.orders.length, openCases];
 
   return (
     <div className="ops-container">
@@ -269,7 +156,6 @@ export default function FrontDesk({ optionalKeySet }: { optionalKeySet: boolean 
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
             {!navigation && <strong>Mehmaan</strong>}
-            <span className="tag tag-neutral" style={{ marginLeft: 'auto' }}>{optionalKeySet ? 'OpenRouter enabled' : 'OpenRouter key not set'}</span>
           </header>
 
           <div className="ops-section-head"><h1>{tab}</h1></div>
@@ -279,61 +165,65 @@ export default function FrontDesk({ optionalKeySet }: { optionalKeySet: boolean 
             <div className="ops-cards">
               <div className="field">
                 <label htmlFor="language">Language</label>
-                <select className="input" id="language" value={language} disabled={busy || listening} onChange={(event) => setLanguage(event.target.value as Language)}>
+                <select className="input" id="language" value={language} disabled={!hydrated || listening} onChange={(event) => setLanguage(event.target.value as Language)}>
                   {Object.entries(languages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label htmlFor="room">Room</label>
-                <select className="input" id="room" value={room} disabled={busy || listening} onChange={(event) => setRoom(event.target.value as Room | '')}>
+                <select className="input" id="room" value={room} disabled={!hydrated || listening} onChange={(event) => setRoom(event.target.value as Room | '')}>
                   <option value="">Choose a room or say its number</option>
                   {rooms.map((value) => <option key={value}>{value}</option>)}
                 </select>
               </div>
             </div>
-            <button type="button" className="btn btn-primary" onClick={toggleMic} disabled={busy} aria-pressed={listening}>
-              {listening ? 'Stop listening' : 'Speak your request'}
-            </button>
-            <form className="field" onSubmit={sendTyped}>
-              <label htmlFor="request">Type a request</label>
-              <div className="ops-toolbar" style={{ marginBottom: 0 }}>
-                <input className="input" id="request" value={text} maxLength={500} style={{ flex: '1 1 240px' }}
-                  onChange={(event) => setText(event.target.value)} />
-                <button className="btn btn-secondary" disabled={!text.trim() || busy || listening}>Send</button>
-                {!!pending.length && room && <button type="button" className="btn btn-secondary" disabled={busy || listening} onClick={() => void submit(room)}>Use room {room}</button>}
-              </div>
-            </form>
-            {voiceError && <div role="status">{voiceError}</div>}
-            <div aria-live="polite">{busy ? 'Processing request…' : reply}</div>
-            {reply && !busy && <button type="button" className="btn btn-secondary" onClick={() => speak(reply)}>Replay reply</button>}
+            <GuestVoiceInput locale={speechLocale(language)} disabled={!hydrated} onSubmit={submit} onListening={setListening} />
+            {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
+              onClick={() => submit(room)}>Use room {room}</button>}
+            {reply && <>
+              <div aria-live="polite" lang={replyLocales[reply.replyLang]}>{reply.reply}</div>
+              <button type="button" className="btn btn-secondary" onClick={() => speak(reply)}>Replay reply</button>
+            </>}
+            {history.length > 0 && <div className="ops-panel ops-table">
+              <table className="table">
+                <caption>Last 5 utterances</caption>
+                <thead><tr><th>Utterance</th><th>Detected language</th><th>Parsed intent</th></tr></thead>
+                <tbody>{history.map((entry) => <tr key={entry.id}>
+                  <td>{entry.text}</td><td>{languageLabels[entry.language]}</td><td>{entry.intent}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
           </section>}
 
           <section style={tab !== 'Fleet' ? { display: 'none' } : undefined} className="ops-panel ops-robot">
             <div className="ops-robot-heading"><strong>Robot 1</strong><span>{sim ? phaseLabels[active.phase] : 'Connecting'}</span></div>
             <RobotViewport onReady={setSim} onState={updateRobot} />
-            {activeDelivery && <div>Room {activeDelivery.room} · {activeDelivery.items.join(', ')}</div>}
+            {activeDelivery && <div>Room {activeDelivery.room} · {displayItems(activeDelivery.items)}</div>}
             {(active.phase === 'COLLECTING' || active.phase === 'ARRIVED') && <button type="button" className="btn btn-secondary" onClick={() => sim?.confirm()}>
               {active.phase === 'COLLECTING' ? 'Confirm bin loaded' : 'Confirm items collected'}
             </button>}
           </section>
 
           {tab === 'Deliveries' && <section className="ops-panel ops-table">
-            {records.deliveries.length ? <table className="table">
+            {state.orders.length ? <table className="table">
               <thead><tr><th>Room</th><th>Items</th><th>Status</th></tr></thead>
-              <tbody>{[...records.deliveries].reverse().map((row) => <tr key={row.id}>
-                <td>{row.room}</td><td>{row.items.join(', ')}</td><td><span className="tag tag-neutral">{phaseLabels[row.phase]}</span></td>
+              <tbody>{[...state.orders].reverse().map((row) => <tr key={row.id}>
+                <td>{row.room}</td><td>{displayItems(row.items)}</td><td>
+                  <span className="tag tag-neutral">{phaseLabels[row.phase as keyof typeof phaseLabels] ?? row.phase}</span>
+                </td>
               </tr>)}</tbody>
             </table> : <div className="ops-empty">No deliveries yet.</div>}
           </section>}
 
           {tab === 'Escalations' && <section className="ops-panel ops-table">
-            {records.escalations.length ? <table className="table">
+            {state.escalations.length ? <table className="table">
               <thead><tr><th>Room</th><th>Guest request</th><th>Status</th></tr></thead>
-              <tbody>{[...records.escalations].reverse().map((row) => <tr key={row.id}>
-                <td>{row.room ?? 'Unknown'}</td><td>{row.text}</td><td>
-                  {row.resolved ? <span className="tag tag-neutral">Resolved</span> : <button className="btn btn-secondary" onClick={() => {
-                    setRecords((current) => ({ ...current, escalations: current.escalations.map((entry) => entry.id === row.id ? { ...entry, resolved: true } : entry) }));
-                  }}>Mark resolved</button>}
+              <tbody>{[...state.escalations.entries()].reverse().map(([index, row]) => <tr key={index}>
+                <td>{row.room || 'Unknown'}</td><td>{row.originalText}</td><td>
+                  {row.status === 'Resolved' ? <span className="tag tag-neutral">Resolved</span> :
+                    <button className="btn btn-secondary" onClick={() => apply({
+                      type: 'UPDATE_ESCALATION', index, changes: { status: 'Resolved' },
+                    })}>Mark resolved</button>}
                 </td>
               </tr>)}</tbody>
             </table> : <div className="ops-empty">No requests waiting for staff.</div>}

@@ -56,6 +56,7 @@ const hundred = /^(?:hundred|sau|so|सौ|સો)$/u;
 const thousand = /^(?:thousand|hazaar|hazar|हज़ार|हजार|હજાર)$/u;
 const conjunction = /^(?:and|aur|और|ane|અને)$/u;
 const roomLabel = /^(?:room|कमरा|कमरे|रूम|રૂમ)$/u;
+const numberLabel = /^(?:number|no|नंबर|નંબર)$/u;
 
 interface RoomMatch {
   start: number;
@@ -65,7 +66,7 @@ interface RoomMatch {
 
 function roomAt(tokens: string[], start: number): RoomMatch | undefined {
   const explicit = roomLabel.test(tokens[start - 1]) ||
-    (/^(?:number|no|नंबर|નંબર)$/u.test(tokens[start - 1]) && roomLabel.test(tokens[start - 2]));
+    (numberLabel.test(tokens[start - 1]) && roomLabel.test(tokens[start - 2]));
   if (explicit && /^\d{5,}$/u.test(tokens[start])) {
     return { start, end: start + 1, value: tokens[start] };
   }
@@ -203,7 +204,7 @@ function languageOf(original: string, text: string): ParsedRequest['language'] {
   return /[a-z]/u.test(text) ? 'english' : 'unknown';
 }
 
-export function interpretUtterance(text: string): { request: ParsedRequest; mentionedRooms: string[] } {
+export function interpretUtterance(text: string): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
   const normalized = normalize(text);
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
@@ -224,6 +225,9 @@ export function interpretUtterance(text: string): { request: ParsedRequest; ment
     rooms.push(match);
     words.fill('', match.start, match.end);
     if (roomLabel.test(tokens[match.start - 1])) words[match.start - 1] = '';
+    else if (numberLabel.test(tokens[match.start - 1]) && roomLabel.test(tokens[match.start - 2])) {
+      words.fill('', match.start - 2, match.start);
+    }
     index = match.end - 1;
   }
   const requestedRoom = (intent === 'change_room' ? rooms[rooms.length - 1] : rooms[0])?.value;
@@ -250,6 +254,7 @@ export function interpretUtterance(text: string): { request: ParsedRequest; ment
   return {
     request: { intent, room, items: intent === 'unknown' ? [] : items, urgency, language, confidence },
     mentionedRooms: rooms.map(({ value }) => value),
+    isRoomOnly: rooms.length === 1 && !words.some(Boolean),
   };
 }
 
