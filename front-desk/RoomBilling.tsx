@@ -250,7 +250,7 @@ export function Checkout({ room, onChoice, onBill }: {
     </li>)}</ul>}
     {stay.checkedOutAt ? <button className="btn folio-secondary" type="button" onClick={() => dispatch({
       type: 'BILLING', action: { kind: 'new-stay', room, stayId: stay.id, id: crypto.randomUUID(), now: now() },
-    })}>Start new demo stay</button> : <button className="btn folio-primary" type="button"
+    })}>Start new demo stay</button> : <button className="btn folio-primary folio-gradient" type="button"
       disabled={balance > 0 || choices.length > 0} onClick={() => dispatch({
         type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: now() },
       })}>Complete checkout</button>}

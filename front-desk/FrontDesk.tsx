@@ -1,4 +1,5 @@
 'use client';
+// @refresh reset
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -22,6 +23,7 @@ import Accounting from './Accounting';
 import InventoryOperations, { InventoryVoicePreview } from './InventoryOperations';
 import GuestMenu, { OrderReview } from './GuestMenu';
 import GuestVoiceInput, { voiceModeLabels, type VoiceInputMode } from './GuestVoiceInput';
+import VoiceRequestInput from './VoiceRequestInput';
 import { matchingVoice, replyLocales, stopBrowserSpeech } from './replySpeech';
 import { useSarvamPlayback } from './useSarvamPlayback';
 import { useFleet } from './useFleet';
@@ -233,7 +235,7 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     const resume = input.isRoomOnly && spokenRoom && pending;
     const effectiveText = resume ? pending : clean;
     let parsed = resume ? interpretUtterance(effectiveText, names).request : input.request;
-    let useSarvam = voiceMode === 'sarvam' && sarvamConfigured;
+    let useSarvam = sarvamConfigured && (!inventoryOnly || voiceMode === 'sarvam');
     if (useSarvam && !input.isRoomOnly) {
       understandingRequest.current?.abort();
       const controller = new AbortController();
@@ -352,7 +354,39 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
     order.id === search.get('payment') && belongsToStay(state.billing, order, room));
   const paymentCharge = paymentOrder ? chargeForOrder(state.billing, paymentOrder.id) : undefined;
   const replyVoice = reply && matchingVoice(voices, reply.replyLang);
-  const replayWithSarvam = sarvamReply && voiceMode === 'sarvam';
+  const replayWithSarvam = sarvamReply;
+  const voiceReply = <>
+    {understanding && <p role="status">Understanding the request…</p>}
+    {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
+      onClick={() => submit(room)}>Use room {room}</button>}
+    <section className="ops-panel ops-robot" aria-labelledby="reply-title">
+      <div className="ops-toolbar" style={{ marginBottom: 0 }}>
+        <strong id="reply-title">Reply</strong>
+        <button type="button" className="btn btn-secondary" aria-pressed={muted} aria-label="Mute voice output"
+          onClick={() => {
+            mutedRef.current = !muted;
+            if (mutedRef.current) stopPlayback();
+            setMuted(mutedRef.current);
+          }}>
+          {muted ? 'Muted' : 'Mute'}
+        </button>
+        {reply && (replyVoice || replayWithSarvam) && <button type="button" className="btn btn-secondary" disabled={muted}
+          onClick={() => {
+            setSpeechFailed(false);
+            play(reply, replayWithSarvam, useBrowserReply, () => setSpeechFailed(true));
+          }}>Replay reply</button>}
+      </div>
+      <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
+        style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+        {reply?.reply ?? <small className="text-muted">Replies appear here after a request.</small>}
+      </div>
+      {reply && !replyVoice && !replayWithSarvam && <small className="text-muted">
+        No {languageLabels[reply.replyLang]} voice is available in this browser.
+      </small>}
+      {speechFailed && <small className="text-muted" role="status">Voice playback failed. The reply is available above.</small>}
+      {voiceNotice && <small className="text-muted" role="status">{voiceNotice}</small>}
+    </section>
+  </>;
 
   return (
     <div className="ops-container">
@@ -394,8 +428,10 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
                 {option}
               </label>)}
             </div>
-            <span className="tag tag-neutral">{voiceMode === 'sarvam' ? 'Sarvam: on' : 'Offline mode'}</span>
-            <span className="tag tag-accent">Voice: {voiceModeLabels[voiceMode]}</span>
+            {staff && tab === 'stock' && <>
+              <span className="tag tag-neutral">{voiceMode === 'sarvam' ? 'Sarvam: on' : 'Offline mode'}</span>
+              <span className="tag tag-accent">Voice: {voiceModeLabels[voiceMode]}</span>
+            </>}
             {offlineDemo && <span className="tag tag-outline">Offline demo mode</span>}
           </header>
           <div className="ops-section-head"><h1>{title}</h1></div>
@@ -435,39 +471,10 @@ export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
                 </select>
               </div>
             </div>
-            <GuestVoiceInput locale={speechLocale(language)} mode={voiceMode} onModeChange={setVoiceMode}
-              sarvamConfigured={sarvamConfigured} sarvamStatusError={sarvamStatusError}
-              disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening} />
-            {understanding && <p role="status">Understanding the request…</p>}
-            {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
-              onClick={() => submit(room)}>Use room {room}</button>}
-            <section className="ops-panel ops-robot" aria-labelledby="reply-title">
-              <div className="ops-toolbar" style={{ marginBottom: 0 }}>
-                <strong id="reply-title">Reply</strong>
-                <button type="button" className="btn btn-secondary" aria-pressed={muted} aria-label="Mute voice output"
-                  onClick={() => {
-                    mutedRef.current = !muted;
-                    if (mutedRef.current) stopPlayback();
-                    setMuted(mutedRef.current);
-                  }}>
-                  {muted ? 'Muted' : 'Mute'}
-                </button>
-                {reply && (replyVoice || replayWithSarvam) && <button type="button" className="btn btn-secondary" disabled={muted}
-                  onClick={() => {
-                    setSpeechFailed(false);
-                    play(reply, replayWithSarvam, useBrowserReply, () => setSpeechFailed(true));
-                  }}>Replay reply</button>}
-              </div>
-              <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
-                style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                {reply?.reply ?? <small className="text-muted">Replies appear here after a request.</small>}
-              </div>
-              {reply && !replyVoice && !replayWithSarvam && <small className="text-muted">
-                No {languageLabels[reply.replyLang]} voice is available in this browser.
-              </small>}
-              {speechFailed && <small className="text-muted" role="status">Voice playback failed. The reply is available above.</small>}
-              {voiceNotice && <small className="text-muted" role="status">{voiceNotice}</small>}
-            </section>
+            <VoiceRequestInput key={view} locale={speechLocale(language)} sarvamConfigured={sarvamConfigured}
+              disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening}>
+              {voiceReply}
+            </VoiceRequestInput>
             {staff && <div className="ops-panel ops-table">
               {history.length ? <table className="table">
                 <caption>Last 5 utterances</caption>

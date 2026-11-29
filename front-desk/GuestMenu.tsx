@@ -45,7 +45,7 @@ function MenuItem({ item, room, onReview }: { item: InventoryItem; room: string;
     {item.quantity ? <div className="folio-choices">
       <label className="field">Quantity<input className="input" type="number" min="1" max={Math.min(99, item.quantity)} step="1"
         value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
-      <button type="button" className="btn folio-primary" disabled={!room || !Number.isSafeInteger(count) || count < 1 || count > Math.min(99, item.quantity)}
+      <button type="button" className="btn folio-primary folio-gradient" disabled={!room || !Number.isSafeInteger(count) || count < 1 || count > Math.min(99, item.quantity)}
         onClick={() => onReview(Array.from({ length: count }, () => item.id))}>Review order</button>
     </div> : <span className="folio-status folio-status-choice">Sold out</span>}
   </article>;

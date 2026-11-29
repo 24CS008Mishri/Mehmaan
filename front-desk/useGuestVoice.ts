@@ -21,6 +21,7 @@ const errors: Record<string, string> = {
   'service-not-allowed': 'The browser blocked speech recognition. You can type your request.',
   'audio-capture': 'No microphone was detected. Check your microphone or type your request.',
   'no-speech': 'No speech was detected. Try again or type your request.',
+  network: 'The browser could not reach its speech recognition service. Try again or type your request.',
 };
 
 export function useVoice(locale: string, onFinal: (transcript: string) => void) {
@@ -64,33 +65,43 @@ export function useVoice(locale: string, onFinal: (transcript: string) => void) 
     session.interimResults = true;
     session.continuous = false;
     current.current = session;
-    let finalTranscript = '';
-    session.onresult = ({ results }) => {
-      if (current.current !== session) return;
-      let partial = '';
-      finalTranscript = '';
-      for (const result of Array.from(results)) {
-        const transcript = result[0]?.transcript.trim();
-        if (!transcript) continue;
-        if (result.isFinal) finalTranscript += ` ${transcript}`;
-        else partial += ` ${transcript}`;
-      }
-      setFinal(finalTranscript.trim());
-      setInterim(partial.trim());
-    };
-    session.onerror = ({ error: reason }) => {
-      if (current.current !== session) return;
+    let finalizedText = '';
+    function finish() {
       current.current = null;
       setListening(false);
       setInterim('');
+    }
+    session.onresult = ({ results }) => {
+      if (current.current !== session) return;
+      const finalWords: string[] = [];
+      const partialWords: string[] = [];
+      for (const result of Array.from(results)) {
+        const transcript = result[0]?.transcript.trim();
+        if (!transcript) continue;
+        (result.isFinal ? finalWords : partialWords).push(transcript);
+      }
+      const transcript = finalWords.join(' ');
+      finalizedText = transcript;
+      if (!transcript || partialWords.length) {
+        setFinal(transcript);
+        setInterim(partialWords.join(' '));
+        return;
+      }
+      finish();
+      setFinal(transcript);
+      try { session.stop(); } catch { /* Single-utterance recognition may already have stopped. */ }
+      callback.current(transcript);
+    };
+    session.onerror = ({ error: reason }) => {
+      if (current.current !== session) return;
+      finish();
       if (reason !== 'aborted') setError(errors[reason] ?? 'Speech recognition failed. Try again or type your request.');
     };
     session.onend = () => {
       if (current.current !== session) return;
-      current.current = null;
-      setListening(false);
-      setInterim('');
-      if (finalTranscript.trim()) callback.current(finalTranscript.trim());
+      finish();
+      if (finalizedText) callback.current(finalizedText);
+      else setError(errors['no-speech']);
     };
     try {
       session.start();
