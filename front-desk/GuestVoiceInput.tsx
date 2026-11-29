@@ -2,9 +2,10 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useVoice } from './useGuestVoice';
+import SarvamVoiceInput from './SarvamVoiceInput';
 
-export type VoiceInputMode = 'wispr' | 'browser';
-export const voiceModeLabels: Record<VoiceInputMode, string> = { wispr: 'Wispr Flow', browser: 'Browser mic' };
+export type VoiceInputMode = 'wispr' | 'browser' | 'sarvam';
+export const voiceModeLabels: Record<VoiceInputMode, string> = { wispr: 'Wispr Flow', browser: 'Browser mic', sarvam: 'Sarvam' };
 const MAX_LENGTH = 500;
 
 function WisprInput({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text: string) => void }) {
@@ -105,6 +106,7 @@ export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConf
   onSubmit: (text: string) => void;
   onListening: (listening: boolean) => void;
 }) {
+  const [fallbackNotice, setFallbackNotice] = useState(false);
   return <>
     <div className="field">
       <label id="input-mode-label">Voice input mode</label>
@@ -113,14 +115,23 @@ export default function GuestVoiceInput({ locale, mode, onModeChange, sarvamConf
           <input type="radio" name="voice-mode" checked={mode === value} onChange={() => onModeChange(value)} />
           {voiceModeLabels[value]}
         </label>)}
-        <label className="seg-opt text-muted" style={{ cursor: 'not-allowed' }}>
-          <input type="radio" name="voice-mode" disabled />
-          {sarvamConfigured ? 'Sarvam (unavailable)' : 'Sarvam (key not set)'}
+        <label className={sarvamConfigured ? 'seg-opt' : 'seg-opt text-muted'}
+          style={sarvamConfigured ? undefined : { cursor: 'not-allowed' }}>
+          <input type="radio" name="voice-mode" disabled={!sarvamConfigured} checked={mode === 'sarvam'}
+            onChange={() => { setFallbackNotice(false); onModeChange('sarvam'); }} />
+          {sarvamConfigured ? 'Sarvam' : 'Sarvam (key not set)'}
         </label>
       </div>
     </div>
-    {mode === 'wispr'
-      ? <WisprInput disabled={disabled} onSubmit={onSubmit} />
-      : <BrowserInput key={locale} locale={locale} disabled={disabled} onSubmit={onSubmit} onListening={onListening} />}
+    {mode === 'wispr' && <WisprInput disabled={disabled} onSubmit={onSubmit} />}
+    {mode === 'browser' && <>
+      {fallbackNotice && <p role="status">Sarvam couldn’t transcribe the recording. Try again with Browser mic or type your request.</p>}
+      <BrowserInput key={locale} locale={locale} disabled={disabled} onSubmit={onSubmit} onListening={onListening} />
+    </>}
+    {mode === 'sarvam' && sarvamConfigured && <SarvamVoiceInput key={locale} locale={locale} disabled={disabled}
+      onSubmit={onSubmit} onListening={onListening} onFallback={() => {
+        setFallbackNotice(true);
+        onModeChange('browser');
+      }} />}
   </>;
 }

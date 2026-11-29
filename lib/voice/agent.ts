@@ -15,6 +15,7 @@ export interface AgentContext {
   state: StoreState;
   dispatch: Dispatch<StoreAction>;
   staffMode?: boolean;
+  parsedRequest?: ParsedRequest;
   send?: SimHandle['send'];
   snapshot?: Pick<EngineState, 'tasks'>;
   room?: string;
@@ -206,7 +207,9 @@ export function answerHotelQuestion(text: string, language: ReplyLanguage): stri
 }
 
 export function handleUtterance(text: string, ctx: AgentContext): AgentResult {
-  const { request, mentionedRooms, isRoomOnly } = interpretUtterance(text);
+  const local = interpretUtterance(text);
+  const { mentionedRooms, isRoomOnly } = local;
+  const request = ctx.parsedRequest ?? local.request;
   const replyLang = request.language === 'unknown' ? 'english' : request.language;
   const copy = replies[replyLang];
   const actions: AgentAction[] = [];

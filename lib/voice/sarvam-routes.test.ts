@@ -1,0 +1,100 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { GET as status } from '../../app/api/status/route';
+import { POST as stt } from '../../app/api/stt/route';
+import { POST as tts } from '../../app/api/tts/route';
+import { POST as understand } from '../../app/api/understand/route';
+import { parseRequest } from './parse';
+
+const json = (body: object) => new Request('http://localhost/', {
+  method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
+});
+const speech = '1002 mein do chai bhej do';
+
+function mockUpstream(body: object) {
+  vi.stubEnv('SARVAM_API_KEY', 'mock-server-key');
+  const fetcher = vi.fn(async (_url: string, _options: RequestInit) => Response.json(body));
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+test('all routes return the keyless response before any upstream call', async () => {
+  vi.stubEnv('SARVAM_API_KEY', ' ');
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  const replies = await Promise.all([status(), stt(json({})), tts(json({})), understand(json({}))]);
+  for (const reply of replies) {
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({ error: 'key_not_set' });
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+test('status exposes only availability and STT forwards multipart audio in codemix mode', async () => {
+  const fetcher = mockUpstream({ transcript: speech, language_code: 'hi-IN' });
+  expect(await status().json()).toEqual({ sarvam: true });
+  const form = new FormData();
+  form.set('file', new File(['audio'], 'request.webm', { type: 'audio/webm' }));
+  form.set('locale', 'hi-IN');
+  const response = await stt(new Request('http://localhost/', { method: 'POST', body: form }));
+  expect(await response.json()).toEqual({ transcript: speech, language: 'hi-IN' });
+  const [[url, options]] = fetcher.mock.calls;
+  expect(url).toBe('https://api.sarvam.ai/speech-to-text');
+  expect(new Headers(options.headers).get('api-subscription-key')).toBe('mock-server-key');
+  expect(Object.fromEntries(options.body as FormData)).toMatchObject({
+    model: 'saaras:v4', mode: 'codemix', language_code: 'hi-IN', file: expect.any(File),
+  });
+});
+
+test('TTS requests the current Bulbul model and returns decoded audio', async () => {
+  const fetcher = mockUpstream({ audios: [Buffer.from([1, 2, 3]).toString('base64')] });
+  const response = await tts(json({ text: 'Hello', locale: 'en-IN' }));
+  expect(response.headers.get('content-type')).toBe('audio/mpeg');
+  expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3]);
+  const [[url, options]] = fetcher.mock.calls;
+  expect(url).toBe('https://api.sarvam.ai/text-to-speech');
+  expect(JSON.parse(String(options.body))).toMatchObject({
+    text: 'Hello', language_code: 'en-IN', model: 'bulbul:v4-flash', output_audio_codec: 'mp3',
+  });
+});
+
+test('understanding sends the transcript and catalog and accepts strict JSON', async () => {
+  const parsed = { ...parseRequest(speech), confidence: 0.9 };
+  const fetcher = mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(parsed) } }] });
+  const response = await understand(json({ text: speech }));
+  expect(response.headers.get('x-mehmaan-understanding')).toBe('sarvam');
+  expect(await response.json()).toEqual(parsed);
+  const [[url, options]] = fetcher.mock.calls;
+  expect(url).toBe('https://api.sarvam.ai/v1/chat/completions');
+  const body = JSON.parse(String(options.body));
+  expect(body).toMatchObject({ model: 'sarvam-105b', response_format: { type: 'json_schema', json_schema: { strict: true } } });
+  expect(body.messages[0].content).toContain('water-bottle');
+  expect(body.messages[1]).toEqual({ role: 'user', content: speech });
+});
+
+test.each([
+  { items: [{ id: 'pizza', qty: 1 }] },
+  { items: [{ id: 'chai', qty: '-1' }] },
+  { room: '1204' },
+  { room: '2013' },
+  { confidence: 2 },
+  { extra: true },
+])('falls back to the local parse for invalid model fields %j', async (changes) => {
+  const parsed = { ...parseRequest(speech), ...changes };
+  mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(parsed) } }] });
+  const response = await understand(json({ text: speech }));
+  expect(response.headers.get('x-mehmaan-understanding')).toBe('local');
+  expect(await response.json()).toEqual(parseRequest(speech));
+});
+
+test('falls back on an upstream timeout', async () => {
+  vi.stubEnv('SARVAM_API_KEY', 'mock-server-key');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('Timed out', 'TimeoutError')));
+  const response = await understand(json({ text: speech }));
+  expect(await response.json()).toEqual(parseRequest(speech));
+  expect(response.headers.get('x-mehmaan-understanding')).toBe('local');
+});

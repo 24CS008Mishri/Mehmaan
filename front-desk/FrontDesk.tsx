@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { storeReducer, useStore, type StoreAction } from '../lib/store';
 import { handleUtterance, type AgentResult } from '../lib/voice/agent';
 import { interpretUtterance, type ParsedRequest } from '../lib/voice/parse';
+import { isParsedRequest } from '../lib/voice/request-schema';
 import { menu } from '../workflows/guest-data/room-service-menu';
 import { rooms, type Room } from '../workflows/guest-data/property-guide';
 import { languages, speechLocale, type Language } from '../workflows/requests';
 import type { Cmd, Phase } from '../workflows/robotics/delivery-controller';
 import GuestVoiceInput, { voiceModeLabels, type VoiceInputMode } from './GuestVoiceInput';
-import { matchingVoice, replyLocales, speak } from './replySpeech';
+import { matchingVoice, replyLocales } from './replySpeech';
+import { useSarvamPlayback } from './useSarvamPlayback';
 import RobotViewport, { type EngineState, type SimHandle } from './RobotViewport';
 
 type View = 'Guest' | 'Staff';
@@ -42,17 +44,21 @@ const navigationItems = [
 ] as const;
 type Tab = (typeof navigationItems)[number]['id'];
 
-export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDemo: boolean; sarvamConfigured: boolean }) {
+export default function FrontDesk({ offlineDemo }: { offlineDemo: boolean }) {
   const { state, dispatch, hydrated } = useStore();
   const currentState = useRef(state);
   const search = useSearchParams();
   const view: View = search.get('view') === 'guest' ? 'Guest' : 'Staff';
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [voiceMode, setVoiceMode] = useState<VoiceInputMode>('wispr');
+  const [sarvamConfigured, setSarvamConfigured] = useState(false);
+  const [understanding, setUnderstanding] = useState(false);
+  const [sarvamReply, setSarvamReply] = useState(false);
   const [language, setLanguage] = useState<Language>('en-IN');
   const [room, setRoom] = useState<Room | ''>('');
   const [reply, setReply] = useState<Reply>();
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [pending, setPending] = useState('');
@@ -62,8 +68,28 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
   const snapshot = useRef<EngineState | undefined>(undefined);
   const sent = useRef(new Set<string>());
   const nextHistoryId = useRef(0);
+  const understandingRequest = useRef<AbortController | null>(null);
+  const { play, stop: stopPlayback } = useSarvamPlayback();
+  const handleListening = useCallback((active: boolean) => {
+    if (active) stopPlayback();
+    setListening(active);
+  }, [stopPlayback]);
 
   useEffect(() => { currentState.current = state; }, [state]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/status', { cache: 'no-store', signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((status) => { if (!controller.signal.aborted) setSarvamConfigured(status?.sarvam === true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    setUnderstanding(false);
+    return () => understandingRequest.current?.abort();
+  }, [view, voiceMode]);
 
   useEffect(() => {
     const synthesis = window.speechSynthesis;
@@ -92,18 +118,48 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
     dispatch(action);
   }
 
-  function submit(text: string) {
+  async function submit(text: string) {
     const clean = text.trim().slice(0, 500);
     if (!hydrated || !clean) return;
     const input = interpretUtterance(clean);
     const spokenRoom = rooms.find((available) => available === input.request.room);
     const resume = input.isRoomOnly && spokenRoom && pending;
     const effectiveText = resume ? pending : clean;
-    const parsed = resume ? interpretUtterance(effectiveText).request : input.request;
+    let parsed = resume ? interpretUtterance(effectiveText).request : input.request;
+    let useSarvam = voiceMode === 'sarvam' && sarvamConfigured;
+    if (useSarvam && !input.isRoomOnly) {
+      understandingRequest.current?.abort();
+      const controller = new AbortController();
+      understandingRequest.current = controller;
+      setUnderstanding(true);
+      try {
+        const response = await fetch('/api/understand', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: effectiveText }),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        });
+        const result: unknown = await response.json();
+        if (response.ok && response.headers.get('x-mehmaan-understanding') === 'sarvam' && isParsedRequest(result)) {
+          parsed = result;
+        } else {
+          useSarvam = false;
+        }
+      } catch {
+        useSarvam = false;
+      } finally {
+        if (understandingRequest.current === controller) {
+          understandingRequest.current = null;
+          setUnderstanding(false);
+        }
+      }
+      if (controller.signal.aborted) return;
+    }
     const escalationIndex = currentState.current.escalations.length;
     const outcome = handleUtterance(effectiveText, {
       state: currentState.current,
       dispatch: apply,
+      parsedRequest: parsed,
       staffMode: view === 'Staff',
       snapshot: snapshot.current,
       room: resume ? spokenRoom : room,
@@ -128,8 +184,9 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
       }).catch(() => { /* Keep the offline translation. */ });
     }
     const amended = outcome.actions.some((action) => action.type === 'sim' && action.command.cmd === 'amend');
-    if (spokenRoom && (parsed.intent !== 'change_room' || amended)) setRoom(spokenRoom);
-    if (parsed.intent === 'order' && !room && !spokenRoom && !input.mentionedRooms.length) {
+    const resolvedRoom = rooms.find((available) => available === parsed.room) ?? spokenRoom;
+    if (resolvedRoom && (parsed.intent !== 'change_room' || amended)) setRoom(resolvedRoom);
+    if (parsed.intent === 'order' && !room && !resolvedRoom && !input.mentionedRooms.length) {
       setPending(effectiveText);
     } else if (!input.isRoomOnly || resume) {
       setPending('');
@@ -139,7 +196,8 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
     setHistory((previous) => [entry, ...previous].slice(0, 5));
     const answer = { reply: outcome.reply, replyLang: outcome.replyLang };
     setReply(answer);
-    if (!muted) speak(answer.reply, answer.replyLang);
+    setSarvamReply(useSarvam);
+    if (!mutedRef.current) play(answer, useSarvam, () => setSarvamReply(false));
   }
 
   function updateRobot(engine: EngineState) {
@@ -172,6 +230,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
   const visibleOrders = state.orders.filter((order) => staff || order.room === room);
   const showActiveOrder = activeDelivery && (staff || activeDelivery.room === room);
   const replyVoice = reply && matchingVoice(voices, reply.replyLang);
+  const replayWithSarvam = sarvamReply && voiceMode === 'sarvam';
 
   return (
     <div className="ops-container">
@@ -209,7 +268,7 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
                 {option}
               </label>)}
             </div>
-            <span className="tag tag-neutral">Offline mode</span>
+            <span className="tag tag-neutral">{voiceMode === 'sarvam' ? 'Sarvam: on' : 'Offline mode'}</span>
             <span className="tag tag-accent">Voice: {voiceModeLabels[voiceMode]}</span>
             {offlineDemo && <span className="tag tag-outline">Offline demo mode</span>}
           </header>
@@ -239,7 +298,8 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
               </div>
             </div>
             <GuestVoiceInput locale={speechLocale(language)} mode={voiceMode} onModeChange={setVoiceMode}
-              sarvamConfigured={sarvamConfigured} disabled={!hydrated} onSubmit={submit} onListening={setListening} />
+              sarvamConfigured={sarvamConfigured} disabled={!hydrated || understanding} onSubmit={submit} onListening={handleListening} />
+            {understanding && <p role="status">Understanding the request…</p>}
             {pending && room && <button type="button" className="btn btn-secondary" disabled={listening}
               onClick={() => submit(room)}>Use room {room}</button>}
             <section className="ops-panel ops-robot" aria-labelledby="reply-title">
@@ -247,19 +307,20 @@ export default function FrontDesk({ offlineDemo, sarvamConfigured }: { offlineDe
                 <strong id="reply-title">Reply</strong>
                 <button type="button" className="btn btn-secondary" aria-pressed={muted} aria-label="Mute voice output"
                   onClick={() => {
-                    if (!muted) window.speechSynthesis?.cancel();
-                    setMuted(!muted);
+                    mutedRef.current = !muted;
+                    if (mutedRef.current) stopPlayback();
+                    setMuted(mutedRef.current);
                   }}>
                   {muted ? 'Muted' : 'Mute'}
                 </button>
-                {reply && replyVoice && <button type="button" className="btn btn-secondary" disabled={muted}
-                  onClick={() => speak(reply.reply, reply.replyLang)}>Replay reply</button>}
+                {reply && (replyVoice || replayWithSarvam) && <button type="button" className="btn btn-secondary" disabled={muted}
+                  onClick={() => play(reply, replayWithSarvam, () => setSarvamReply(false))}>Replay reply</button>}
               </div>
               <div aria-live="polite" lang={reply ? replyLocales[reply.replyLang] : undefined}
                 style={{ fontSize: '1.25rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
                 {reply?.reply}
               </div>
-              {reply && !replyVoice && <small className="text-muted">
+              {reply && !replyVoice && !replayWithSarvam && <small className="text-muted">
                 No {languageLabels[reply.replyLang]} voice is available in this browser.
               </small>}
             </section>
