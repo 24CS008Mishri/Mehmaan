@@ -34,11 +34,22 @@ const navigationItems = [
 ] as const;
 type Tab = (typeof navigationItems)[number]['id'];
 
+function DeskLoading({ issue }: { issue?: string }) {
+  if (issue) return <main className="folio-card" role="status">{issue}</main>;
+
+  return (
+    <main className="desk-loading">
+      <div role="status">
+        <span className="talk-sr">Loading Mehmaan</span>
+        <span className="desk-loading-dots" aria-hidden="true"><span /><span /><span /></span>
+      </div>
+    </main>
+  );
+}
 
 export default function FrontDesk() {
   const { hydrated, storageIssue } = useStore();
-  return hydrated ? <FleetDesk /> :
-    <main className="folio-card" role="status">{storageIssue ?? 'Opening Mehmaan?'}</main>;
+  return hydrated ? <FleetDesk /> : <DeskLoading issue={storageIssue} />;
 }
 
 function FleetDesk() {
@@ -48,8 +59,7 @@ function FleetDesk() {
   const fleet = useFleet(started);
   return <>
     {started && (localDemo || actor?.role === 'staff') && <FleetSimulations fleet={fleet} />}
-    {actor ? <Dashboard key={actor.id} fleet={fleet} /> :
-      <main className="folio-card" role="status">{storageIssue ?? 'Opening Mehmaan…'}</main>}
+    {actor ? <Dashboard key={actor.id} fleet={fleet} /> : <DeskLoading issue={storageIssue} />}
   </>;
 }
 
