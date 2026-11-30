@@ -1,0 +1,9 @@
+.git
+.next
+.next-live-test
+.mehmaan
+.vercel
+.env*
+node_modules
+public/mujoco
+*.tsbuildinfo

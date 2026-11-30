@@ -2,6 +2,10 @@
 
 Mehmaan is a voice-first front desk for Indian budget hotels, built for India Runs on Voice. It uses the Hotel Operations dashboard stylesheet and its browser-based MuJoCo robot.
 
+## Run with Docker Compose
+
+From the repository root, run `docker compose up --build` and open [http://localhost:3000](http://localhost:3000). The Guest Front Desk opens in demo mode without provider keys. Compose keeps demo data in a named volume. Set `SARVAM_API_KEY` in the shell or in a root `.env` file to enable Sarvam voice features.
+
 ## Run locally
 
 Use Node.js 22.18 or newer. From the repository root in PowerShell (for a fresh setup), run:

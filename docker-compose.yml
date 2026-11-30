@@ -1,0 +1,13 @@
+services:
+  mehmaan:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PAL_DB_PATH: /app/.mehmaan/pal.sqlite
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+    volumes:
+      - mehmaan-data:/app/.mehmaan
+
+volumes:
+  mehmaan-data:
