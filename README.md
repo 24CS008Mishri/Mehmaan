@@ -1,48 +1,90 @@
 # Mehmaan
 
-Mehmaan is a voice-first front desk for Indian budget hotels, built for India Runs on Voice. It uses the Hotel Operations dashboard stylesheet and its browser-based MuJoCo robot.
+**A multilingual, voice-first front desk for India's small hotels.**
 
-## Run with Docker Compose
+Ask for two bottles of water, add the order to your room bill, and watch a simulated robot deliver it to your door. **VAANI** serves guests. **MAYA** helps staff run the desk, manage stock, and settle bills.
 
-From the repository root, run `docker compose up --build` and open [http://localhost:3000](http://localhost:3000). The Guest Front Desk opens in demo mode without provider keys. Compose keeps demo data in a named volume. Set `SARVAM_API_KEY` in the shell or in a root `.env` file to enable Sarvam voice features.
+Built for the **Scaler × Wispr Flow Hackathon** · **Small Business track**.
 
-## Run locally
+[Run the demo](#running-it) · [Architecture](#architecture) · [Repository layout](#repository-layout)
 
-Use Node.js 22.18 or newer. From the repository root in PowerShell (for a fresh setup), run:
+![VAANI, the Mehmaan Guest Front Desk for room 1002](assets/guest-front-desk.png)
 
-```sh
-npm.cmd ci
-if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
-npm.cmd run dev -- --hostname 127.0.0.1
+## Why
+
+A room-service call creates work across the front desk, inventory, and billing. Staff have to check what's available, record the room and order, and pass it on for delivery. Mehmaan keeps that workflow in one place, with a guest front desk and staff dashboard that use the same records.
+
+## What it does
+
+| Workflow | What you can do |
+| --- | --- |
+| Guest front desk | Ask hotel questions, order room service, amend eligible orders, and report problems. |
+| Staff operations | Review requests, assign deliveries, receive stock, record wastage, and update prices. |
+| Delivery | Load an assigned robot, follow its trip in **My Fleet**, and confirm collection at the door. |
+| Billing | Add an order to the room bill, record cash at reception, or try simulated online payment. |
+
+Guests and staff can speak or type. **Tap to speak** uses browser speech recognition where supported. **Use Wispr Flow** opens an editable draft for dictation. Sarvam is available as an optional speech and translation provider. [Staff dashboard preview](assets/staff-operations.png)
+
+## Delivery simulator
+
+Staff assign the order and confirm the bin is loaded. The robot drives to the room, waits for collection, and returns to the desk. **MuJoCo WebAssembly** runs the physics in a Web Worker, and **Three.js** renders the live view.
+
+![Mehmaan's guest delivery tracker showing the simulated robot at the door of room 1002](assets/robot-simulator.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["VAANI and MAYA dashboards"] --> API["Next.js hotel API"]
+    API --> Workflows["Stay permissions, confirmations, and hotel workflows"]
+    Workflows --> DB[("SQLite or PostgreSQL")]
+    UI <-->|Assignment and progress| Robot["MuJoCo worker"]
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The local demo opens on the Guest Front Desk for room 1002 without a login. Use **Guest | Staff** in the header to switch in the same tab. Demo mode needs no provider keys. The dev and build commands copy the MuJoCo WASM assets from the installed npm package.
+Voice, typed requests, and dashboard controls share the same [hotel API](app/api/pal/route.ts). It checks stay permissions, quotes from current stock, and records confirmed changes. The browser runs the simulator and reports delivery progress to the server.
 
-For a production build, run `npm run build` followed by `npm start`.
+### Tech stack
 
-## Staff dispatch demo
+| Layer | Technology |
+| --- | --- |
+| Web and API | Next.js App Router, React, TypeScript, Node.js, Zod |
+| Data | SQLite for the demo, optional PostgreSQL for hosted deployments |
+| Voice and video | Browser speech recognition, Wispr Flow dictation, optional Sarvam, Tavus, and Daily |
+| Simulation | MuJoCo WebAssembly, Web Workers, Three.js |
+| Local deployment | Docker Compose |
 
-In Guest mode, place room-service orders through the front desk. In Staff mode, open **Order Queue**, select an order, choose a robot, and confirm the assignment. Wait for the bin to open, then confirm loading. Staff can also release the assignment while the robot is still at the desk. Open **Fleet** to follow each delivery and the return to the desk.
+## Running it
 
-The default roster has two robots. Set `NEXT_PUBLIC_MEHMAAN_ROBOT_COUNT=1` in `.env.local` and restart the dev server or rebuild to run with one robot. Each robot uses its own MuJoCo worker and corridor instance. The views show independent routes without shared physics or robot-to-robot interactions.
+From the repository root, run:
 
-Guests can open **My Fleet**, choose one of their stay’s orders, and watch its assigned robot. Staff can watch every robot in **Fleet**. In the local demo, you can switch to Guest immediately after loading and watch the same delivery continue. The order shows **Delivered** after collection while the robot returns to the desk.
+```sh
+docker compose up --build
+```
 
-Orders, stock and last reported progress are saved on the server. Staff can recover interrupted assignments in **Order Queue** or **Fleet**.
+Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **1002**. It requires no login, API keys, or `.env` file.
 
-## Billing demo
+1. In **Guest**, choose **Type instead** and send `Two water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
+2. In **Staff → Order Queue**, select the order, assign a robot, and choose **Confirm bin loaded** once the bin opens.
+3. In **Guest → My Fleet**, choose the order and select **Confirm items collected** when the robot arrives.
+4. In **Guest → Room bill**, choose **Pay cash at reception**. In **Staff → Cash confirmations**, choose **Confirm cash received**.
 
-In Guest mode, order chai and sweet lassi for ₹90 and choose **Pay ₹90 now**, then **Simulate successful payment**. Order a paneer sandwich and coffee for ₹150, add it to **Room bill**, then request **Pay cash at reception**. Add another ₹40 coffee before switching to Staff → **Cash confirmations** to record the ₹150. Return to Guest → **Room bill** to pay the remaining ₹40 online and view the receipts. **Checkout** becomes available after all charges and payment choices are cleared.
+For local development with **Node.js 22.18+**, run `npm ci` and `npm run dev`. See [`.env.example`](.env.example) for optional provider settings.
 
-Payments are simulated. Both roles read the same ledger. After checkout, reception can open the next stay from **Accounting ? Checked-out stays** and provide a private access code.
+## Checks
 
-In Staff → **Accounting**, search current or checked-out stays to see balances, orders, and the orders covered by each receipt. Confirm pending cash directly in the stay ledger. Pending cash is included in the outstanding balance until reception confirms it.
+```sh
+npm run test:pal
+npm run lint
+npm run typecheck
+```
 
-## Inventory demo
+## Repository layout
 
-Use Staff → **Stock** to create an item, set its price, receive stock, or record wastage and physical-count corrections. The drawer shows activity and links reservations to their orders. Try “Add 10 bottles of masala chaas and set the price to 45 rupees” through the voice input, then review and confirm the proposed change.
-
-Guests can browse **Menu** or order by name or spoken alias from the front desk. **Review order** shows the current total before the order reserves stock. Placed orders retain their original item names, quantities, and unit prices. Inventory and billing share the same server database.
-
-**Talk to Mehmaan** listens again after each reply until you select **End conversation**. Read your transcript, Mehmaan’s reply, and **Earlier captions** in the conversation. **Use manual mode** restores **Done speaking**. **Use Wispr Flow** and **Type instead** keep text editable until you press **Send**. Set `SARVAM_API_KEY` in `.env.local` for multilingual recognition, translation and audio where supported. **Tavus face** is visible and disabled. See [local voice setup and verification](docs/pal.md).
-
+| Path | Purpose |
+| --- | --- |
+| [`app/`](app/) | Next.js entry point and API routes |
+| [`front-desk/`](front-desk/) | Guest and staff dashboards, voice controls, and robot viewport |
+| [`lib/`](lib/) | Conversation, permissions, orders, inventory, billing, and persistence |
+| [`workflows/robotics/`](workflows/robotics/) | Delivery controller and physics worker |
+| [`public/hotel-world/`](public/hotel-world/) | Robot and corridor models, room routes |
+| [`tooling/`](tooling/) | Build helpers and browser verification |
