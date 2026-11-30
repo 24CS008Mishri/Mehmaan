@@ -6,7 +6,7 @@ Ask for two bottles of water, add the order to your room bill, and watch a simul
 
 Built for the **Scaler × Wispr Flow Hackathon** · **Small Business track**.
 
-[Run the demo](#running-it) · [Architecture](#architecture) · [Repository layout](#repository-layout)
+[Run the demo](#running-it) · [Architecture](#architecture) · Live Link in submission
 
 ![VAANI, the Mehmaan Guest Front Desk for room 1002](assets/guest-front-desk.png)
 
