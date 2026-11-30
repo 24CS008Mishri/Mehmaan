@@ -155,7 +155,9 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
     <div className="ops-container">
       <div className={`ops-shell${navigationOpen ? ' ops-shell-sidebar' : ''}${voiceCall ? ' ops-shell-live' : ''}`}>
         {navigationOpen && <aside className="ops-sidebar" id="ops-navigation">
-          <div className="ops-brand"><span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan</div>
+          <Link href="/" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan home">
+            <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
+          </Link>
           <nav className="ops-nav" aria-label={staff ? 'Staff operations' : 'Guest services'}>
             {navItems.map(({ id, label, icon }) => {
               const href = tabHref(id, view);
@@ -179,7 +181,7 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
               aria-controls={navigationOpen ? 'ops-navigation' : undefined}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
-            {!navigationOpen && <strong>Mehmaan</strong>}
+            {!navigationOpen && <Link href="/" className="ops-home-link" prefetch={false} aria-label="Mehmaan home"><strong>Mehmaan</strong></Link>}
             {tab !== 'voice' && <span className="tag tag-neutral">{staff ? 'Staff session' : 'Room ' + room}</span>}
             <div className="ops-role-switch" role="group" aria-label="Dashboard role">
               <button type="button" className="btn btn-secondary" aria-pressed={!staff}
