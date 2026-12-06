@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { digest } from './access';
 import { withDatabase } from './database';
 import { commitStayChanges, queueWelcomeEmail, retryGuestEmail } from './guest-mail-outbox';
 import { dispatchGuestEmails } from './guest-mail-service';
-import { renderGuestBill } from './guest-bill-pdf';
+import { renderGuestBillEmail } from './guest-bill-email';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -18,7 +18,7 @@ const charge = { id: 'charge-12345678', orderId: '12345678-a', stayId: stay.id, 
 const payment = { id: 'payment-1', stayId: stay.id, room: stay.room, method: 'cash' as const, chargeIds: [charge.id],
   amountPaise: 5000, purpose: 'folio' as const, status: 'paid' as const, createdAt: checkout, paidAt: checkout, receipt: 'CASH-123' };
 
-test('sends the QR and immutable PDF bill, with private payload cleanup and idempotent retry', async () => {
+test('embeds the welcome QR and the immutable checkout bill, with private payload cleanup and idempotent retry', async () => {
   vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
   vi.stubEnv('PAL_DATABASE_URL', '');
   vi.stubEnv('PAL_DB_PATH', join(mkdtempSync(join(tmpdir(), 'mehmaan-mail-')), 'hotel.sqlite'));
@@ -41,7 +41,10 @@ test('sends the QR and immutable PDF bill, with private payload cleanup and idem
   const welcome = JSON.parse(String(send.mock.calls[0][1]?.body));
   expect(welcome.to).toEqual(['guest@example.com']);
   expect(welcome.text).toContain('https://hotel.example.com/guest#guest=example-test-code');
-  expect(welcome.attachments[0].filename).toBe('mehmaan-room-1001-qr.png');
+  expect(welcome.html).toContain('src="cid:mehmaan-guest-qr"');
+  expect(welcome.html).toContain('href="https://hotel.example.com/guest#guest=example-test-code"');
+  expect(welcome.attachments).toHaveLength(1);
+  expect(welcome.attachments[0]).toMatchObject({ filename: 'mehmaan-room-1001-qr.png', content_id: 'mehmaan-guest-qr' });
   expect(Buffer.from(welcome.attachments[0].content, 'base64').subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
 
   await withDatabase((doc) => {
@@ -64,8 +67,15 @@ test('sends the QR and immutable PDF bill, with private payload cleanup and idem
   });
   await dispatchGuestEmails(send);
   const receipt = JSON.parse(String(send.mock.calls[2][1]?.body));
-  expect(receipt.attachments[0].filename).toBe('mehmaan-room-1001-bill.pdf');
-  expect(Buffer.from(receipt.attachments[0].content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+  expect(receipt).not.toHaveProperty('attachments');
+  expect(receipt.html).toContain('<table');
+  expect(receipt.html).toContain('Masala chai');
+  expect(receipt.html).toContain('CASH-123');
+  expect(receipt.html).toContain('Final balance');
+  expect(receipt.html).not.toContain('Changed menu name');
+  expect(receipt.text).toContain('Masala chai');
+  expect(receipt.text).toMatch(/Total paid: INR\s50\.00/);
+  expect(receipt.text).toMatch(/Final balance: INR\s0\.00/);
   expect(send.mock.calls[2][1]?.headers).toEqual(send.mock.calls[1][1]?.headers);
   expect(send.mock.calls[2][1]?.body).toEqual(send.mock.calls[1][1]?.body);
   const sentBill = await withDatabase((doc) => Object.values(doc.guestEmails!).find(({ kind }) => kind === 'checkout'), false);
@@ -73,14 +83,14 @@ test('sends the QR and immutable PDF bill, with private payload cleanup and idem
   expect(sentBill).not.toHaveProperty('bill');
 });
 
-test('renders an itemized bill with enough charges for multiple pages', async () => {
+test('formats checkout bills with no payments and escapes item names in HTML', () => {
   const billStay = { id: stay.id, room: stay.room, openedAt: stay.openedAt, checkedOutAt: checkout };
-  const exampleItems = ['मसाला चाय with biscuits', 'Gujarati breakfast - ખમણ',
-    'Seasonal breakfast platter with masala chai and fresh fruit served with a selection of breads'];
-  const charges = Array.from({ length: 45 }, (_, i) => ({ ...charge, id: `charge-${i}`, orderId: `order-${i}`,
-    lines: [{ ...line, name: exampleItems[i] ?? line.name }] }));
-  const pdf = await renderGuestBill({ stay: billStay, charges, payments: [{ ...payment, amountPaise: 225_000 }] });
-  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
-  const preview = process.env.MEHMAAN_TEST_BILL_PATH;
-  if (preview) writeFileSync(preview, pdf);
+  const itemName = 'Masala chai & <biscuits>';
+  const charges = [{ ...charge, status: 'room' as const, lines: [{ ...line, name: itemName }] }];
+  const bill = renderGuestBillEmail({ stay: billStay, charges, payments: [] });
+  expect(bill.html).toContain('Masala chai &amp; &lt;biscuits&gt;');
+  expect(bill.html).toContain('No payments recorded');
+  expect(bill.text).toContain(itemName);
+  expect(bill.text).toMatch(/Final balance: INR\s50\.00/);
+  expect(renderGuestBillEmail({ stay: billStay, charges: [], payments: [] }).html).toContain('No posted charges');
 });

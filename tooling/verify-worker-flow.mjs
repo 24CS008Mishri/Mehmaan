@@ -223,7 +223,7 @@ try {
   await guest.goto(legacyLink.href);
   await heading(guest, 'Guest sign-in').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
-  console.log('Guest invites and email attachments passed, including room switching, checkout, and robot delivery.');
+  console.log('Guest invites and inline email content passed, including room switching, checkout, and robot delivery.');
 } catch (error) {
   console.error(logs);
   throw error;
