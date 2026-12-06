@@ -59,7 +59,7 @@ export function dispatchSpeech(text: string) {
   const correction = /\b(?:actually|instead|switch|change|rather|use|correction|matlab)\b|असल में|બદલે|ખરેખર/u.test(clean);
   const references = new Set([
     ...text.matchAll(/\b(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|demo-order-\d+)\b/giu),
-    ...text.matchAll(/\b(?:ref(?:erence)?|order)\s+([a-f0-9]{8})\b/giu),
+    ...text.matchAll(/\b(?:ref(?:erence)?|order)\s+([a-f0-9]{8})\b(?!-)/giu),
   ].map((match) => (match[1] ?? match[0]).toLowerCase()));
   const reference = references.size === 1 ? [...references][0] : undefined;
   const assign = !hypothetical && !negative && (explicitAssign && (hasOrder || mentionsRobot || room || reference || contextual) ||

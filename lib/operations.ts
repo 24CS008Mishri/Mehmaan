@@ -1,5 +1,6 @@
-import { catalogId, robotRoster, roomEta, validRoom } from './order-details';
+import { catalogId, hasRobotRoute, robotRoster, roomEta, validRoom } from './order-details';
 import type { Phase } from '../workflows/robotics/delivery-controller';
+import type { SimulatorPose } from '../workflows/robotics/simulation-protocol';
 import {
   addOrderCharge, applyBilling, chargeForOrder, currentStay, voidUnpaidCharge,
   type BillLine, type Billing, type BillingAction,
@@ -18,6 +19,7 @@ export interface Assignment {
   loadedBy?: string;
   handedOverBy?: string;
   position?: { x: number; y: number; yawDeg: number };
+  scene?: SimulatorPose;
 }
 
 export interface Order {
@@ -37,6 +39,8 @@ export interface Order {
   lines?: BillLine[];
   loadedBy?: string;
   handedOverBy?: string;
+  claimedBy?: string;
+  fulfillmentIssue?: 'missing-items';
 }
 
 export interface Escalation {
@@ -48,6 +52,7 @@ export interface Escalation {
   urgency: string;
   status: string;
   createdAt: string;
+  claimedBy?: string;
 }
 
 export type Stock = Record<string, number>;
@@ -67,7 +72,8 @@ export type StoreAction =
   | { type: 'BILLING'; action: BillingAction }
   | { type: 'ASSIGN_ORDER'; id: string; robotId: string; missionId: string; owner?: string }
   | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION' | 'CONFIRM_HANDOVER'; id: string; missionId: string; actor?: string }
-  | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean; position?: Assignment['position'] }
+  | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean;
+    position?: Assignment['position']; scene?: SimulatorPose }
   | { type: 'RECOVER_ORDER'; id: string; delivered?: boolean }
   | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
@@ -132,8 +138,10 @@ export function orderPhase(phase: string) {
 }
 
 export function canDispatch(state: StoreState, order: Order) {
+  const stay = state.billing?.stays[order.stayRoom ?? order.room];
   return orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
-    Boolean(validRoom(order.room)) && chargeForOrder(state.billing, order.id)?.status !== 'choice';
+    (!stay || (!stay.checkedOutAt && (!order.stayId || order.stayId === stay.id))) &&
+    hasRobotRoute(order.room) && !order.fulfillmentIssue && chargeForOrder(state.billing, order.id)?.status !== 'choice';
 }
 
 export function dispatchQueue(state: StoreState, room?: string) {
@@ -144,6 +152,34 @@ export function dispatchQueue(state: StoreState, room?: string) {
 export function needsRecovery(order: Order) {
   return order.assignment ? Boolean(order.assignment.interrupted) :
     ['COLLECTING', 'EN_ROUTE', 'ARRIVED', 'RETURNING', 'PARKING'].includes(orderPhase(order.phase));
+}
+
+const phaseLabels: Record<string, string> = {
+  QUEUED: 'Waiting for assignment', COLLECTING: 'Waiting for staff to load', EN_ROUTE: 'En route',
+  ARRIVED: 'At room', RETURNING: 'Returning to desk', RECALLED: 'Recalled · returning to desk',
+  PARKING: 'Parking at desk', DONE: 'Delivered', AT_DESK: 'At desk', CANCELLED: 'Cancelled',
+};
+
+function phaseLabel(phase: string) {
+  return phaseLabels[phase] ?? phaseLabels[orderPhase(phase)] ?? phase;
+}
+
+export function orderStatus(order: Order) {
+  const last = order.assignment?.loadConfirmed && order.phase === 'COLLECTING'
+    ? 'Load confirmed · preparing departure' : phaseLabel(order.phase);
+  return needsRecovery(order) ? `Recovery needed · last status ${last.toLowerCase()}` : last;
+}
+
+export function fleetStatus(order?: Order) {
+  const assignment = order?.assignment;
+  if (!order || !assignment) return 'Unassigned';
+  return assignment.interrupted || order.phase === 'COLLECTING' ? orderStatus(order) : phaseLabel(assignment.phase);
+}
+
+export function holdStayDeliveries(state: StoreState, stayId: string): StoreState {
+  const orders = state.orders.map((order) => order.stayId === stayId && !order.collected && order.assignment && !order.assignment.interrupted
+    ? { ...order, assignment: { ...order.assignment, interrupted: true } } : order);
+  return orders.some((order, index) => order !== state.orders[index]) ? { ...state, orders } : state;
 }
 
 export function restoreOrders(state: StoreState): StoreState {
@@ -173,7 +209,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
   switch (action.type) {
     case 'PLACE_ORDER': {
       if (state.orders.some((order) => order.id === action.order.id)) return state;
-      if (!validRoom(action.order.room) || !action.order.items.length) return state;
+      if ((!validRoom(action.order.room) && !Object.hasOwn(state.billing?.stays ?? {}, action.order.room)) || !action.order.items.length) return state;
       const stay = currentStay(state.billing, action.order.room);
       if (stay.checkedOutAt || (action.order.stayId && action.order.stayId !== stay.id)) return state;
       const inventory = inventoryFor(state);
@@ -225,8 +261,8 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       if (!order || !canDispatch(state, order) || !action.missionId ||
           !robotRoster.some(({ id }) => id === action.robotId) ||
           state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
-      const room = validRoom(order.room);
-      if (!room) return state;
+      const room = order.room;
+      if (!hasRobotRoute(room)) return state;
       return replace({
         ...order, phase: 'COLLECTING', eta: roomEta(room),
         assignment: { id: action.missionId, robotId: action.robotId, phase: 'COLLECTING', progress: 0, owner: action.owner },
@@ -258,11 +294,13 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       if (!parked && phase === order.phase && action.phase === assignment.phase &&
           action.progress === assignment.progress && action.binOpen === assignment.binOpen &&
           collected === Boolean(order.collected) &&
-          (!action.position || JSON.stringify(action.position) === JSON.stringify(assignment.position))) return state;
+          (!action.position || JSON.stringify(action.position) === JSON.stringify(assignment.position)) &&
+          (!action.scene || JSON.stringify(action.scene) === JSON.stringify(assignment.scene))) return state;
       return replace({
         ...order, phase, eta: phase === 'EN_ROUTE' || phase === 'COLLECTING' ? order.eta : '—',
         loaded: order.loaded || phase === 'EN_ROUTE', collected,
-        assignment: parked ? undefined : { ...assignment, phase: action.phase, progress: action.progress, binOpen: action.binOpen, position: action.position ?? assignment.position },
+        assignment: parked ? undefined : { ...assignment, phase: action.phase, progress: action.progress, binOpen: action.binOpen,
+          position: action.position ?? assignment.position, scene: action.scene ?? assignment.scene },
       });
     }
 
@@ -288,8 +326,8 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'CHANGE_ROOM': {
-      const room = validRoom(action.room);
-      if (!order || !room || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(orderPhase(order.phase))) return state;
+      const room = action.room;
+      if (!order || !hasRobotRoute(room) || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(orderPhase(order.phase))) return state;
       return replace({ ...order, room, eta: assignment ? roomEta(room) : '—' });
     }
 

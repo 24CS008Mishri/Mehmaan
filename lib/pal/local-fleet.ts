@@ -1,7 +1,7 @@
 import { digest } from './access';
 import type { FleetMission, FleetUpdate } from './contracts';
 import type { RecordState, Session } from './database';
-import { storeReducer } from '../operations';
+import { storeReducer, type StoreState } from '../operations';
 
 export function localFleetOwner(session: Session, request: Request) {
   const secret = request.headers.get('x-mehmaan-fleet');
@@ -10,8 +10,8 @@ export function localFleetOwner(session: Session, request: Request) {
   }
 }
 
-export function fleetMissions(doc: RecordState, owner: string): FleetMission[] {
-  return doc.state.orders.flatMap(({ id, room, items, phase, assignment }) => {
+export function fleetMissions(state: StoreState, owner: string): FleetMission[] {
+  return state.orders.flatMap(({ id, room, items, phase, assignment }) => {
     if (assignment?.owner !== owner) return [];
     return [{
       id, room, items, phase, assignment: {
@@ -26,7 +26,7 @@ export function fleetMissions(doc: RecordState, owner: string): FleetMission[] {
 export function updateLocalFleet(doc: RecordState, owner: string, action?: FleetUpdate, close?: true) {
   let state = doc.state;
   if (close) {
-    for (const order of fleetMissions(doc, owner)) state = storeReducer(state, {
+    for (const order of fleetMissions(doc.state, owner)) state = storeReducer(state, {
       type: 'INTERRUPT_MISSION', id: order.id, missionId: order.assignment.id,
     });
   } else if (action) {

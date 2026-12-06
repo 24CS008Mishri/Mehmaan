@@ -3,13 +3,13 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { orderPhase, useStore, type Order } from '../lib/store';
+import { orderPhase, orderStatus, StoreProvider, useStore, type Order } from '../lib/store';
 import { guestOrders, guestOrderStatus } from '../lib/guest-tracking';
 import { belongsToStay, chargeForOrder, currentStay, type BillLine } from '../lib/billing';
 import { assistantName } from '../lib/pal/contracts';
 import { displayOrderItems, robotRoster } from '../lib/order-details';
 import { inventoryFor, lineTotal, orderLines } from '../lib/inventory';
-import { FleetSimulations, OrderQueue, orderStatus, RobotFleet } from './DeliveryOperations';
+import { FleetOverview, FleetSimulations, OrderQueue, RobotFleet } from './DeliveryOperations';
 import GuestDeliveryTracker from './GuestDeliveryTracker';
 import { CashConfirmations, ChargeStatus, Checkout, OrderPayment, RoomBill } from './RoomBilling';
 import Accounting from './Accounting';
@@ -17,10 +17,14 @@ import InventoryOperations from './InventoryOperations';
 import GuestMenu, { OrderReview } from './GuestMenu';
 import Pal from './Pal';
 import { useFleet } from './useFleet';
+import { GuestInviteSignIn, Rooms, SignOut, StaySignIn } from './StayAccess';
+import { useGuestInviteHash } from './useGuestInviteHash';
+import WorkerDashboard from './WorkerDashboard';
 
 type View = 'Staff' | 'Guest';
 const navigationItems = [
   { id: 'voice', label: 'Assistant', icon: 'M12 18v4m-4 0h8M5 11v1a7 7 0 0 0 14 0v-1M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z' },
+  { id: 'rooms', label: 'Rooms', icon: 'M4 20h16M6 20V4h12v16M10 12h1' },
   { id: 'menu', label: 'Menu', icon: 'M5 4h14v16H5zm3 4h8m-8 4h8m-8 4h5' },
   { id: 'queue', label: 'Order Queue', icon: 'M5 5h14v14H5zM8 9h8m-8 3h8m-8 3h5' },
   { id: 'fleet', label: 'Fleet', icon: 'M4 8h16v11H4zM12 8V4M8 13h.01M16 13h.01M8 16h8' },
@@ -47,28 +51,39 @@ function DeskLoading({ issue }: { issue?: string }) {
   );
 }
 
-export default function FrontDesk() {
-  const { hydrated, storageIssue } = useStore();
-  return hydrated ? <FleetDesk /> : <DeskLoading issue={storageIssue} />;
+export default function FrontDesk({ hotel }: { hotel: boolean }) {
+  const hash = useGuestInviteHash();
+  if (hash === null) return <DeskLoading />;
+  if (new URLSearchParams(hash.slice(1)).has('guest')) return <GuestInviteSignIn hotel={hotel} />;
+  return <StoreProvider><Desk hotel={hotel} /></StoreProvider>;
 }
 
-function FleetDesk() {
+function Desk({ hotel }: { hotel: boolean }) {
+  const { hydrated, storageIssue } = useStore();
+  return hydrated ? <FleetDesk hotel={hotel} /> : <DeskLoading issue={storageIssue} />;
+}
+
+function FleetDesk({ hotel }: { hotel: boolean }) {
   const { actor, localDemo, storageIssue } = useStore();
-  const [started, setStarted] = useState(actor?.role === 'staff');
-  if (!started && actor?.role === 'staff') setStarted(true);
-  const fleet = useFleet(started);
+  const [started, setStarted] = useState(!hotel && actor?.role === 'staff');
+  if (!hotel && !started && actor?.role === 'staff') setStarted(true);
+  const fleet = useFleet(started || actor?.role === 'worker');
+  if (actor?.role === 'worker') return <>
+    <FleetSimulations key={`fleet:${actor.id}`} fleet={fleet} />
+    <WorkerDashboard key={`dashboard:${actor.id}`} workerId={actor.workerId} fleet={fleet} />
+  </>;
   return <>
-    {started && (localDemo || actor?.role === 'staff') && <FleetSimulations fleet={fleet} />}
-    {actor ? <Dashboard key={actor.id} fleet={fleet} /> : <DeskLoading issue={storageIssue} />}
+    {started && localDemo && <FleetSimulations fleet={fleet} />}
+    {actor ? <Dashboard key={actor.id} fleet={fleet} hotel={hotel} /> : hotel && !storageIssue ? <StaySignIn /> : <DeskLoading issue={storageIssue} />}
   </>;
 }
 
-function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
+function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel: boolean }) {
   const { state, dispatch: apply, getState, hydrated, storageIssue, actor, switchRole } = useStore();
   const search = useSearchParams();
   const staff = actor?.role === 'staff';
   const view: View = staff ? 'Staff' : 'Guest';
-  const room = actor?.room ?? '';
+  const room = actor?.role === 'guest' ? actor.room ?? '' : '';
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [liveCall, setLiveCall] = useState(false);
   const updateLiveCall = useCallback((active: boolean) => {
@@ -79,9 +94,10 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
   const [notice, setNotice] = useState('');
   const [voicePayment, setVoicePayment] = useState<{ orderId: string; attemptId: string }>();
   const [itemLink, setItemLink] = useState<{ id: string; at: number }>();
-  const navItems = navigationItems.filter(({ id }) => staff ? !['bill', 'checkout', 'menu'].includes(id) :
+  const navItems = navigationItems.filter(({ id }) => staff ? !['bill', 'checkout', 'menu'].includes(id) &&
+    (hotel ? !['queue', 'escalations'].includes(id) : id !== 'rooms') :
     ['voice', 'menu', 'orders', 'fleet', 'bill', 'checkout', 'escalations'].includes(id));
-  const tab = navItems.find(({ id }) => id === search.get('tab'))?.id ?? 'voice';
+  const tab = navItems.find(({ id }) => id === search.get('tab'))?.id ?? (staff && hotel ? 'rooms' : 'voice');
 
   function tabHref(destination: Tab, dashboardView: View, paymentId?: string) {
     const params = new URLSearchParams({ tab: destination, view: dashboardView.toLowerCase() });
@@ -158,7 +174,7 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
           <Link href="/" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan home">
             <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
           </Link>
-          <nav className="ops-nav" aria-label={staff ? 'Staff operations' : 'Guest services'}>
+          <nav className="ops-nav" aria-label={staff ? (hotel ? 'Reception' : 'Staff operations') : 'Guest services'}>
             {navItems.map(({ id, label, icon }) => {
               const href = tabHref(id, view);
               return <Link key={id} href={href} prefetch={false} onNavigate={(event) => {
@@ -182,13 +198,13 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
             {!navigationOpen && <Link href="/" className="ops-home-link" prefetch={false} aria-label="Mehmaan home"><strong>Mehmaan</strong></Link>}
-            {tab !== 'voice' && <span className="tag tag-neutral">{staff ? 'Staff session' : 'Room ' + room}</span>}
-            <div className="ops-role-switch" role="group" aria-label="Dashboard role">
+            {tab !== 'voice' && <span className="tag tag-neutral">{staff ? (hotel ? 'Reception' : 'Staff session') : 'Room ' + room}</span>}
+            {hotel ? <SignOut /> : <div className="ops-role-switch" role="group" aria-label="Dashboard role">
               <button type="button" className="btn btn-secondary" aria-pressed={!staff}
                 onClick={() => void switchRole('guest')}>Guest</button>
               <button type="button" className="btn btn-secondary" aria-pressed={staff}
                 onClick={() => void switchRole('staff')}>Staff</button>
-            </div>
+            </div>}
           </header>
           {tab === 'voice' ? <h1 className="talk-sr">Talk to {assistant}</h1> : <div className="ops-section-head"><h1>{title}</h1></div>}
           {storageIssue && <p role="status">{storageIssue}</p>}
@@ -197,7 +213,8 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
           {!staff && tab === 'menu' && <GuestMenu room={room} onReview={reviewMenuOrder} />}
           {tab === 'voice' && <Pal onNavigate={openReceipt} onLiveChange={updateLiveCall} paymentCard={voiceCall ? paymentPanel : undefined}
             onPayment={(payment) => { setVoicePayment(payment); setGuestContext('payment', payment.orderId); }} />}
-          {staff && tab === 'queue' && <OrderQueue fleet={fleet} />}
+          {staff && !hotel && tab === 'queue' && <OrderQueue fleet={fleet} />}
+          {staff && hotel && tab === 'rooms' && <Rooms />}
           {staff && tab === 'cash' && hydrated && <CashConfirmations />}
           {staff && tab === 'accounting' && hydrated && <Accounting initialRoom={search.get('ledgerRoom') ?? ''} />}
           {!staff && hydrated && room && tab === 'bill' && <RoomBill key={room} room={room}
@@ -205,7 +222,7 @@ function Dashboard({ fleet }: { fleet: ReturnType<typeof useFleet> }) {
           {!staff && hydrated && room && tab === 'checkout' && <Checkout room={room}
             onChoice={(id) => goGuest('orders', id)} onBill={() => goGuest('bill')} />}
           {!voiceCall && paymentPanel}
-          {tab === 'fleet' && (staff ? <RobotFleet fleet={fleet} /> :
+          {tab === 'fleet' && (staff ? (hotel ? <FleetOverview showSimulator /> : <RobotFleet fleet={fleet} />) :
             <GuestDeliveryTracker fleet={fleet} room={room} orderId={search.get('order')}
               onOrderChange={(value) => setGuestContext('order', value)} />)}
 

@@ -108,12 +108,13 @@ export type Task = {
   dispatched_at: number | null; arrived_at: number | null; progress_m: number; eta_seconds: number;
   announced: boolean; reason: string | null;
   collected?: boolean;
+  requireHandover?: boolean;
   _leg: boolean; _load?: string; _arr?: string; _arrT?: number; _park?: Phase; _restore?: boolean; _complete?: boolean;
   _returnFrom?: string;
 };
 
 export type Cmd =
-  | { cmd: 'dispatch'; task_id: string; room: string; items?: string[]; priority?: string }
+  | { cmd: 'dispatch'; task_id: string; room: string; items?: string[]; priority?: string; require_handover?: boolean }
   | { cmd: 'amend'; task_id: string; add?: string[]; remove?: string[]; new_room?: string }
   | { cmd: 'recall'; task_id: string; reason?: string }
   | { cmd: 'complete'; task_id: string }
@@ -145,6 +146,7 @@ export class Engine {
         task_id: c.task_id, room: c.room, items: [...(c.items ?? [])], priority: c.priority ?? 'normal',
         phase: 'QUEUED', dispatched_at: null, arrived_at: null, progress_m: 0, eta_seconds: this.etaFor(c.room),
         announced: false, reason: null, _leg: false,
+        requireHandover: c.require_handover,
       };
     } else if (c.cmd === 'amend') {
       if (!t || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(t.phase)) return;
@@ -265,7 +267,7 @@ export class Engine {
     } else if (step === 'room_opening') {
       if (!sim.hasRoomDoor(room) || sim.roomDoorFraction(room) >= 0.98) { sim.openDoor(); t._arrT = now; t._arr = 'cargo_open'; }
     } else if (step === 'cargo_open') {
-      if (confirmed || t._complete || now - t._arrT! >= CARGO_HOLD_S) {
+      if (confirmed || t._complete || (!t.requireHandover && now - t._arrT! >= CARGO_HOLD_S)) {
         t.collected = true;
         sim.closeDoor();
         t._arr = 'cargo_closing';

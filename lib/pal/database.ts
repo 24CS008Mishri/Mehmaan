@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Pool } from 'pg';
+import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
 import type { ActionReceipt, Actor, TurnResult } from './contracts';
@@ -22,15 +23,24 @@ export type Conversation = {
 };
 export type PalSession = { id: string; expiresAt: number; echoed: string[]; welcomeTurnId?: string };
 export type Session = { actor: Actor; expiresAt: number; conversation: Conversation; localDemo?: true; fleetSession?: string; live?: PalSession; liveStarting?: number; lastStart?: number;
-  writes: Record<string, boolean> };
+  writes: Record<string, boolean>; workerCredential?: string };
 export type RecordState = {
   state: StoreState; revision: number; sessions: Record<string, Session>; rates: Record<string, { attempts: number; until: number }>;
+  invites?: Record<string, { room: string; stayId: string; expiresAt: number }>;
+  fleetLeases?: Record<string, { sessionId: string; ready: string[]; expiresAt: number }>;
 };
 type Work<T> = (record: RecordState) => T;
 const demoScope = new AsyncLocalStorage<{ key: string; create: boolean }>();
 export const inDemo = <T>(key: string, work: () => T, create = false) => demoScope.run({ key, create }, work);
 
 const initial = (): RecordState => ({ state: restoreOrders(createDemoState()), revision: 0, sessions: {}, rates: {} });
+const initialHotel = (): RecordState => ({
+  state: { orders: [], escalations: [], stock: {}, billing: {
+    stays: { [HOTEL_FIRST_ROOM]: { id: `initial-${HOTEL_FIRST_ROOM}`, room: HOTEL_FIRST_ROOM, checkedOutAt: new Date(0).toISOString() } },
+    charges: {}, attempts: {},
+  } },
+  revision: 0, sessions: {}, rates: {},
+});
 let sqlite: { path: string; db: DatabaseSync } | undefined;
 let remote: { connection: string; pool: Pool; initialized: Promise<void> } | undefined;
 
@@ -44,6 +54,7 @@ function postgresPool(connection: string) {
       await client.query('SELECT pg_advisory_xact_lock(711632832)');
       await client.query('CREATE TABLE IF NOT EXISTS mehmaan_pal_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
       await client.query('INSERT INTO mehmaan_pal_state VALUES (1, $1) ON CONFLICT DO NOTHING', [JSON.stringify(initial())]);
+      await client.query('INSERT INTO mehmaan_pal_state VALUES (2, $1) ON CONFLICT DO NOTHING', [JSON.stringify(initialHotel())]);
       await client.query('CREATE TABLE IF NOT EXISTS mehmaan_demo (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');
       await client.query('COMMIT');
     } catch (error) {
@@ -68,6 +79,7 @@ function fileDatabase() {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS pal_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
   db.prepare('INSERT OR IGNORE INTO pal_state(id, payload) VALUES (1, ?)').run(JSON.stringify(initial()));
+  db.prepare('INSERT OR IGNORE INTO pal_state(id, payload) VALUES (2, ?)').run(JSON.stringify(initialHotel()));
   db.exec('CREATE TABLE IF NOT EXISTS mehmaan_demo (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');
   sqlite = { path, db };
   return db;
@@ -82,14 +94,15 @@ async function postgres<T>(connection: string, work: Work<T>, write: boolean) {
     const scope = demoScope.getStore();
     if (scope?.create) await client.query('INSERT INTO mehmaan_demo VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [scope.key, JSON.stringify(initial())]);
-    const query = scope ? 'SELECT payload FROM mehmaan_demo WHERE id=$1' : 'SELECT payload FROM mehmaan_pal_state WHERE id=1';
-    const result = await client.query(query + (write ? ' FOR UPDATE' : ''), scope ? [scope.key] : []);
+    const stateId = hotelAccess() ? 2 : 1;
+    const query = scope ? 'SELECT payload FROM mehmaan_demo WHERE id=$1' : 'SELECT payload FROM mehmaan_pal_state WHERE id=$1';
+    const result = await client.query(query + (write ? ' FOR UPDATE' : ''), [scope?.key ?? stateId]);
     const row = result.rows[0];
     const doc: RecordState = row ? JSON.parse(row.payload) : initial();
     const returned = work(doc);
     if (write && row) {
-      await client.query(scope ? 'UPDATE mehmaan_demo SET payload=$1 WHERE id=$2' : 'UPDATE mehmaan_pal_state SET payload=$1 WHERE id=1',
-        scope ? [JSON.stringify(doc), scope.key] : [JSON.stringify(doc)]);
+      await client.query(scope ? 'UPDATE mehmaan_demo SET payload=$1 WHERE id=$2' : 'UPDATE mehmaan_pal_state SET payload=$1 WHERE id=$2',
+        [JSON.stringify(doc), scope?.key ?? stateId]);
     }
     await client.query('COMMIT');
     return returned;
@@ -107,14 +120,15 @@ export async function withDatabase<T>(work: Work<T>, write = true): Promise<T> {
   try {
     const scope = demoScope.getStore();
     if (scope?.create) db.prepare('INSERT OR IGNORE INTO mehmaan_demo VALUES (?, ?)').run(scope.key, JSON.stringify(initial()));
+    const stateId = hotelAccess() ? 2 : 1;
     const row = scope ? db.prepare('SELECT payload FROM mehmaan_demo WHERE id=?').get(scope.key) :
-      db.prepare('SELECT payload FROM pal_state WHERE id=1').get();
+      db.prepare('SELECT payload FROM pal_state WHERE id=?').get(stateId);
     const doc: RecordState = row ? JSON.parse(String(row.payload)) : initial();
     const result = work(doc);
     if (write) {
       if (row) {
         if (scope) db.prepare('UPDATE mehmaan_demo SET payload=? WHERE id=?').run(JSON.stringify(doc), scope.key);
-        else db.prepare('UPDATE pal_state SET payload=? WHERE id=1').run(JSON.stringify(doc));
+        else db.prepare('UPDATE pal_state SET payload=? WHERE id=?').run(JSON.stringify(doc), stateId);
       }
       db.exec('COMMIT');
     }

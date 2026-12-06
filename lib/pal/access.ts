@@ -1,20 +1,32 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { belongsToStay, currentStay } from '../billing';
 import { inventoryFor } from '../inventory';
-import { storeReducer, type StoreAction, type StoreState } from '../operations';
+import { holdStayDeliveries, storeReducer, type StoreAction, type StoreState } from '../operations';
 import type { Actor } from './contracts';
 import type { Session, RecordState } from './database';
+import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
+import { workerAccounts } from './worker-accounts';
 
 export const mode = () => process.env.PAL_MODE?.trim() === 'live' ? 'live' : 'demo';
 export const SESSION_COOKIE = 'mehmaan_pal';
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-export const LOCAL_DEMO_ROOM = '1002';
+export const LOCAL_DEMO_ROOM = HOTEL_FIRST_ROOM;
+
+export function isReception(actor: Actor) {
+  return actor.role === 'staff' && hotelAccess();
+}
 
 export function activeSession(doc: RecordState, sessionKey: string | undefined, now = Date.now()): Session | undefined {
   const session = sessionKey ? doc.sessions[sessionKey] : undefined;
   if (!session || session.expiresAt <= now) return;
   const { actor } = session;
-  if (actor.role === 'guest' && (!actor.room || currentStay(doc.state.billing, actor.room).id !== actor.stayId)) return;
+  if (actor.role === 'worker' && (!hotelAccess() || !session.workerCredential ||
+    workerAccounts().get(actor.workerId) !== session.workerCredential)) return;
+  if (actor.role === 'guest') {
+    if (!actor.room) return;
+    const stay = currentStay(doc.state.billing, actor.room);
+    if (stay.id !== actor.stayId || (hotelAccess() && stay.checkedOutAt)) return;
+  }
   return session;
 }
 
@@ -27,6 +39,7 @@ export function sessionForRequest(doc: RecordState, key: string | undefined, req
 
 export function viewState(state: StoreState, actor: Actor): StoreState {
   if (actor.role === 'staff') return state;
+  if (actor.role === 'worker') return { orders: [], escalations: [], stock: {} };
   const room = actor.room!;
   const stay = currentStay(state.billing, room);
   const { billing } = state;
@@ -36,10 +49,11 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
       .filter(({ availability }) => availability === 'active')
       .map((item) => [item.id, { ...item, quantity: item.quantity > 0 ? 99 : 0, revision: 0 }])) },
     orders: state.orders.filter((order) => belongsToStay(billing, order, room)).map((order) => ({
-      ...order, loadedBy: undefined, handedOverBy: undefined,
-      assignment: order.assignment && { ...order.assignment, owner: undefined, loadedBy: undefined, handedOverBy: undefined },
+      ...order, claimedBy: undefined, fulfillmentIssue: undefined, loadedBy: undefined, handedOverBy: undefined,
+      assignment: order.assignment && { ...order.assignment, owner: undefined, loadedBy: undefined, scene: undefined,
+        handedOverBy: order.assignment.handedOverBy ? 'confirmed' : undefined },
     })),
-    escalations: state.escalations.filter((row) => row.stayId === stay.id),
+    escalations: state.escalations.filter((row) => row.stayId === stay.id).map((row) => ({ ...row, claimedBy: undefined })),
     billing: billing && {
       stays: { [room]: stay },
       charges: Object.fromEntries(Object.entries(billing.charges).filter(([, charge]) => charge.stayId === stay.id)),
@@ -50,6 +64,8 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
 }
 
 export function runAction(state: StoreState, actor: Actor, action: StoreAction, now: string, id: () => string = randomUUID, fleetOwner = actor.id): StoreState {
+  if (actor.role === 'worker') return state;
+  if (isReception(actor) && action.type !== 'BILLING' && action.type !== 'INVENTORY') return state;
   const guest = actor.role === 'guest';
   const order = 'id' in action ? state.orders.find((order) => order.id === action.id) : undefined;
   const owns = Boolean(order && actor.room && belongsToStay(state.billing, order, actor.room));
@@ -67,6 +83,7 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
     case 'BILLING': {
       const bill = action.action;
       const attempt = 'id' in bill ? state.billing?.attempts[bill.id] : undefined;
+      if (hotelAccess() && bill.kind === 'new-stay') return state;
       if (bill.kind === 'settle' || bill.kind === 'cancel-attempt') {
         if (!attempt || (guest ? bill.method !== 'online' || attempt.stayId !== actor.stayId : bill.method !== 'cash')) return state;
         if (bill.kind === 'settle') return storeReducer(state, { type: 'BILLING', action: {
@@ -76,16 +93,18 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       } else if (bill.kind === 'new-stay') {
         if (guest) return state;
       } else if (!guest || bill.stayId !== actor.stayId || ('room' in bill && bill.room !== actor.room)) return state;
-      return storeReducer(state, action);
+      const updated = storeReducer(state, action);
+      return hotelAccess() && bill.kind === 'checkout' && updated !== state ? holdStayDeliveries(updated, bill.stayId) : updated;
     }
     case 'CANCEL_ORDER':
-      return guest && !owns ? state : storeReducer(state, { ...action, at: now });
+      return guest && (!owns || hotelAccess() && order?.assignment?.handedOverBy) ? state :
+        storeReducer(state, { ...action, at: now });
     case 'AMEND_ORDER':
       return guest && !owns ? state : storeReducer(state, { ...action, at: now });
     case 'CHANGE_ROOM':
       return guest ? state : storeReducer(state, action);
     case 'CONFIRM_HANDOVER':
-      if (guest && !owns) return state;
+      if (guest && (!owns || hotelAccess() && !order?.assignment?.binOpen)) return state;
       return storeReducer(state, { ...action, actor: actor.id });
     case 'ASSIGN_ORDER':
       return guest ? state : storeReducer(state, { ...action, owner: fleetOwner });

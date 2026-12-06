@@ -4,14 +4,14 @@ import { belongsToStay, chargeForOrder, currentStay, formatINR, outstanding, sta
 import { guestOrderStatus } from '../guest-tracking';
 import { amendOrderStock, defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines } from '../inventory';
 import { displayOrderItems, robotRoster } from '../order-details';
-import { canDispatch, dispatchQueue, orderPhase, type Order, type StoreAction, type StoreState } from '../operations';
+import { canDispatch, dispatchQueue, fleetStatus, orderPhase, type Order, type StoreAction, type StoreState } from '../operations';
 import { answerHotelQuestion } from '../voice/agent';
 import { inventoryCommand } from '../voice/inventory-command';
 import { resolveInventoryMeaning, type InventoryMeaning } from '../voice/inventory-meaning';
 import { hasServiceFault, offlineEnglishTranslation } from '../voice/escalation-phrases';
 import { interpretUtterance, normalize, spokenNumber } from '../voice/parse';
-import { runAction } from './access';
-import type { ActionReceipt, ActionSummary, Actor, Turn, TurnResult } from './contracts';
+import { isReception, runAction } from './access';
+import type { ActionReceipt, ActionSummary, AssistantActor, RobotStatus, Turn, TurnResult } from './contracts';
 import type { Conversation, Pending } from './database';
 import { localizedPalReply } from './localized-reply';
 import { agreement as yes, decline as no, hasLocalTemplates, orderAgreement } from '../voice/languages';
@@ -29,7 +29,7 @@ function orderVersion(order: Order | undefined) {
     order.assignment?.id, order.assignment?.loadConfirmed, order.assignment?.binOpen, order.assignment?.interrupted,
   ]);
 }
-const fallback: Record<Actor['role'], Partial<Record<Turn['locale'], string>>> = {
+const fallback: Record<AssistantActor['role'], Partial<Record<Turn['locale'], string>>> = {
   guest: { 'en-IN': 'I can help with hotel orders, requests, and your room bill.',
     'hi-IN-x-hinglish': 'मैं hotel orders, requests और room bill में मदद कर सकती हूँ।',
     'hi-IN': 'मैं होटल के ऑर्डर, अनुरोध और आपके कमरे के बिल में मदद कर सकती हूँ।',
@@ -40,10 +40,10 @@ const fallback: Record<Actor['role'], Partial<Record<Turn['locale'], string>>> =
     'gu-IN': 'હું હોટેલના સ્ટોક, ડિલિવરી, ફરિયાદો અને ચુકવણીમાં મદદ કરી શકું છું.' },
 };
 
-export function applyTurn(state: StoreState, actor: Actor, conversation: Conversation, turn: Turn,
-  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp }: {
+export function applyTurn(state: StoreState, actor: AssistantActor, conversation: Conversation, turn: Turn,
+  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet }: {
     now?: Date; id?: () => string; hint?: InventoryMeaning; fleetOwner?: string; interpretation?: string; guestHint?: GuestGuess;
-    dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string };
+    dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string }; hotelFleet?: RobotStatus[];
   } = {}) {
   const previous = conversation.turns[turn.turnId];
   if (previous) return { state, result: previous };
@@ -51,6 +51,7 @@ export function applyTurn(state: StoreState, actor: Actor, conversation: Convers
   const timestamp = now.toISOString();
   const originalText = turn.transcript ?? '';
   const isGuest = actor.role === 'guest';
+  const reception = isReception(actor);
   const offeredHelp = isGuest && conversation.offeredHelp;
   const spoken = normalize(isGuest ? trimSpeechFillers(originalText) : originalText);
   const understanding = isGuest ? trimSpeechFillers(interpretation ?? originalText) : interpretation ?? originalText;
@@ -598,16 +599,36 @@ export function applyTurn(state: StoreState, actor: Actor, conversation: Convers
 
   function staff() {
     const dispatchRequest = dispatchSpeech(text);
-    const dispatch = staffDispatch({ ...dispatchRequest, assign: dispatchRequest.assign || dispatchHint?.assign === true });
-    if (dispatch) return dispatch;
-    if (dispatchRequest.inferIntent) {
-      return result('If you want me to assign the order, start your request with “assign.”', 'missing');
+    const finishing = /\b(?:load|loaded|handover|handed over|delivered|release)\b/u.exec(clean)?.[0];
+    const fleetLink = { tab: 'fleet', label: 'Open Fleet' };
+    if (reception) {
+      if (dispatchRequest.assign || dispatchRequest.inferIntent || dispatchRequest.reviseRobot ||
+          ((finishing || /\b(?:loading|recall|recover)\b/u.test(clean)) && !dispatchRequest.hypothetical &&
+            !dispatchRequest.query && !/\bcash\b/u.test(clean))) {
+        return result('Workers handle robot assignment, loading, and deliveries. I can show the current fleet status.',
+          'reply', { link: fleetLink });
+      }
+      if (dispatchRequest.mentionsRobot || /\bfleet\b/u.test(clean)) {
+        const robots = hotelFleet ?? robotRoster.map(({ id, name }) => {
+          const assigned = orders.find(({ assignment }) => assignment?.robotId === id);
+          return { id, name, label: fleetStatus(assigned), room: assigned?.room };
+        });
+        const statuses = robots.filter(({ id }) => !dispatchRequest.robot || id === `robot_${dispatchRequest.robot}`)
+          .map(({ name, label, room }) => `${name}: ${label}${room ? ` for room ${room}` : ''}.`);
+        return result(statuses.join(' ') || 'That robot is not in the fleet.', 'reply', { link: fleetLink });
+      }
+    } else {
+      const dispatch = staffDispatch({ ...dispatchRequest, assign: dispatchRequest.assign || dispatchHint?.assign === true });
+      if (dispatch) return dispatch;
+      if (dispatchRequest.inferIntent) {
+        return result('If you want me to assign the order, start your request with “assign.”', 'missing');
+      }
+      if (dispatchRequest.negative && (dispatchRequest.hasOrder || dispatchRequest.mentionsRobot)) {
+        conversation.dispatchDraft = undefined;
+        return result('I’ll leave the assignment unchanged.');
+      }
     }
-    if (dispatchRequest.negative && (dispatchRequest.hasOrder || dispatchRequest.mentionsRobot)) {
-      conversation.dispatchDraft = undefined;
-      return result('I’ll leave the assignment unchanged.');
-    }
-    if (dispatchRequest.query) {
+    if (!reception && dispatchRequest.query) {
       if (dispatchRequest.conflictingRooms) return result('Which room’s orders should I list?', 'missing');
       const waiting = dispatchQueue(state, dispatchRequest.room);
       const rooms = [...new Set(waiting.map(({ room }) => room))].slice(0, 6);
@@ -748,6 +769,18 @@ export function applyTurn(state: StoreState, actor: Actor, conversation: Convers
       return result(awaiting.length ? awaiting.map((entry) => `Room ${entry.room}: ${formatINR(entry.amountPaise)}.`).join(' ') :
         'No cash requests are awaiting confirmation.', 'reply', { link: { tab: 'cash', label: 'Open cash confirmations' } });
     }
+    if (reception) {
+      if (/\b(?:complaints?|requests?|tickets?|escalations?)\b/u.test(clean)) {
+        return result('Workers handle guest service requests.');
+      }
+      if (dispatchRequest.query || /\b(?:orders?|waiting|pending|queue)\b/u.test(clean)) {
+        return result('You can check order and payment status in Orders.', 'reply', { link: { tab: 'orders', label: 'Open Orders' } });
+      }
+      if (commands.request.intent === 'staff_stock' && commands.request.items.length) {
+        return result(commands.request.items.map(({ id }) => `${itemName(id)}: ${inventory.items[id].quantity} in stock.`).join(' '));
+      }
+      return result('I can help Reception check stock, payments, and fleet status.');
+    }
     if (/\b(?:resolve|close)\b/u.test(clean) && /\b(?:ticket|complaint|request)\b/u.test(clean)) {
       const matches = state.escalations.map((ticket, index) => ({ ticket, index })).filter(({ ticket }) =>
         ticket.status !== 'Resolved' && ((ticket.id && text.includes(ticket.id)) || targetRoom && ticket.room === targetRoom));
@@ -760,7 +793,6 @@ export function applyTurn(state: StoreState, actor: Actor, conversation: Convers
     if (/\b(?:complaints|escalations|requests)\b/u.test(clean)) return result(
       `${state.escalations.filter(({ status }) => status !== 'Resolved').length} open service requests.`, 'reply',
       { link: { tab: 'escalations', label: 'Open service requests' } });
-    const finishing = /\b(?:load|loaded|handover|handed over|delivered|release)\b/u.exec(clean)?.[0];
     if (finishing && order && (targetRoom || text.includes(order.id))) {
       const missionId = order.assignment?.id;
       if (/^(?:load|loaded)$/u.test(finishing) && (!order.assignment?.binOpen || order.assignment.loadConfirmed)) {

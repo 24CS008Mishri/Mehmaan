@@ -2,18 +2,22 @@
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoreAction, StoreState } from './operations';
-import type { Actor, FleetMission, FleetUpdate, LiveDiagnostic, LiveRoom, Turn, TurnResult, View } from './pal/contracts';
+import type { Actor, FleetMission, FleetUpdate, LiveDiagnostic, LiveRoom, RobotStatus, Turn, TurnResult, View } from './pal/contracts';
+import type { WorkerRequest, WorkerUpdate } from './worker-requests';
 export * from './operations';
 
 type Reply = Partial<View> & { applied?: boolean; error?: string; result?: TurnResult; room?: LiveRoom; videoFailed?: boolean;
   diagnostic?: LiveDiagnostic; ended?: boolean; cleanupRequired?: boolean };
 type Request = { op: 'live-end' } |
-  { op: 'live-start'; explicit: true; locale?: Turn['locale'] } | { op: 'turn'; turn: Turn; video?: true } | { op: 'manual'; requestId: string; action: StoreAction };
+  { op: 'live-start'; explicit: true; locale?: Turn['locale'] } | { op: 'turn'; turn: Turn; video?: true } |
+  { op: 'manual'; requestId: string; action: StoreAction } | { op: 'worker-request'; requestId: string; action: WorkerUpdate };
 const empty: StoreState = { orders: [], stock: {}, escalations: [] };
 
 interface StoreContextValue {
   state: StoreState;
   actor?: Actor;
+  workerRequests: WorkerRequest[];
+  robotStatuses: RobotStatus[];
   live: boolean;
   last?: TurnResult;
   localDemo: boolean;
@@ -24,7 +28,7 @@ interface StoreContextValue {
   dispatch: (action: StoreAction) => Promise<boolean>;
   getState: () => StoreState;
   request: (body: Request, expectedActor?: string, signal?: AbortSignal) => Promise<Reply>;
-  fleetRequest: (action?: FleetUpdate) => Promise<FleetMission[] | undefined>;
+  fleetRequest: (action?: FleetUpdate, ready?: string[]) => Promise<FleetMission[] | undefined>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -46,10 +50,13 @@ function useRemoteStore(): StoreContextValue {
     fleetKey.current ??= crypto.randomUUID();
     return { 'Content-Type': 'application/json', 'X-Mehmaan-Fleet': fleetKey.current };
   }, []);
-  const fleetRequest = useCallback(async (action?: FleetUpdate): Promise<FleetMission[] | undefined> => {
+  const fleetRequest = useCallback(async (action?: FleetUpdate, ready?: string[]): Promise<FleetMission[] | undefined> => {
     try {
+      const actor = current.current?.actor;
+      const worker = actor?.role === 'worker';
       const response = await fetch('/api/pal', {
-        method: 'POST', headers: fleetHeaders(), body: JSON.stringify({ op: 'local-fleet', action }),
+        method: 'POST', headers: { ...fleetHeaders(), ...(worker && { 'X-Mehmaan-Actor': actor.id }) },
+        body: JSON.stringify({ op: worker ? 'worker-fleet' : 'local-fleet', action, ready }),
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) return (await response.json()).missions;
@@ -77,7 +84,7 @@ function useRemoteStore(): StoreContextValue {
     const generation = epoch.current;
     const call = () => fetch('/api/pal', {
       method: 'POST', headers: {
-        ...(current.current?.localDemo ? fleetHeaders() : { 'Content-Type': 'application/json' }),
+        ...(current.current?.localDemo || current.current?.actor.role === 'worker' ? fleetHeaders() : { 'Content-Type': 'application/json' }),
         ...(actorId && { 'X-Mehmaan-Actor': actorId }),
       },
       body: JSON.stringify(body), signal: AbortSignal.any([
@@ -89,7 +96,7 @@ function useRemoteStore(): StoreContextValue {
       try { response = await call(); }
       catch (error) {
         if (generation !== epoch.current || signal?.aborted) return {};
-        if (body.op !== 'manual' && body.op !== 'turn') throw error;
+        if (body.op !== 'manual' && body.op !== 'turn' && body.op !== 'worker-request') throw error;
         response = await call(); // Reuses the original request ID after an uncertain outcome.
       }
       const data: Reply = await response.json();
@@ -149,7 +156,10 @@ function useRemoteStore(): StoreContextValue {
           accept(data, epoch.current);
           setIssue(undefined);
         }
-        else setIssue(data.error);
+        else {
+          if (response.status === 401 && current.current) clear();
+          setIssue(response.status === 401 ? undefined : data.error);
+        }
       } catch { if (running) setIssue('Could not reach the hotel server.'); }
       finally { polling = false; if (running) setHydrated(true); }
     }
@@ -160,16 +170,20 @@ function useRemoteStore(): StoreContextValue {
   useEffect(() => {
     function closeFleet(event: PageTransitionEvent) {
       if (event.persisted || !fleetKey.current) return;
+      const actor = current.current?.actor;
+      const worker = actor?.role === 'worker';
       void fetch('/api/pal', {
-        method: 'POST', headers: fleetHeaders(), body: JSON.stringify({ op: 'local-fleet', close: true }), keepalive: true,
+        method: 'POST', headers: { ...fleetHeaders(), ...(worker && { 'X-Mehmaan-Actor': actor.id }) },
+        body: JSON.stringify({ op: worker ? 'worker-fleet' : 'local-fleet', close: true }), keepalive: true,
       }).catch(() => undefined);
     }
-    if (!localDemo) return;
+    if (!localDemo && view?.actor.role !== 'worker') return;
     window.addEventListener('pagehide', closeFleet);
     return () => window.removeEventListener('pagehide', closeFleet);
-  }, [fleetHeaders, localDemo]);
+  }, [fleetHeaders, localDemo, view?.actor.role]);
   return {
-    state: view?.state ?? empty, actor: view?.actor, last: view?.last, live: view?.live ?? false,
+    state: view?.state ?? empty, actor: view?.actor, workerRequests: view?.workerRequests ?? [], robotStatuses: view?.fleet ?? [],
+    last: view?.last, live: view?.live ?? false,
     localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request, fleetRequest,
   };
 }

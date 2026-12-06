@@ -1,12 +1,26 @@
 'use client';
 
+import { useState } from 'react';
 import { acceptsGuestFrame, deliveryScope, guestOrders, guestOrderStatus } from '../lib/guest-tracking';
 import { displayOrderItems } from '../lib/order-details';
-import { useStore } from '../lib/store';
+import { needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
 import routes from '../public/hotel-world/room-routes.json';
 import LiveRobotViewport from './LiveRobotViewport';
 import { simulationHeight } from './SimulationPlaceholder';
 import type { useFleet } from './useFleet';
+
+const deliverySteps = ['Order received', 'Preparing', 'In transit', 'At room', 'Collected'];
+
+function DeliveryJourney({ order }: { order: Order }) {
+  const phase = orderPhase(order.phase);
+  if (phase === 'CANCELLED' || needsRecovery(order)) return null;
+  const step = order.collected || ['DONE', 'RETURNING', 'PARKING'].includes(phase) ? 4 :
+    phase === 'ARRIVED' ? 3 : phase === 'EN_ROUTE' ? 2 : phase === 'COLLECTING' ? 1 : 0;
+  return <ol className="guest-delivery-steps" aria-label="Delivery progress">
+    {deliverySteps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
+      className={index < step ? 'guest-step-complete' : undefined}>{label}</li>)}
+  </ol>;
+}
 
 export default function GuestDeliveryTracker({ fleet, room, orderId, onOrderChange }: {
   fleet: ReturnType<typeof useFleet>;
@@ -14,16 +28,25 @@ export default function GuestDeliveryTracker({ fleet, room, orderId, onOrderChan
   orderId: string | null;
   onOrderChange: (orderId: string) => void;
 }) {
-  const { state, hydrated, getState } = useStore();
+  const { state, hydrated, getState, localDemo } = useStore();
   const orders = guestOrders(state.orders, room, state.billing);
   const order = orders.find(({ id }) => id === orderId) ?? orders[0];
   const scope = order && deliveryScope(order, room);
   const source = scope && fleet.deliverySource(scope.orderId, scope.robotId, scope.taskId);
+  const [handover, setHandover] = useState<{ taskId: string; pending?: boolean; issue?: string }>();
+  const handoverState = handover?.taskId === scope?.taskId ? handover : undefined;
+
+  async function confirmCollection() {
+    if (!scope) return;
+    setHandover({ taskId: scope.taskId, pending: true });
+    const applied = await fleet.confirm(scope.orderId, scope.robotId, scope.taskId, 'ARRIVED');
+    setHandover({ taskId: scope.taskId, issue: applied ? undefined : 'Collection could not be confirmed. Check the delivery status and try again.' });
+  }
 
   return <section className="ops-panel ops-robot" aria-label="Delivery tracker">
     <div className="ops-stats">
       <div className="field">
-        <span>Your room {room}</span>
+        <span className="tag tag-accent">Your room {room}</span>
       </div>
       {hydrated && orders.length > 1 && <div className="field">
         <label htmlFor="tracking-order">Order to track</label>
@@ -36,6 +59,7 @@ export default function GuestDeliveryTracker({ fleet, room, orderId, onOrderChan
       <strong>{displayOrderItems(order)}</strong>
       <small className="ops-order-id text-muted">Order {order.id}</small>
       <p role="status">{guestOrderStatus(order, state.billing)}</p>
+      <DeliveryJourney order={order} />
     </> : <p role="status">{room ? 'There are no orders for this room yet.' : 'Choose your room to find your orders.'}</p>}
     {hydrated && order && scope && source && <>
       <h2 className="card-title">Your delivery robot</h2>
@@ -58,7 +82,12 @@ export default function GuestDeliveryTracker({ fleet, room, orderId, onOrderChan
       <p>{order.phase === 'RETURNING' ? 'Returning to the desk' : order.phase === 'PARKING' ? 'Parking at the desk' :
         order.assignment.position ? 'Latest reported position' : 'Waiting for the simulator to report a position'}</p>
     </div>}
-    {hydrated && scope && order?.phase === 'ARRIVED' && !order.collected && !order.assignment?.handedOverBy && <button type="button" className="btn btn-secondary"
-      onClick={() => fleet.confirm(scope.orderId, scope.robotId, scope.taskId, 'ARRIVED')}>Confirm items collected</button>}
+    {hydrated && scope && order?.phase === 'ARRIVED' && order.assignment?.handedOverBy && !order.collected &&
+      <p className="text-muted" role="status">Collection confirmed. The robot is preparing to leave.</p>}
+    {hydrated && scope && order?.phase === 'ARRIVED' && (localDemo || order.assignment?.binOpen) &&
+      !order.collected && !order.assignment?.handedOverBy && <button type="button" className="btn btn-secondary"
+        disabled={handoverState?.pending} onClick={() => void confirmCollection()}>
+        {handoverState?.pending ? 'Confirming…' : 'Confirm items collected'}</button>}
+    {handoverState?.issue && <p role="alert">{handoverState.issue}</p>}
   </section>;
 }

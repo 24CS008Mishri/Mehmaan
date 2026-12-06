@@ -27,7 +27,11 @@ export function displayOrderItems(order: { items: readonly string[]; lines?: rea
   return order.lines?.map(({ quantity, name }) => `${quantity} × ${name}`).join(', ') ?? displayItems(order.items);
 }
 
-export function roomEta(room: Room) {
+export function hasRobotRoute(room: string): room is keyof typeof routes {
+  return Object.hasOwn(routes, room) && routes[room as keyof typeof routes].length >= 2;
+}
+
+export function roomEta(room: keyof typeof routes) {
   return `${Math.ceil(estimateTravelSeconds(routes[room] as Pt[]))} s`;
 }
 

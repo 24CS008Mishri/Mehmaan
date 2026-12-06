@@ -1,11 +1,17 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { currentStay } from '../../../lib/billing';
+import { updateWorkerRequest, workerRequests } from '../../../lib/worker-requests';
 import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForRequest, viewState } from '../../../lib/pal/access';
+import { hotelAccess } from '../../../lib/pal/hotel-mode';
+import { applyHotelCommand } from '../../../lib/pal/hotel-access';
+import { workerAccounts } from '../../../lib/pal/worker-accounts';
+import { projectHotelFleet, runWorkerDelivery, syncWorkerFleet, workerFleetOwner } from '../../../lib/pal/worker-fleet';
+import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
 import { applyTurn } from '../../../lib/pal/conversation';
-import { noStore, type LiveDiagnostic } from '../../../lib/pal/contracts';
+import { noStore, type AssistantActor, type LiveDiagnostic } from '../../../lib/pal/contracts';
 import { inDemo, withDatabase, type RecordState, type Session } from '../../../lib/pal/database';
 import { createTavusClient, liveAvailable, TavusRequestError, TavusStartError } from '../../../lib/pal/provider';
-import { requestBody } from '../../../lib/pal/validation';
+import { hotelCommand, requestBody } from '../../../lib/pal/validation';
 import { interpretLanguage, translateReply, understandDispatch, understandGuestOrder, understandGuestWrapUp, understandInventory } from '../../../lib/pal/language';
 import { dispatchSpeech } from '../../../lib/pal/dispatch-speech';
 import { fleetMissions, localFleetOwner, updateLocalFleet } from '../../../lib/pal/local-fleet';
@@ -13,7 +19,7 @@ import { tavusLanguage } from '../../../lib/voice/languages';
 
 export const runtime = 'nodejs';
 const json = (body: object, status = 200) => Response.json(body, { status, headers: noStore });
-const unauthorized = () => json({ error: 'Your demo session changed. Refresh and try again.' }, 401);
+const unauthorized = () => json({ error: hotelAccess() ? 'Sign in to continue.' : 'Your demo session changed. Refresh and try again.' }, 401);
 function liveProblem(diagnostic: LiveDiagnostic, status: number, cleanupRequired = false) {
   console.warn('[Mehmaan PAL]', diagnostic.stage, diagnostic.status ?? 'no HTTP status', diagnostic.message);
   return json({ diagnostic, error: diagnostic.message, cleanupRequired }, status);
@@ -24,17 +30,24 @@ const sessionKey = (request: Request) => {
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)mehmaan_pal=([A-Za-z0-9_-]{43})(?:;|$)/u)?.[1];
   return token && digest(token);
 };
-const view = (doc: RecordState, session: Session) => ({
-  state: viewState(doc.state, session.actor), revision: doc.revision, actor: session.actor,
-  live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo: true,
-});
+function view(doc: RecordState, session: Session) {
+  const localDemo = !hotelAccess();
+  const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
+  const state = hotelFleet?.state ?? doc.state;
+  return {
+    state: viewState(state, session.actor), revision: doc.revision, actor: session.actor,
+    live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo,
+    ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
+    ...(session.actor.role === 'worker' && { workerRequests: workerRequests(state, workerAccounts()) }),
+  };
+}
 const SESSION_SECONDS = 12 * 3600;
 function cookie(request: Request, token: string, maxAge: number) {
   const secure = new URL(request.url).protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
-function newSession(doc: RecordState, key: string, role: Session['actor']['role'], previous?: Session): Session {
+function newSession(doc: RecordState, key: string, role: AssistantActor['role'], previous?: Session): Session {
   const actor = role === 'guest'
     ? { role, room: LOCAL_DEMO_ROOM, stayId: currentStay(doc.state.billing, LOCAL_DEMO_ROOM).id }
     : { role };
@@ -56,6 +69,14 @@ async function endLive(session?: Session) {
 export async function GET(request: Request) {
   try {
     const existing = sessionKey(request);
+    if (hotelAccess()) {
+      if (!existing) return unauthorized();
+      const data = await withDatabase((doc) => {
+        const session = sessionForRequest(doc, existing, request);
+        return session && view(doc, session);
+      }, false);
+      return data ? json(data) : unauthorized();
+    }
     if (existing) {
       const resumed = await inDemo(existing, () => withDatabase((doc) => {
         const saved = doc.sessions[existing];
@@ -91,12 +112,27 @@ export async function POST(request: Request) {
         origin !== `${new URL(request.url).protocol}//${request.headers.get('host')}`)) return json({ error: 'Invalid request.' }, 400);
   const raw = await request.text();
   if (raw.length > 50_000) return json({ error: 'Invalid request.' }, 400);
-  const body = requestBody.safeParse(await Promise.resolve().then(() => JSON.parse(raw)).catch(() => null));
+  const payload = await Promise.resolve().then(() => JSON.parse(raw)).catch(() => null);
+  const key = sessionKey(request);
+  const hotel = hotelAccess();
+  if (hotel) {
+    const access = hotelCommand.safeParse(payload);
+    if (access.success) {
+      try {
+        const { status, token, maxAge, previous, ...data } = await withDatabase((doc) => applyHotelCommand(doc, access.data, request, key));
+        const response = json(data, status);
+        if (token !== undefined) response.headers.set('Set-Cookie', cookie(request, token, maxAge ?? 0));
+        await endLive(previous);
+        return response;
+      } catch { return json({ error: 'The hotel database is unavailable.' }, 503); }
+    }
+  }
+  const body = requestBody.safeParse(payload);
   if (!body.success) return json({ error: 'Invalid request.' }, 400);
   const command = body.data;
-  const key = sessionKey(request);
+  if (hotel && command.op === 'local-role') return json({ error: 'Sign in to change dashboards.' }, 403);
   if (!key) return command.op === 'live-start' ? liveAuthProblem(401, 'Refresh to restore your demo session.') : unauthorized();
-  return inDemo(key, async () => {
+  const handle = async () => {
     try {
       if (command.op === 'local-role') {
         const { response, previous } = await withDatabase((doc) => {
@@ -114,8 +150,34 @@ export async function POST(request: Request) {
           const owner = session && localFleetOwner(session, request);
           if (!owner) return unauthorized();
           updateLocalFleet(doc, owner, command.action, command.close);
-          return json({ missions: command.action || command.close ? [] : fleetMissions(doc, owner) });
+          return json({ missions: command.action || command.close ? [] : fleetMissions(doc.state, owner) });
         }, Boolean(command.action || command.close));
+      }
+      if (command.op === 'worker-fleet') {
+        const write = Boolean(command.ready || command.action || command.close);
+        return await withDatabase((doc) => {
+          const session = sessionForRequest(doc, key, request);
+          if (!session) return unauthorized();
+          const owner = workerFleetOwner(session, request);
+          if (!owner) return json({ error: 'Sign in as a Worker to operate the fleet.' }, 403);
+          if (write) syncWorkerFleet(doc, session, owner, command);
+          return json({ missions: write ? [] : fleetMissions(projectHotelFleet(doc).state, owner) });
+        }, write);
+      }
+      if (command.op === 'worker-request') {
+        return await withDatabase((doc) => {
+          const session = sessionForRequest(doc, key, request);
+          if (!session) return unauthorized();
+          if (session.actor.role !== 'worker') return json({ error: 'Sign in as a Worker to update requests.' }, 403);
+          let applied = session.writes[command.requestId];
+          if (applied === undefined) {
+            const next = updateWorkerRequest(doc.state, workerAccounts(), session.actor.workerId, command.action);
+            applied = next !== doc.state;
+            session.writes[command.requestId] = applied;
+            if (applied) { doc.state = next; doc.revision++; }
+          }
+          return json({ ...view(doc, session), applied });
+        });
       }
       if (command.op === 'live-end') {
         const active = await withDatabase((doc) => {
@@ -202,7 +264,7 @@ export async function POST(request: Request) {
         dispatchText && !dispatch?.assign && !dispatch?.query && !dispatch?.inferIntent
           ? understandInventory(key, dispatchText, request) : undefined,
         understandGuestOrder(key, command.turn, request, interpretation),
-        dispatchText ? understandDispatch(key, dispatchText, request) : undefined,
+        !hotel && dispatchText ? understandDispatch(key, dispatchText, request) : undefined,
         understandGuestWrapUp(key, command.turn, request, interpretation),
       ]) : [];
       const interpreted = performance.now();
@@ -213,11 +275,19 @@ export async function POST(request: Request) {
         if (command.op === 'manual') {
           const applied = session.writes[command.requestId];
           if (applied !== undefined) return { body: { applied, ...view(doc, session) } };
-          const next = runAction(doc.state, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
-          const changed = next !== doc.state;
+          const current = hotel && session.actor.role !== 'worker' ? projectHotelFleet(doc).state : doc.state;
+          const next = session.actor.role === 'worker' ? runWorkerDelivery(doc, session, request, command.action) :
+            runAction(current, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
+          const changed = next !== current;
           if (changed) { doc.state = next; doc.revision++; }
           session.writes[command.requestId] = changed;
           return { body: { applied: changed, ...view(doc, session) } };
+        }
+        if (session.actor.role === 'worker') {
+          const dashboard = view(doc, session);
+          const result = answerWorkerTurn({ workerId: session.actor.workerId, requests: dashboard.workerRequests ?? [],
+            fleet: dashboard.fleet ?? [] }, session.conversation, command.turn, interpretation);
+          return { body: { ...dashboard, last: session.conversation.last, result }, role: session.actor.role };
         }
         const activeLive = command.video && mode() === 'live' && session.live && session.live.expiresAt > Date.now()
           ? session.live : undefined;
@@ -226,10 +296,12 @@ export async function POST(request: Request) {
         }
         if (command.turn.welcome && activeLive) activeLive.welcomeTurnId = command.turn.turnId;
         const turn = command.turn.welcome && activeLive ? { ...command.turn, newConversation: true as const } : command.turn;
-        const { state, result } = applyTurn(doc.state, session.actor, session.conversation, turn, {
-          hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request),
+        const hotelFleet = hotel ? projectHotelFleet(doc) : undefined;
+        const current = hotelFleet?.state ?? doc.state;
+        const { state, result } = applyTurn(current, session.actor, session.conversation, turn, {
+          hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request), hotelFleet: hotelFleet?.fleet,
         });
-        if (doc.state !== state) { doc.state = state; doc.revision++; }
+        if (current !== state) { doc.state = state; doc.revision++; }
         const live = result.spoken && activeLive && !activeLive.echoed.includes(turn.turnId) ? activeLive : undefined;
         if (live) live.echoed.push(command.turn.turnId);
         return { body: { result, ...view(doc, session) }, live, role: session.actor.role };
@@ -237,7 +309,7 @@ export async function POST(request: Request) {
       if (!response) return unauthorized();
       const committed = performance.now();
       if (command.op === 'turn' && 'result' in response.body && response.body.result?.spoken) {
-        const translated = await translateReply(response.body.result, command.turn.locale, request.signal);
+        const translated = await translateReply(response.body.result, command.turn.locale, request.signal, response.role === 'worker');
         if (translated !== response.body.result) {
           const original = response.body.result;
           response.body.result = translated;
@@ -260,5 +332,6 @@ export async function POST(request: Request) {
       if (command.op === 'live-start') return liveAuthProblem(503, 'The hotel session is unavailable. Reload the app.');
       return json({ error: 'The hotel database or service is unavailable.' }, 503);
     }
-  });
+  };
+  return hotel ? handle() : inDemo(key, handle);
 }

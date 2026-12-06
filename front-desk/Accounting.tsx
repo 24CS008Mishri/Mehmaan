@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { accountingStatus, accountingStays, paymentTotal, remainingAfterCash, type AccountingStay } from '../lib/accounting';
 import { currentStay, formatINR, type Charge } from '../lib/billing';
 import { displayOrderItems } from '../lib/order-details';
-import { useStore } from '../lib/store';
-import { orderStatus } from './DeliveryOperations';
+import { orderStatus, useStore } from '../lib/store';
 import { ChargeStatus, ConfirmCashButton, orderRef, paymentLabel, timestamp } from './RoomBilling';
 
 const money = formatINR;
@@ -34,7 +33,7 @@ function StayStatus({ row }: { row: AccountingStay }) {
 }
 
 function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void }) {
-  const { state, request } = useStore();
+  const { state, request, localDemo } = useStore();
   const [notice, setNotice] = useState('');
   const [opening, setOpening] = useState(false);
   const chargesByOrder = new Map(row.charges.map((charge) => [charge.orderId, charge]));
@@ -54,7 +53,7 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
       <strong aria-live="polite">{money(row.due)}</strong>
       <StayStatus row={row} />
     </div>
-    {row.stay.checkedOutAt && currentStay(state.billing, row.stay.room).id === row.stay.id &&
+    {localDemo && row.stay.checkedOutAt && currentStay(state.billing, row.stay.room).id === row.stay.id &&
       <form className="folio-flow" onSubmit={async (event) => {
         event.preventDefault();
         if (opening) return;
@@ -134,12 +133,13 @@ function StayDetail({ row, onClose }: { row: AccountingStay; onClose: () => void
 }
 
 export default function Accounting({ initialRoom = '' }: { initialRoom?: string }) {
-  const { state } = useStore();
+  const { state, localDemo } = useStore();
   const [scope, setScope] = useState<'current' | 'past'>('current');
   const [query, setQuery] = useState(initialRoom);
   const [filter, setFilter] = useState<Filter>('All statuses');
   const [selectedId, setSelectedId] = useState('');
-  const scoped = accountingStays(state).filter(({ current }) => current === (scope === 'current'));
+  const scoped = accountingStays(state).filter(({ current, stay }) =>
+    current === (scope === 'current') && (localDemo || stay.openedAt));
   const rows = scoped.filter((row) => row.stay.room.includes(query.trim()) && (
     filter === 'All statuses' ||
     (filter === 'Outstanding' ? row.due > 0 : accountingStatus(row) === filter)

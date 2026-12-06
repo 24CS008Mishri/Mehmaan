@@ -20,7 +20,9 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   onLiveChange?: (active: boolean) => void;
   paymentCard?: ReactNode;
 }) {
-  const { actor, live, last, request, startupAuthIssue, state } = useStore();
+  const { actor, live, last, request, startupAuthIssue, state, localDemo } = useStore();
+  const worker = actor?.role === 'worker';
+  const speechRole = worker ? 'staff' : actor?.role;
   const [output, setOutput] = useState<TurnResult>();
   const [transcript, setTranscript] = useState('');
   const [preview, setPreview] = useState('');
@@ -208,7 +210,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     const replyLang = language === 'gu-IN' ? 'gujarati' : language === 'hi-IN' ? 'hindi' :
       language === 'hi-IN-x-hinglish' ? 'hinglish' : 'english';
     setAudioIssue('');
-    play({ reply: fallback || reply.spoken, replyLang, locale: speechVoice(language)?.locale ?? language, role: actor?.role },
+    play({ reply: fallback || reply.spoken, replyLang, locale: speechVoice(language)?.locale ?? language, role: speechRole },
       speechReady === true, () => undefined, () =>
       setAudioIssue(language === 'gu-IN' ? 'Gujarati audio is unavailable here. You can still read the reply or replay it.' :
         'Audio playback is unavailable. You can still read the reply or replay it.'), finished, () => {
@@ -312,9 +314,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     completed: 'Completed', cancelled: 'Cancelled', failed: 'Action unavailable' })[answer.status];
   const liveNotice = notice || (startupAuthIssue && liveDiagnosticText(startupAuthIssue));
   const isStaff = actor?.role === 'staff';
+  const reception = isStaff && !localDemo;
   const assistant = assistantName(actor?.role);
-  const title = isStaff ? `${assistant} · Staff Operations` : `${assistant} · Guest Front Desk`;
-  const payment = !isStaff && answer?.paymentChoice &&
+  const title = worker ? assistant : reception ? `${assistant} · Reception` : isStaff ? `${assistant} · Staff Operations` : `${assistant} · Guest Front Desk`;
+  const payment = actor?.role === 'guest' && answer?.paymentChoice &&
     chargeForOrder(state.billing, answer.paymentChoice.orderId)?.status === 'choice' ? answer.paymentChoice : undefined;
   const greeting = locale === 'gu-IN' ? (isStaff ? 'નમસ્તે, સ્ટાફ' : 'નમસ્તે!') :
     locale.startsWith('hi-IN') ? (isStaff ? 'नमस्ते, स्टाफ' : 'नमस्ते!') : (isStaff ? 'Hello, team.' : 'Welcome.');
@@ -360,7 +363,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         replyLanguage === 'hindi' || replyLanguage === 'hinglish' ? 'साफ़ सुनाई नहीं दिया। फिर से कहेंगे?' :
           'I didn’t catch that. Please say it again.';
       setNotice(`${clarification} ${diagnostic}`);
-      play({ reply: clarification, replyLang: replyLanguage, role: actor?.role }, speechReady, () => undefined, () => undefined, () => {
+      play({ reply: clarification, replyLang: replyLanguage, role: speechRole }, speechReady, () => undefined, () => undefined, () => {
         if (!activeVoice.current) return;
         setAutoStart(0);
         setCaptureVersion((previous) => previous + 1);
@@ -407,7 +410,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     </>;
     if (liveNotice) card = <>{card}<p role="status">{liveNotice}</p>{retry &&
       <button onClick={() => void send({}, retry)}>Retry previous turn</button>}</>;
-    return <LiveCall assistant={assistant} stageRef={microphone} connected={connected} busy={busy} listening={listening}
+    return <LiveCall assistant={isStaff ? 'MAYA' : 'VAANI'} stageRef={microphone} connected={connected} busy={busy} listening={listening}
       speaking={remoteSpeaking} transcript={transcript} interim={preview} speech={captionStarted && !busy ? answer : undefined}
       language={inputLocale} history={captions} card={card} mic={voiceInput} onEnd={() => {
         endConversation(); void endVideo();
@@ -432,7 +435,8 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   return <div className={`talk-shell${stock ? ' pal-in-stock' : ''}`}>
     <section className="talk-stage" aria-label={title} ref={microphone}>
       <div className="talk-top">
-        <div><strong className="talk-wordmark">{assistant}</strong><div>{isStaff ? 'Staff operations' : `Room ${actor?.room ?? ''}`}</div></div>
+        <div><strong className="talk-wordmark">{assistant}</strong>{!worker && <div>{reception ? 'Reception' : isStaff ? 'Staff operations' :
+          `Room ${actor?.role === 'guest' ? actor.room ?? '' : ''}`}</div>}</div>
         <label className="talk-language">Language<select aria-label="Language" value={autoDetect ? 'auto' : locale} disabled={listening || busy || Boolean(video)} onChange={(event) => {
           endConversation();
           const next = event.target.value;
@@ -473,7 +477,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         }}>End conversation</button>}
         <button type="button" disabled={listening || busy} onClick={() => { endConversation(); setDraftMode('wispr'); draftRef.current?.focus(); }}>Use Wispr Flow</button>
         <button type="button" disabled={listening || busy} onClick={() => { endConversation(); setDraftMode('typed'); draftRef.current?.focus(); }}>Type instead</button>
-        {!live && <button disabled type="button" title="Video calls are disabled in demo mode">Start video call</button>}
+        {!worker && !live && <button disabled type="button" title="Video calls are disabled in demo mode">Start video call</button>}
       </div>
       {draftMode && <form className="talk-draft" onSubmit={(event) => {
         event.preventDefault();
@@ -507,11 +511,13 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         <p className="talk-reply" aria-live="polite" lang={answer?.speechLocale?.split('-x-')[0]}>{busy ? 'Processing your request…' : answer?.spoken}</p>
       </div> :
         <div className="talk-shortcuts">
-          <button type="button" onClick={() => isStaff ? void send({ transcript: 'What is low in stock?' }) : onNavigate('menu')}>
-            {isStaff ? 'Check low stock' : 'Order room service'}
+          <button type="button" onClick={() => worker ? void send({ transcript: 'What requests are waiting?' }) :
+            isStaff ? void send({ transcript: 'What is low in stock?' }) : onNavigate('menu')}>
+            {worker ? 'What requests are waiting?' : isStaff ? 'Check low stock' : 'Order room service'}
           </button>
-          <button type="button" onClick={() => isStaff ? onNavigate('queue') : void send({ transcript: 'Report a problem' })}>
-            {isStaff ? 'View order queue' : 'Report a problem'}
+          <button type="button" onClick={() => worker ? void send({ transcript: 'Which robots are available?' }) :
+            isStaff ? onNavigate(reception ? 'fleet' : 'queue') : void send({ transcript: 'Report a problem' })}>
+            {worker ? 'Which robots are available?' : reception ? 'View fleet' : isStaff ? 'View order queue' : 'Report a problem'}
           </button>
         </div>}
       {answer?.englishSpeech && answer.speechLocale && !speechVoice(answer.speechLocale) && <label>

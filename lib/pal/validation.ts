@@ -1,11 +1,24 @@
 import { z } from 'zod';
 import { replyLocales } from '../voice/languages';
+import { workerUsername } from './worker-accounts';
 
 export const key = z.string().regex(/^[a-zA-Z0-9-]{1,100}$/);
 const text = z.string().trim().min(1).max(500);
 const short = z.string().trim().min(1).max(80);
 const whole = z.number().int().min(0).max(10_000_000);
-const room = z.enum(['1002', '2013', '3014', '3005']);
+export const roomNumber = z.string().regex(/^\d{1,6}$/u);
+const room = roomNumber;
+
+export const hotelCommand = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('reception-login'), password: z.string().min(1).max(512) }),
+  z.object({ op: z.literal('worker-login'), username: workerUsername, password: z.string().min(1).max(512) }),
+  z.object({ op: z.literal('guest-login'), code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/u) }),
+  z.object({ op: z.literal('sign-out') }),
+  z.object({ op: z.literal('add-room'), room }),
+  z.object({ op: z.literal('check-in'), room }),
+  z.object({ op: z.literal('guest-invite'), room, stayId: key }),
+  z.object({ op: z.literal('close-stay'), room, stayId: key }),
+]);
 const method = z.enum(['cash', 'online']);
 const time = z.iso.datetime();
 const line = z.object({ itemId: key, name: short, quantity: whole, unitPaise: whole });
@@ -31,10 +44,13 @@ const billing = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new-stay'), room, stayId: key, id: key, now: time }),
 ]);
 const mission = { id: key, missionId: key };
-const syncMission = z.object({ type: z.literal('SYNC_MISSION'), ...mission, robotId: z.enum(['robot_1', 'robot_2']),
+const robotId = z.enum(['robot_1', 'robot_2']);
+const syncMission = z.object({ type: z.literal('SYNC_MISSION'), ...mission, robotId,
   phase: z.enum(['QUEUED','COLLECTING','EN_ROUTE','ARRIVED','RETURNING','RECALLED','PARKING','DONE','AT_DESK']),
   progress: z.number().min(0).max(100), atDesk: z.boolean(), binOpen: z.boolean(), collected: z.boolean().optional(),
-  position: z.object({ x: z.number().min(-10).max(10), y: z.number().min(-10).max(10), yawDeg: z.number().min(-360).max(360) }).optional() });
+  position: z.object({ x: z.number().min(-10).max(10), y: z.number().min(-10).max(10), yawDeg: z.number().min(-360).max(360) }).optional(),
+  scene: z.object({ joints: z.array(z.number().min(-1_000_000).max(1_000_000)).min(7).max(64),
+    camera: z.string().regex(/^[a-z0-9_]{1,40}$/u) }).optional() });
 export const storeAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('INVENTORY'), action: inventory }),
   z.object({ type: z.literal('BILLING'), action: billing }),
@@ -67,7 +83,12 @@ export const requestBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('local-role'), role: z.enum(['guest', 'staff']) }),
   z.object({ op: z.literal('local-fleet'), close: z.literal(true).optional(),
     action: z.union([syncMission, z.object({ type: z.literal('INTERRUPT_MISSION'), ...mission })]).optional() }),
+  z.object({ op: z.literal('worker-fleet'), close: z.literal(true).optional(), ready: z.array(robotId).max(2).optional(),
+    action: z.union([syncMission, z.object({ type: z.literal('INTERRUPT_MISSION'), ...mission })]).optional() })
+    .refine(({ action, close, ready }) => [action, close, ready].filter(Boolean).length <= 1),
   z.object({ op: z.literal('manual'), requestId: key, action: storeAction }),
+  z.object({ op: z.literal('worker-request'), requestId: key,
+    action: z.object({ kind: z.enum(['claim', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key }) }),
   z.object({ op: z.literal('turn'), turn, video: z.literal(true).optional() }),
   z.object({ op: z.literal('live-start'), explicit: z.literal(true), locale: z.enum(replyLocales).optional() }),
   z.object({ op: z.literal('live-end') }),

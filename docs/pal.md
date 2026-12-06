@@ -18,12 +18,35 @@ Each browser starts with its own server-side sample hotel. The session cookie pr
 
 The local server uses SQLite at `.mehmaan/pal.sqlite`. Vercel requires a pooled PostgreSQL connection in the project?s Production environment as `PAL_DATABASE_URL`. The backend initializes the per-demo table automatically. Set `PAL_MODE=live` only if you want the explicit Tavus start controls.
 
+## Sign in as a Worker in hotel mode
+
+Set `PAL_ACCESS_MODE=hotel` and configure `PAL_RECEPTION_PASSWORD` in the server environment. Give each worker a unique username and generate an individual password and hash privately.
+
+Reception issues a one-time guest code and QR from **Rooms**. Guests can enter the code, scan the QR, or open the copied sign-in link. Scanning the QR or opening the link fills in the same code. The guest confirms sign-in to redeem it. Use the room directory to filter by occupancy, open a room’s account, or confirm checkout.
+
+QR codes open a dedicated guest sign-in page. A browser with an existing session can redeem a fresh invite for a different stay. An expired or used invite gives a sign-in error. Set `PAL_GUEST_APP_URL=https://mehmaan-seven.vercel.app` to use the hosted address when the issuer and hosted app share the same `PAL_DATABASE_URL`. Invites backed by local SQLite use Reception’s address. Enable `PAL_ACCESS_MODE=hotel` on Vercel for hosted guest sign-in and deploy the guest sign-in page there.
+
+Each check-in creates a new stay ID. Mehmaan stores room charges, payments, orders, and service requests under that ID. Reception can find current and previous stays in **Accounting**. Local hotel data is stored in `.mehmaan/pal.sqlite` by default. When `PAL_DATABASE_URL` is configured, the app stores hotel data in PostgreSQL.
+
+```powershell
+node -e "const crypto = require('node:crypto'); const password = crypto.randomBytes(32).toString('base64url'); console.log({ password, hash: crypto.createHash('sha256').update(password).digest('hex') })"
+```
+
+Give the generated password to the worker. Set `PAL_WORKER_ACCOUNTS` to a JSON object that maps each lowercase username to their generated hash, then restart the server. For Docker Compose, put the same variables in its `.env` file. Choose **Worker sign-in** on the hotel sign-in screen. A worker can claim a request in **Request Queue**, see its details in **Prepare & Load**, and complete service requests there.
+
+For a delivery, select a ready robot in **Prepare & Load**. After the simulator opens the bin, confirm loading to send it. The guest tracks the delivery and confirms collection when the robot opens its bin at the room. Reception and Workers can see the return progress, and the robot becomes available when it parks at the desk. Keep the assigning Worker tab open while the simulator is running. If the tab disconnects or a worker reports a robot problem, the assignment is held for recovery in **Fleet & Deliveries**.
+
+Robot delivery runs in the MuJoCo simulator. It requires a waypoint path in `public/hotel-world/room-routes.json` for each destination room. Rooms can still receive bookings and service requests while their robot route is unavailable.
+
+Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 1002?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
+
 ## Verification
 
 ```powershell
 npm.cmd run test:pal
 npm.cmd run build
 npm.cmd run verify:pal
+node tooling/verify-worker-flow.mjs
 npm.cmd run verify:talk
 npm.cmd run lint
 npm.cmd run typecheck

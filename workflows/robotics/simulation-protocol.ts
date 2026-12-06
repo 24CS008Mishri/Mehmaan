@@ -1,6 +1,7 @@
 import type { Engine, Phase, Task } from './delivery-controller';
 
-export type EngineState = { robot: Engine['robot']; orderId: string; task: Task };
+export type SimulatorPose = { joints: number[]; camera: string };
+export type EngineState = { robot: Engine['robot']; orderId: string; task: Task; scene?: SimulatorPose };
 
 export type SceneGeometry = {
   ngeom: number;

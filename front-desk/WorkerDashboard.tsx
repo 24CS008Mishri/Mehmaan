@@ -1,0 +1,178 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useStore } from '../lib/store';
+import { workerRequestNeedsAttention, type WorkerRequest, type WorkerUpdate } from '../lib/worker-requests';
+import { FleetOverview } from './DeliveryOperations';
+import Pal from './Pal';
+import { SignOut } from './StayAccess';
+import type { useFleet } from './useFleet';
+import { WorkerDeliveryControls, WorkerDeliveryRecovery } from './WorkerDeliveryControls';
+
+const tabs = { voice: 'Assistant', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries', completed: 'Completed' } as const;
+const queueFilters = { all: 'All requests', waiting: 'Waiting', mine: 'Mine', attention: 'Needs attention' } as const;
+
+function requestAnchor(id: string) {
+  return `worker-request-${id}`;
+}
+
+function timeWaiting(createdAt: string, now: number) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(createdAt)) / 60_000));
+  if (!Number.isFinite(minutes)) return 'Unknown';
+  if (minutes < 1) return '< 1 min';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function description(row: WorkerRequest) {
+  return row.type === 'order' ? row.items.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ') : row.description;
+}
+
+export default function WorkerDashboard({ workerId, fleet }: { workerId: string; fleet: ReturnType<typeof useFleet> }) {
+  const { workerRequests, request, storageIssue } = useStore();
+  const [tab, setTab] = useState<keyof typeof tabs>('queue');
+  const [navigationOpen, setNavigationOpen] = useState(true);
+  const [focusedRequest, setFocusedRequest] = useState<string>();
+  const [filter, setFilter] = useState<keyof typeof queueFilters>('all');
+  const [search, setSearch] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState('');
+  const queue = workerRequests.filter(({ status }) => status !== 'Completed' && status !== 'Cancelled');
+  const mine = queue.filter(({ claimedBy }) => claimedBy === workerId);
+  const waiting = queue.filter(({ status }) => status === 'Waiting');
+  const attention = queue.filter(workerRequestNeedsAttention);
+  const completed = workerRequests.filter(({ status }) => status === 'Completed' || status === 'Cancelled').reverse();
+  const interrupted = queue.filter((row) => row.type === 'order' && row.delivery?.interrupted);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (focusedRequest) document.getElementById(requestAnchor(focusedRequest))?.focus();
+  }, [focusedRequest, tab]);
+
+  function navigate(destination: string, reference?: string) {
+    if (!Object.hasOwn(tabs, destination)) return;
+    setTab(destination as keyof typeof tabs);
+    setFocusedRequest(reference);
+    if (reference && destination === 'queue') { setFilter('all'); setSearch(''); }
+    setIssue('');
+  }
+
+  async function update(kind: WorkerUpdate['kind'], { type, id }: WorkerRequest) {
+    setBusy(true);
+    setIssue('');
+    const result = await request({ op: 'worker-request', requestId: crypto.randomUUID(), action: { kind, type, id } });
+    if (result.applied && kind === 'claim') navigate('prepare', id);
+    if (!result.applied) setIssue(result.error ?? 'The request has changed. Check its current status and try again.');
+    setBusy(false);
+  }
+
+  const filteredQueue = { all: queue, waiting, mine, attention }[filter].filter((row) => {
+    const query = search.trim().toLowerCase();
+    return [row.room, row.id, description(row)].some((value) => value.toLowerCase().includes(query));
+  });
+  const rows = tab === 'queue' ? filteredQueue : completed;
+  return <div className="ops-container">
+    <div className={`ops-shell${navigationOpen ? ' ops-shell-sidebar' : ''}`}>
+      {navigationOpen && <aside className="ops-sidebar" id="worker-navigation">
+        <Link href="/" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan home">
+          <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
+        </Link>
+        <nav className="ops-nav" aria-label="Worker dashboard">
+          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((id) => <button key={id} type="button"
+            aria-current={tab === id ? 'page' : undefined} onClick={() => navigate(id)}>
+            {tabs[id]}{(id === 'queue' || id === 'prepare') && <span className="ops-nav-count">{id === 'queue' ? queue.length : mine.length}</span>}
+          </button>)}
+        </nav>
+      </aside>}
+      <main className="ops-main">
+        <header className="ops-toolbar">
+          <button type="button" className="btn btn-secondary" aria-controls="worker-navigation" aria-expanded={navigationOpen}
+            onClick={() => setNavigationOpen(!navigationOpen)}>{navigationOpen ? 'Hide menu' : 'Show menu'}</button>
+          <span className="tag tag-neutral">Worker · {workerId}</span>
+          <SignOut />
+        </header>
+        {tab === 'voice' ? <h1 className="talk-sr">Talk to the Worker Assistant</h1> :
+          <div className="ops-section-head"><h1>{tabs[tab]}</h1></div>}
+        {(issue || storageIssue) && <p role="alert">{issue || storageIssue}</p>}
+        {tab === 'voice' ? <Pal onNavigate={(destination, options) => navigate(destination, options?.reference)} /> :
+          tab === 'fleet' ? <div className="ops-delivery-sections">
+          <FleetOverview />
+          {Object.entries(fleet.robots).map(([id, runtime]) => runtime.error && <div className="ops-delivery-actions" key={id}>
+            <span>{runtime.error}</span><button type="button" className="btn btn-secondary" onClick={() => fleet.reset(id)}>Retry simulator</button>
+          </div>)}
+          {interrupted.length > 0 && <section className="ops-delivery-sections" aria-label="Interrupted deliveries">
+            <h2 className="card-title">Needs attention</h2>
+            {interrupted.map((order) => order.type === 'order' && <WorkerDeliveryRecovery key={order.id} order={order} />)}
+          </section>}
+        </div> : tab === 'prepare' ? <section className="ops-delivery-sections" aria-label="Claimed requests">
+          {mine.length ? mine.map((row) => <article className="ops-panel ops-robot" key={`${row.type}:${row.id}`}
+            id={requestAnchor(row.id)} tabIndex={-1}>
+            <h2 className="card-title">Room {row.room} · {row.type === 'order' ? 'Delivery order' : 'Service request'}</h2>
+            <div className="ops-delivery-actions"><span className="tag tag-neutral">{row.status}</span>
+              <small className="ops-order-id text-muted">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></div>
+            {row.type === 'order' ? <ul>{row.items.map(({ name, quantity }, index) => <li key={`${name}:${index}`}>
+              {quantity} × {name}
+            </li>)}</ul> : <p>{row.description}</p>}
+            {row.type === 'order' && <>
+              {row.issue && <p role="status">Missing items reported.</p>}
+              {(row.status === 'Claimed' || row.delivery?.phase === 'COLLECTING' && !row.delivery.loadConfirmed && !row.delivery.interrupted) &&
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void update(row.issue ? 'clear-issue' : 'report-missing', row)}>
+                  {row.issue ? 'Clear missing items' : 'Report missing items'}
+                </button>}
+              <WorkerDeliveryControls order={row} fleet={fleet} />
+            </>}
+            {row.status === 'Claimed' && <div className="ops-delivery-actions">
+              {row.type === 'service' && <button type="button" className="btn btn-primary" disabled={busy}
+                onClick={() => void update('complete', row)}>Mark complete</button>}
+              <button type="button" className="btn btn-secondary" disabled={busy}
+                onClick={() => void update('release', row)}>Return to queue</button>
+            </div>}
+          </article>) : <div className="ops-empty">Claim a request from the queue to see it here.</div>}
+        </section> : <div className="ops-delivery-sections">
+          {tab === 'queue' && <>
+            <div className="ops-stats stay-summary" aria-label="Request totals">
+              {[['Waiting', waiting.length], ['Mine', mine.length], ['Needs attention', attention.length]].map(([label, count]) =>
+                <div key={label} className="ops-panel ops-stat"><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}
+            </div>
+            <section className="ops-panel stay-panel stay-actions" aria-label="Request filters">
+              <div className="field"><label htmlFor="worker-request-search">Search requests</label>
+                <input className="input" id="worker-request-search" type="search" placeholder="Room, item, or order reference"
+                  value={search} onChange={(event) => setSearch(event.target.value)} />
+              </div>
+              <div className="field"><label htmlFor="worker-request-filter">Show</label>
+                <select className="input" id="worker-request-filter" value={filter} onChange={(event) => setFilter(event.target.value as keyof typeof queueFilters)}>
+                  {Object.entries(queueFilters).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </div>
+            </section>
+          </>}
+          <section className="ops-panel ops-table" aria-label={tabs[tab]} tabIndex={0}>
+          {rows.length ? <table className="table">
+            <thead><tr><th>Room</th><th>Request</th>{tab === 'queue' && <th>Waiting</th>}<th>Status</th><th>Worker</th>
+              {tab === 'queue' && <th>Action</th>}</tr></thead>
+            <tbody>{rows.map((row) => <tr key={`${row.type}:${row.id}`} id={requestAnchor(row.id)} tabIndex={-1}>
+              <td>{row.room}</td><td>{description(row)}{row.type === 'service' && workerRequestNeedsAttention(row) &&
+                <> <span className="tag tag-accent-2">High urgency</span></>}
+                <small className="ops-order-id text-muted ops-record-meta">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></td>
+              {tab === 'queue' && <td>{timeWaiting(row.createdAt, now)}</td>}
+              <td><span className={`tag ${workerRequestNeedsAttention(row) && row.status !== 'Completed' ? 'tag-accent-2' :
+                row.status === 'Claimed' || row.status === 'In progress' ? 'tag-accent' : 'tag-neutral'}`}>{row.status}</span></td>
+              <td>{row.claimedBy === workerId ? 'You' : row.claimedBy ?? '—'}</td>
+              {tab === 'queue' && <td>{row.status === 'Waiting' ? <button type="button" className="btn btn-secondary" disabled={busy}
+                onClick={() => void update('claim', row)}>Claim request</button> : row.claimedBy === workerId &&
+                <button type="button" className="folio-link" onClick={() => navigate('prepare', row.id)}>Open request</button>}</td>}
+            </tr>)}</tbody>
+          </table> : <div className="ops-empty">{tab === 'queue' ?
+            (queue.length ? 'No requests match these filters.' : 'No open requests.') : 'No completed or cancelled requests.'}</div>}
+          </section>
+        </div>}
+      </main>
+    </div>
+  </div>;
+}

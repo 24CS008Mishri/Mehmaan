@@ -3,29 +3,14 @@
 import { useEffect, useState } from 'react';
 import { displayOrderItems, robotRoster } from '../lib/order-details';
 import { chargeForOrder } from '../lib/billing';
-import { dispatchQueue, needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
+import { dispatchQueue, fleetStatus, needsRecovery, orderPhase, orderStatus, useStore, type Order } from '../lib/store';
 import LiveRobotViewport from './LiveRobotViewport';
+import ReadOnlyRobotViewport from './ReadOnlyRobotViewport';
 import RobotSimulation from './RobotSimulation';
 import SimulationPlaceholder, { simulationHeight } from './SimulationPlaceholder';
 import type { useFleet } from './useFleet';
 
 type Fleet = ReturnType<typeof useFleet>;
-
-const phaseLabels: Record<string, string> = {
-  QUEUED: 'Waiting for assignment', COLLECTING: 'Waiting for staff to load', EN_ROUTE: 'En route',
-  ARRIVED: 'At room', RETURNING: 'Returning to desk', RECALLED: 'Recalled · returning to desk',
-  PARKING: 'Parking at desk', DONE: 'Delivered', AT_DESK: 'At desk', CANCELLED: 'Cancelled',
-};
-
-export function phaseLabel(phase: string) {
-  return phaseLabels[phase] ?? phaseLabels[orderPhase(phase)] ?? phase;
-}
-
-export function orderStatus(order: Order) {
-  const last = order.assignment?.loadConfirmed && order.phase === 'COLLECTING'
-    ? 'Load confirmed · preparing departure' : phaseLabel(order.phase);
-  return needsRecovery(order) ? `Recovery needed · last status ${last.toLowerCase()}` : last;
-}
 
 function Handover({ order, fleet }: { order: Order; fleet: Fleet }) {
   const assignment = order.assignment;
@@ -166,18 +151,32 @@ export function FleetSimulations({ fleet }: { fleet: Fleet }) {
   });
 }
 
+export function FleetOverview({ showSimulator = false }: { showSimulator?: boolean }) {
+  const { robotStatuses } = useStore();
+  return <section className="ops-fleet-grid" aria-label="Robot fleet">
+    {robotStatuses.map(({ id, name, label, room, progress, available, scene }) => <article className="ops-panel ops-robot" key={id} aria-label={name}>
+      <div className="ops-robot-heading"><h2 className="card-title">{name}</h2></div>
+      <div className="ops-delivery-actions"><span className={`tag ${available ? 'tag-accent' : label.startsWith('Recovery needed') ? 'tag-accent-2' : 'tag-neutral'}`}>{label}</span>
+        {room && <span>Room {room}</span>}</div>
+      {progress !== undefined && <label className="ops-delivery-progress">Last reported progress · {progress}%
+        <progress value={progress} max={100} />
+      </label>}
+      {showSimulator && <ReadOnlyRobotViewport robotId={id} scene={scene} />}
+    </article>)}
+  </section>;
+}
+
 export function RobotFleet({ fleet }: { fleet: Fleet }) {
   const { state, hydrated } = useStore();
   return <section aria-label="Robot fleet">
     {robotRoster.length > 1 && <p className="text-muted">Each robot simulates its route in a separate MuJoCo world.</p>}
     <div className="ops-fleet-grid">
       {robotRoster.map(({ id, name }) => {
-        const { generation, handle, error } = fleet.robots[id];
+        const runtime = fleet.robots[id];
         const order = hydrated ? state.orders.find(({ assignment }) => assignment?.robotId === id) : undefined;
         const assignment = order?.assignment;
-        const status = assignment && order
-          ? assignment.interrupted || order.phase === 'COLLECTING' ? orderStatus(order) : phaseLabel(assignment.phase)
-          : error ? 'Unavailable' : handle ? 'Available at desk' : 'Starting simulator';
+        const status = assignment ? fleetStatus(order) :
+          runtime.error ? 'Unavailable' : runtime.handle ? 'Available at desk' : 'Starting simulator';
         return <article className="ops-panel ops-robot" key={id} aria-label={name}>
           <div className="ops-robot-heading"><h2 className="card-title">{name}</h2><span>{status}</span></div>
           {order && <div>Room {order.room} · {displayOrderItems(order)}<br />
@@ -187,9 +186,9 @@ export function RobotFleet({ fleet }: { fleet: Fleet }) {
             {assignment.interrupted ? 'Last progress' : 'Current leg progress'} · {assignment.progress}%
             <progress value={assignment.progress} max={100} />
           </label>}
-          {handle ? <LiveRobotViewport key={generation} source={handle} style={{ height: simulationHeight }} /> :
-            <SimulationPlaceholder message={error ?? 'Starting simulator…'} />}
-          {error && <button type="button" className="btn btn-secondary"
+          {runtime.handle ? <LiveRobotViewport key={runtime.generation} source={runtime.handle} style={{ height: simulationHeight }} /> :
+            <SimulationPlaceholder message={runtime.error ?? 'Starting simulator…'} />}
+          {runtime.error && <button type="button" className="btn btn-secondary"
             onClick={() => fleet.reset(id)}>Retry simulator</button>}
           {order && (needsRecovery(order) ? <Recovery order={order} /> : <Handover order={order} fleet={fleet} />)}
         </article>;

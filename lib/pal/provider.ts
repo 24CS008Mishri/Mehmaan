@@ -7,6 +7,7 @@ import type { PalSession } from './database';
 const base = 'https://tavusapi.com/v2';
 const duration = 300;
 function credentials(role: Actor['role']) {
+  if (role === 'worker') return;
   const key = (role === 'staff' ? process.env.TAVUS_STAFF_API_KEY : process.env.TAVUS_GUEST_API_KEY)?.trim();
   const pal = (role === 'staff' ? process.env.TAVUS_STAFF_PAL_ID : process.env.TAVUS_GUEST_PAL_ID)?.trim();
   if (mode() === 'live' && key && pal && /^[a-zA-Z0-9_-]+$/u.test(pal)) return { key, pal };

@@ -1,8 +1,8 @@
 import FrontDesk from '../front-desk/FrontDesk';
-import { StoreProvider } from '../lib/store';
+import { hotelAccess } from '../lib/pal/hotel-mode';
 
 export const dynamic = 'force-dynamic';
 
 export default function Page() {
-  return <StoreProvider><FrontDesk /></StoreProvider>;
+  return <FrontDesk hotel={hotelAccess()} />;
 }

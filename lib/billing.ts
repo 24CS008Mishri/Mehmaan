@@ -95,7 +95,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
     }
     case 'start-attempt': {
       const stay = currentStay(ledger, action.room);
-      if (!validRoom(action.room) || stay.id !== action.stayId || stay.checkedOutAt || Object.hasOwn(ledger.attempts, action.id) ||
+      if ((!validRoom(action.room) && !Object.hasOwn(ledger.stays, action.room)) || stay.id !== action.stayId || stay.checkedOutAt || Object.hasOwn(ledger.attempts, action.id) ||
           (action.orderId && action.method !== 'online')) return previous;
       const purpose = action.orderId ? 'order' : 'folio';
       const eligible = stayCharges(ledger, stay.id).filter((charge) => purpose === 'order'
@@ -133,7 +133,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
     }
     case 'checkout':
     case 'new-stay': {
-      if (!validRoom(action.room)) return previous;
+      if (!validRoom(action.room) && !Object.hasOwn(ledger.stays, action.room)) return previous;
       const stay = currentStay(ledger, action.room);
       if (stay.id !== action.stayId) return previous;
       if (action.kind === 'new-stay') {

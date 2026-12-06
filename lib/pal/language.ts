@@ -32,19 +32,22 @@ async function translate(text: string, source: VoiceLocale, target: VoiceLocale,
 }
 
 export async function interpretLanguage(sessionKey: string | undefined, turn: Turn, request: Request) {
-  if (hasLocalTemplates(turn.locale) || !turn.transcript || agreement.test(normalize(turn.transcript)) ||
+  if (turn.locale === 'en-IN' || !turn.transcript || agreement.test(normalize(turn.transcript)) ||
       decline.test(normalize(turn.transcript)) || /^[\x00-\x7F]+$/u.test(turn.transcript)) return;
   const allowed = await withDatabase((doc) => {
     const session = sessionForRequest(doc, sessionKey, request);
-    return Boolean(session && !session.conversation.turns[turn.turnId]);
+    return Boolean(session && (session.actor.role === 'worker' || !hasLocalTemplates(turn.locale)) &&
+      !session.conversation.turns[turn.turnId]);
   }, false);
-  return allowed ? translate(turn.transcript, turn.locale as VoiceLocale, 'en-IN', request.signal) : undefined;
+  const source = turn.locale === 'hi-IN-x-hinglish' ? 'hi-IN' : turn.locale;
+  return allowed ? translate(turn.transcript, source, 'en-IN', request.signal) : undefined;
 }
 
-export async function translateReply(reply: TurnResult, locale: ReplyLocale, signal: AbortSignal) {
-  if (hasLocalTemplates(locale) || reply.speechLocale === locale) return reply;
-  const spoken = await translate(reply.spoken, 'en-IN', locale as VoiceLocale, signal);
-  return spoken ? { ...reply, spoken, speechLocale: locale, englishSpeech: reply.spoken } : reply;
+export async function translateReply(reply: TurnResult, locale: ReplyLocale, signal: AbortSignal, worker = false) {
+  const target = locale === 'hi-IN-x-hinglish' ? 'hi-IN' : locale;
+  if ((!worker && hasLocalTemplates(locale)) || reply.speechLocale === target) return reply;
+  const spoken = await translate(reply.spoken, 'en-IN', target, signal);
+  return spoken ? { ...reply, spoken, speechLocale: target, englishSpeech: reply.spoken } : reply;
 }
 
 const guestGuess = z.object({

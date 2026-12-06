@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+
+const port = process.env.PAL_TEST_PORT || '3018';
+const base = `http://127.0.0.1:${port}`;
+const guestBase = `http://localhost:${port}`;
+const password = randomBytes(32).toString('base64url');
+const workerHash = createHash('sha256').update(password).digest('hex');
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/chromium', '/usr/bin/google-chrome',
+].find(existsSync);
+const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-network.cjs'),
+  'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', port], {
+  env: {
+    ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'hotel', PAL_DATABASE_URL: '', PAL_GUEST_APP_URL: guestBase,
+    PAL_DB_PATH: join(mkdtempSync(join(tmpdir(), 'mehmaan-hotel-')), 'hotel.sqlite'),
+    PAL_RECEPTION_PASSWORD: password, PAL_WORKER_ACCOUNTS: JSON.stringify({ alex: workerHash }),
+    GROQ_API_KEY: '', SARVAM_API_KEY: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1',
+  },
+});
+let logs = '';
+let startError;
+server.on('error', (error) => { startError = error; });
+server.stdout.on('data', (chunk) => { logs += chunk; });
+server.stderr.on('data', (chunk) => { logs += chunk; });
+let browser;
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const link = (page, name) => page.getByRole('link', { name, exact: true });
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 90; attempt++) {
+    if (startError) throw startError;
+    if (server.exitCode !== null) throw new Error('Start the test after building Mehmaan.');
+    const response = await fetch(`${base}/api/pal`).catch(() => undefined);
+    if (response?.status === 401) return;
+    await pause(200);
+  }
+  throw new Error('The hotel test server did not start.');
+}
+
+async function guestSignIn(page, code) {
+  await page.goto(base);
+  await page.getByLabel('Check-in code').fill(code);
+  await button(page, 'Sign in').click();
+  await link(page, 'My Fleet').waitFor();
+}
+
+try {
+  await waitForServer();
+  browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const reception = await browser.newPage();
+  const worker = await browser.newPage();
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const neighbor = await browser.newPage();
+  for (const page of [reception, worker, guest, neighbor]) page.setDefaultTimeout(60_000);
+  await reception.addInitScript(() => {
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, transfer) {
+      if (message.type === 'view-pose' && message.robotId === 'robot_1') window.receptionSimulatorPose = message.pose;
+      return transfer ? postMessage.call(this, message, transfer) : postMessage.call(this, message);
+    };
+  });
+  await worker.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() { window.workerMic = this; this.onstart?.(); }
+      stop() { this.onend?.(); }
+      abort() { this.onend?.(); }
+    };
+  });
+
+  await reception.goto(base);
+  await button(reception, 'Reception sign-in').click();
+  await reception.getByLabel('Reception password').fill(password);
+  await button(reception, 'Sign in').click();
+  await heading(reception, 'Rooms').waitFor();
+  await reception.getByLabel('Room number').fill('1001');
+  await button(reception, 'Add room').click();
+  async function checkIn(room) {
+    const row = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: room, exact: true }) });
+    await button(row, 'Check in').click();
+    await reception.getByLabel(`Guest check-in code for room ${room}`).waitFor();
+    const qr = reception.getByRole('img', { name: `Guest sign-in QR code for room ${room}`, exact: true });
+    await qr.waitFor();
+    const pattern = await qr.locator('path').last().getAttribute('d');
+    assert.ok(pattern, 'The guest QR code should have a rendered pattern');
+    return { code: await reception.getByLabel(`Guest check-in code for room ${room}`).inputValue(),
+      link: await reception.getByLabel('Guest sign-in link').inputValue(), pattern };
+  }
+  const guestInvite = await checkIn('1002');
+  const neighborInvite = await checkIn('1001');
+  for (const invite of [guestInvite, neighborInvite]) {
+    const url = new URL(invite.link);
+    assert.equal(url.origin, base);
+    assert.equal(url.pathname, '/guest');
+  }
+  await reception.getByLabel('Find a room').fill('1001');
+  assert.equal(await reception.getByRole('cell', { name: '1002', exact: true }).count(), 0);
+  await reception.getByLabel('Find a room').clear();
+  await reception.goto(`${base}/?tab=fleet`);
+  const robot = reception.getByRole('article', { name: 'Robot 1', exact: true });
+  await robot.getByText('Offline', { exact: true }).waitFor();
+  await robot.locator('canvas').waitFor({ state: 'visible' });
+  const stock = await reception.request.post(`${base}/api/pal`, { data: { op: 'manual', requestId: randomUUID(), action: {
+    type: 'INVENTORY', action: { kind: 'adjust', id: 'towel', revision: 0, movement: { kind: 'receive', quantity: 1 },
+      at: new Date().toISOString(), source: 'Staff dashboard' },
+  } } });
+  assert.equal((await stock.json()).applied, true);
+  await Promise.all([(async () => {
+    await guest.goto(guestInvite.link);
+    assert.equal(await guest.getByLabel('Check-in code').inputValue(), guestInvite.code);
+    assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await button(guest, 'Sign in').click();
+    await link(guest, 'My Fleet').waitFor();
+    assert.equal(new URL(guest.url()).hash, '');
+  })(), guestSignIn(neighbor, neighborInvite.code)]);
+  await link(neighbor, 'My Fleet').click();
+  await neighbor.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
+  await link(guest, 'Menu').click();
+  await button(guest.getByRole('article', { name: 'Towel', exact: true }), 'Review order').click();
+  await button(guest, 'Confirm order').click();
+  await guest.getByText('Complimentary order received.', { exact: true }).waitFor();
+  await link(guest, 'My Fleet').click();
+
+  await worker.goto(base);
+  await button(worker, 'Worker sign-in').click();
+  await worker.getByLabel('Worker username').fill('alex');
+  await worker.getByLabel('Worker password').fill(password);
+  await button(worker, 'Sign in').click();
+  await heading(worker, 'Request Queue').waitFor();
+  await button(worker, 'Assistant').click();
+  await button(worker, 'Use manual mode').click();
+  await button(worker, 'Tap to speak').click();
+  await worker.evaluate(() => {
+    const words = Object.assign([{ transcript: 'What requests are waiting?' }], { isFinal: true });
+    window.workerMic.onresult({ results: [words] });
+  });
+  await button(worker, 'Done speaking').click();
+  await worker.getByLabel('Worker Assistant captions').getByText('1 waiting request. Room 1002.', { exact: true }).waitFor();
+  await button(worker, 'Open Request Queue').click();
+  await worker.getByLabel('Search requests').fill('1001');
+  await worker.getByText('No requests match these filters.', { exact: true }).waitFor();
+  await worker.getByLabel('Search requests').clear();
+  await button(worker, 'Claim request').click();
+  await heading(worker, 'Prepare & Load').waitFor();
+  await worker.getByRole('option', { name: 'Robot 1', exact: true }).waitFor({ state: 'attached' });
+  await worker.getByLabel('Available robots').selectOption('robot_1');
+  await button(worker, 'Assign robot').click();
+  await button(worker, 'Confirm loaded and send').click();
+  await guest.getByText('On the way', { exact: true }).waitFor();
+  await guest.locator('ol[aria-label="Delivery progress"] [aria-current="step"]').filter({ hasText: 'In transit' }).waitFor();
+  assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+  await robot.getByText('Room 1002', { exact: true }).waitFor();
+  await robot.locator('canvas').waitFor({ state: 'visible' });
+  const fleetSnapshot = await (await reception.request.get(`${base}/api/pal`)).json();
+  assert.ok(fleetSnapshot.fleet[0].scene?.joints.length, 'Reception should receive the active simulator pose');
+  await reception.waitForFunction(() => window.receptionSimulatorPose?.joints[0] > 0.1);
+  assert.equal(await button(reception, 'Confirm loaded and send').count(), 0);
+  await button(guest, 'Confirm items collected').click();
+  await guest.getByText('Delivered', { exact: true }).waitFor();
+  await robot.getByText('Available at desk', { exact: true }).waitFor();
+  await neighbor.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
+  await button(worker, 'Completed').click();
+  await worker.getByRole('row').filter({ hasText: /1002.*Towel.*Completed/u }).waitFor();
+  await reception.goto(`${base}/?tab=rooms`);
+  await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1002', exact: true }) }), 'Check out').click();
+  await button(reception, 'Confirm checkout').click();
+  await heading(guest, 'Guest sign-in').waitFor();
+  const nextInvite = await checkIn('1002');
+  assert.notEqual(nextInvite.code, guestInvite.code);
+  assert.notEqual(nextInvite.link, guestInvite.link);
+  assert.notEqual(nextInvite.pattern, guestInvite.pattern);
+  await guest.goto(nextInvite.link);
+  assert.equal(await guest.getByLabel('Check-in code').inputValue(), nextInvite.code);
+  await button(guest, 'Sign in').click();
+  await link(guest, 'My Fleet').click();
+  await guest.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
+
+  const room1001 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1001', exact: true }) });
+  await button(room1001, 'Issue guest code').click();
+  await reception.getByRole('img', { name: 'Guest sign-in QR code for room 1001', exact: true }).waitFor();
+  const room1001Link = await reception.getByLabel('Guest sign-in link').inputValue();
+  assert.equal((await (await guest.request.get(`${base}/api/pal`)).json()).actor.room, '1002');
+  await guest.goto(room1001Link);
+  await heading(guest, 'Guest sign-in').waitFor();
+  await button(guest, 'Sign in').click();
+  await link(guest, 'My Fleet').click();
+  await guest.getByText('Your room 1001', { exact: true }).waitFor();
+  assert.equal((await (await guest.request.get(`${base}/api/pal`)).json()).actor.room, '1001');
+  await guest.goto(room1001Link);
+  await button(guest, 'Sign in').click();
+  await guest.getByRole('alert').filter({ hasText: /expired, or already used/u }).waitFor();
+  assert.equal(await link(guest, 'My Fleet').count(), 0);
+  const legacyLink = new URL('/', room1001Link);
+  legacyLink.hash = new URL(room1001Link).hash;
+  await guest.goto(legacyLink.href);
+  await heading(guest, 'Guest sign-in').waitFor();
+  assert.equal(await link(guest, 'My Fleet').count(), 0);
+  console.log('Guest invites opened the correct room even in an existing guest browser. One-time redemption and delivery checks passed.');
+} catch (error) {
+  console.error(logs);
+  throw error;
+} finally {
+  await browser?.close();
+  server.kill();
+}

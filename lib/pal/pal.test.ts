@@ -13,11 +13,15 @@ import { dailyJoinDiagnostic, joinDailyRoom } from '../../front-desk/daily-join'
 import { voiceLocales, speechVoice } from '../voice/languages';
 import { endOfTurnDelay } from '../../front-desk/turn-end';
 import { guestDialogue } from './guest-dialogue';
+import { Engine, type Sim } from '../../workflows/robotics/delivery-controller';
 
 const url = 'http://localhost:3001/api/pal';
 function setup(mode = 'demo') {
+  vi.stubEnv('PAL_ACCESS_MODE', 'demo');
+  vi.stubEnv('PAL_WORKER_ACCOUNTS', '');
   vi.stubEnv('PAL_DB_PATH', join(mkdtempSync(join(tmpdir(), 'mehmaan-pal-')), 'test.sqlite'));
   vi.stubEnv('PAL_DATABASE_URL', '');
+  vi.stubEnv('PAL_GUEST_APP_URL', '');
   vi.stubEnv('VERCEL', '');
   vi.stubEnv('PAL_MODE', mode);
   vi.stubEnv('TAVUS_GUEST_API_KEY', 'sentinel-guest');
@@ -63,6 +67,307 @@ async function turn(cookie: string, turnId: string, transcript: string, locale =
   return response.json();
 }
 afterEach(() => { sharedFixture.enabled = true; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+test('hotel guest codes isolate rooms and expire at checkout', async () => {
+  setup();
+  sharedFixture.enabled = false;
+  const password = 'test-reception-secret-for-hotel-access';
+  vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
+  vi.stubEnv('PAL_RECEPTION_PASSWORD', password);
+  vi.stubEnv('PAL_GUEST_APP_URL', 'https://mehmaan-seven.vercel.app/');
+  expect((await get('')).status).toBe(401);
+  const reception = responseCookie(await post({ op: 'reception-login', password }));
+  expect((await post({ op: 'add-room', room: '1003' }, reception)).status).toBe(200);
+  const loginRoom = async (room: string) => {
+    const checkIn = await post({ op: 'check-in', room }, reception);
+    expect(checkIn.status).toBe(200);
+    const invite = await checkIn.json();
+    expect(invite).toMatchObject({ guestOrigin: 'https://mehmaan-seven.vercel.app', sharedDatabase: false });
+    const { code } = invite;
+    const cookie = responseCookie(await post({ op: 'guest-login', code }));
+    expect((await post({ op: 'guest-login', code })).status).toBe(401);
+    return cookie;
+  };
+  const guest1002 = await loginRoom('1002');
+  const guest1003 = await loginRoom('1003');
+  const first = (await (await get(guest1002)).json()).actor;
+  const other = (await (await get(guest1003)).json()).actor;
+  expect(first.room).toBe('1002');
+  expect(other.room).toBe('1003');
+  expect((await post({ op: 'local-role', role: 'staff' }, guest1003)).status).toBe(403);
+  expect((await post({ op: 'add-room', room: '1004' }, guest1003)).status).toBe(403);
+
+  const now = new Date().toISOString();
+  const order = { id: 'order-room-1003', room: '1003', stayId: other.stayId,
+    items: ['water-bottle'], total: 0, phase: 'QUEUED', eta: '?', createdAt: now };
+  const manual = async (cookie: string, action: object) => (await post({ op: 'manual', requestId: randomUUID(), action }, cookie)).json();
+  expect((await manual(reception, { type: 'INVENTORY', action: { kind: 'adjust', id: 'water-bottle',
+    revision: 0, movement: { kind: 'receive', quantity: 2 }, at: now, source: 'Staff dashboard' } })).applied).toBe(true);
+  expect((await manual(guest1002, { type: 'PLACE_ORDER', order })).applied).toBe(false);
+  expect((await manual(guest1003, { type: 'PLACE_ORDER', order })).applied).toBe(true);
+  const firstView = (await (await get(guest1002)).json()).state;
+  expect(firstView.orders).toEqual([]);
+  expect(firstView.billing.charges).toEqual({});
+  expect(Object.keys(firstView.billing.stays)).toEqual(['1002']);
+  const otherView = (await (await get(guest1003)).json()).state;
+  expect(otherView.billing.charges['charge-order-room-1003'].stayId).toBe(other.stayId);
+  expect((await turn(guest1002, 'other-room', 'Show my bill for room 1003')).result.spoken).toMatch(/current stay/u);
+
+  expect((await manual(guest1002, { type: 'ADD_ESCALATION', escalation: {
+    room: '1002', originalText: 'The air conditioner is leaking.', englishTranslation: 'The air conditioner is leaking.',
+    urgency: 'Normal', status: 'Open', createdAt: now,
+  } })).applied).toBe(true);
+  expect((await (await get(guest1003)).json()).state.escalations).toEqual([]);
+
+  expect((await post({ op: 'close-stay', room: '1002', stayId: first.stayId }, reception)).status).toBe(200);
+  expect((await get(guest1002)).status).toBe(401);
+  const next = await loginRoom('1002');
+  const nextView = await (await get(next)).json();
+  expect(nextView.actor.stayId).not.toBe(first.stayId);
+  expect(nextView.state.billing.charges).toEqual({});
+  expect(nextView.state.escalations).toEqual([]);
+  expect((await (await get(reception)).json()).state.escalations).toHaveLength(1);
+});
+
+test('Reception monitors the fleet while delivery and request actions stay unavailable', async () => {
+  setup();
+  const password = 'test-reception-secret-for-hotel-access';
+  vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
+  vi.stubEnv('PAL_RECEPTION_PASSWORD', password);
+  const reception = responseCookie(await post({ op: 'reception-login', password }));
+  const snapshot = await withDatabase((doc) => {
+    const actor = doc.sessions[createHash('sha256').update(reception.split('=')[1]).digest('hex')].actor;
+    const createdAt = '2026-01-01T00:00:00.000Z';
+    const base = { room: '2013', items: ['water-bottle'], total: 0, createdAt, eta: '?' };
+    doc.state.orders = [
+      { ...base, id: 'queued-order', phase: 'QUEUED' },
+      { ...base, id: 'loading-order', phase: 'COLLECTING', assignment: {
+        id: 'loading-mission', robotId: 'robot_1', phase: 'COLLECTING', binOpen: true, progress: 0, owner: actor.id,
+      } },
+    ];
+    doc.state.escalations = [{ id: 'request-1', room: '2013', originalText: 'Please send towels.',
+      englishTranslation: 'Please send towels.', urgency: 'Normal', status: 'Open', createdAt }];
+    return doc.state.orders;
+  });
+  const actions = [
+    { type: 'ASSIGN_ORDER', id: 'queued-order', missionId: 'new-mission', robotId: 'robot_2' },
+    { type: 'CONFIRM_LOAD', id: 'loading-order', missionId: 'loading-mission' },
+    { type: 'RELEASE_ORDER', id: 'loading-order', missionId: 'loading-mission' },
+    { type: 'INTERRUPT_MISSION', id: 'loading-order', missionId: 'loading-mission' },
+    { type: 'SYNC_MISSION', id: 'loading-order', missionId: 'loading-mission', robotId: 'robot_1',
+      phase: 'COLLECTING', progress: 50, atDesk: false, binOpen: true },
+    { type: 'CANCEL_ORDER', id: 'queued-order' },
+    { type: 'UPDATE_ESCALATION', index: 0, changes: { status: 'Resolved' } },
+  ];
+  for (const action of actions) {
+    const reply = await post({ op: 'manual', requestId: randomUUID(), action }, reception);
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toMatchObject({ applied: false });
+  }
+  const fleet = await turn(reception, 'fleet-status', 'What is the status of robot 1?');
+  expect(fleet.result.spoken).toBe('Robot 1: Recovery needed · last status waiting for staff to load for room 2013.');
+  for (const [id, transcript] of [
+    ['assign', 'Assign the first order for room 2013 to robot 2.'],
+    ['load', 'Confirm loading for room 2013.'],
+    ['release', 'Release the order for room 2013.'],
+    ['request', 'Resolve the request for room 2013.'],
+  ]) {
+    const { result } = await turn(reception, id, transcript);
+    expect(result.spoken).toMatch(/workers handle/iu);
+    expect(result.pending).toBeUndefined();
+  }
+  const view = await (await get(reception)).json();
+  expect(await withDatabase((doc) => doc.state.orders, false)).toEqual(snapshot);
+  expect(view.state.escalations[0].status).toBe('Open');
+});
+
+test('workers claim requests independently of Reception and receive no billing data', async () => {
+  setup();
+  const password = 'test-reception-secret-for-hotel-access';
+  const workerPassword = 'test-worker-password-long-enough-for-hotel-access';
+  const hash = createHash('sha256').update(workerPassword).digest('hex');
+  vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
+  vi.stubEnv('PAL_RECEPTION_PASSWORD', password);
+  vi.stubEnv('PAL_WORKER_ACCOUNTS', JSON.stringify({ alex: hash, robin: hash }));
+  expect((await post({ op: 'worker-login', username: 'alex', password })).status).toBe(401);
+  const loginWorker = async (username: string) => responseCookie(await post({ op: 'worker-login', username, password: workerPassword }));
+  const alex = await loginWorker('Alex');
+  const robin = await loginWorker('robin');
+  const reception = responseCookie(await post({ op: 'reception-login', password }));
+  const { code } = await (await post({ op: 'check-in', room: '1002' }, reception)).json();
+  const guest = responseCookie(await post({ op: 'guest-login', code }));
+  const timestamp = new Date().toISOString();
+  const manual = async (cookie: string, action: object) => (await post({ op: 'manual', requestId: randomUUID(), action }, cookie)).json();
+  expect((await manual(reception, { type: 'INVENTORY', action: { kind: 'adjust', id: 'water-bottle', revision: 0,
+    movement: { kind: 'receive', quantity: 2 }, at: timestamp, source: 'Staff dashboard' } })).applied).toBe(true);
+  const { actor: { stayId } } = await (await get(guest)).json();
+  const order = { id: 'worker-order', room: '1002', stayId, items: ['water-bottle'], total: 0, phase: 'QUEUED', eta: '?', createdAt: timestamp };
+  expect((await manual(guest, { type: 'PLACE_ORDER', order })).applied).toBe(true);
+  expect((await manual(guest, { type: 'ADD_ESCALATION', escalation: { room: '1002', originalText: 'Please fix the lamp.',
+    englishTranslation: 'Please fix the lamp.', urgency: 'Normal', status: 'Open', createdAt: timestamp } })).applied).toBe(true);
+  const view = await (await get(alex)).json();
+  expect(view).toMatchObject({ actor: { role: 'worker', workerId: 'alex' }, state: { orders: [], escalations: [], stock: {} }, live: false });
+  expect(view.state.billing).toBeUndefined();
+  expect(view.state.inventory).toBeUndefined();
+  const delivery = view.workerRequests.find(({ type }: { type: string }) => type === 'order');
+  expect(delivery).toMatchObject({ room: '1002', items: [{ name: 'Water bottle', quantity: 1 }], status: 'On hold' });
+  expect(delivery.stayId).toBeUndefined();
+  expect(delivery.items[0].unitPaise).toBeUndefined();
+  const service = view.workerRequests.find(({ type }: { type: string }) => type === 'service');
+
+  const action = (kind: string, type: string, id: string, requestId = randomUUID()) =>
+    ({ op: 'worker-request', requestId, action: { kind, type, id } });
+  expect((await post(action('claim', 'service', service.id), reception)).status).toBe(403);
+  expect((await post(action('claim', 'service', service.id), guest)).status).toBe(403);
+  expect((await post({ op: 'add-room', room: '1003' }, alex)).status).toBe(403);
+  const workerBill = await turn(alex, 'worker-bill', 'Show the bill for room 1002');
+  expect(workerBill.result.spoken).toMatch(/^Reception handles billing/u);
+  expect(workerBill.state.billing).toBeUndefined();
+  expect((await manual(alex, { type: 'BILLING', action: { kind: 'room-charge', stayId, orderId: order.id } })).applied).toBe(false);
+  expect((await (await post(action('claim', 'order', order.id), alex)).json()).applied).toBe(false);
+  expect((await manual(guest, { type: 'BILLING', action: { kind: 'room-charge', stayId, orderId: order.id } })).applied).toBe(true);
+
+  const claim = action('claim', 'order', order.id);
+  const results = await Promise.all([post(claim, alex), post(action('claim', 'order', order.id), robin)]);
+  const applied = await Promise.all(results.map(async (response) => (await response.json()).applied));
+  expect(applied.filter(Boolean)).toHaveLength(1);
+  const [owner, other] = applied[0] ? [alex, robin] : [robin, alex];
+  expect((await (await post(action('release', 'order', order.id), other)).json()).applied).toBe(false);
+  expect((await (await post(action('release', 'order', order.id), owner)).json()).applied).toBe(true);
+  expect((await (await post(action('claim', 'service', service.id), alex)).json()).applied).toBe(true);
+  expect((await (await post(action('complete', 'service', service.id), robin)).json()).applied).toBe(false);
+  expect((await (await post(action('complete', 'service', service.id), alex)).json()).workerRequests)
+    .toContainEqual(expect.objectContaining({ id: service.id, status: 'Completed', claimedBy: 'alex' }));
+  expect((await (await get(guest)).json()).state.escalations[0]).toMatchObject({ status: 'Resolved' });
+  expect((await (await get(guest)).json()).state.escalations[0].claimedBy).toBeUndefined();
+
+  expect((await (await post(action('claim', 'order', order.id), alex)).json()).applied).toBe(true);
+  vi.stubEnv('PAL_WORKER_ACCOUNTS', JSON.stringify({ robin: hash }));
+  expect((await get(alex)).status).toBe(401);
+  expect((await (await post(action('claim', 'order', order.id), robin)).json()).applied).toBe(true);
+});
+
+test('hotel delivery reserves a ready robot and returns it only after the guest handover and parking', async () => {
+  setup();
+  const password = 'test-password-for-hotel-fleet-integration';
+  const hash = createHash('sha256').update(password).digest('hex');
+  vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
+  vi.stubEnv('PAL_RECEPTION_PASSWORD', password);
+  vi.stubEnv('PAL_WORKER_ACCOUNTS', JSON.stringify({ alex: hash, robin: hash }));
+  const reception = responseCookie(await post({ op: 'reception-login', password }));
+  const alex = responseCookie(await post({ op: 'worker-login', username: 'alex', password }));
+  const robin = responseCookie(await post({ op: 'worker-login', username: 'robin', password }));
+  const alexTab = { 'X-Mehmaan-Fleet': randomUUID() };
+  const robinTab = { 'X-Mehmaan-Fleet': randomUUID() };
+  const workerTab = (body: object, account = alex, tab = alexTab) => localPost(body, account, tab);
+  const manual = async (action: object, account?: string, tab?: HeadersInit) => (await localPost({
+    op: 'manual', requestId: randomUUID(), action,
+  }, account, tab)).json();
+  const checkIn = async (room: string) => {
+    const response = await post({ op: 'check-in', room }, reception);
+    expect(response.status).toBe(200);
+    const { code } = await response.json();
+    return responseCookie(await post({ op: 'guest-login', code }));
+  };
+  expect((await post({ op: 'add-room', room: '2013' }, reception)).status).toBe(200);
+  const guest1002 = await checkIn('1002');
+  const guest2013 = await checkIn('2013');
+  await withDatabase((doc) => { doc.state.stock.towel = 4; });
+  for (const [id, room, guest, worker] of [['first', '1002', guest1002, alex], ['second', '2013', guest2013, robin]]) {
+    const { actor: { stayId } } = await (await get(guest)).json();
+    expect((await manual({ type: 'PLACE_ORDER', order: { id, room, stayId, items: ['towel'],
+      total: 0, phase: 'QUEUED', eta: '?', createdAt: new Date().toISOString() } }, guest)).applied).toBe(true);
+    expect((await (await post({ op: 'worker-request', requestId: randomUUID(), action: { kind: 'claim', type: 'order', id } }, worker)).json()).applied)
+      .toBe(true);
+  }
+  const assignment = { type: 'ASSIGN_ORDER', id: 'first', missionId: 'mission-one', robotId: 'robot_1' };
+  expect((await manual(assignment, alex, alexTab)).applied).toBe(false);
+  expect((await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, reception)).status).toBe(403);
+  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] });
+  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, robin, robinTab);
+  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: true });
+  expect((await turn(alex, 'worker-available', 'Which robots are available?')).result.spoken).toBe('Ready to assign: Robot 1.');
+  expect((await turn(alex, 'worker-loading', 'What do I need to load for room 1002?')).result.spoken).toMatch(/Room 1002: 1 × Towel/u);
+  expect((await turn(alex, 'worker-assign', 'Assign the order for room 1002 to Robot 1.')).result).toMatchObject({
+    spoken: 'Use the Worker dashboard to claim requests, assign robots, and confirm loading.', receipts: [],
+  });
+  expect((await (await get(guest1002)).json()).state.orders[0].assignment).toBeUndefined();
+  expect((await manual(assignment, alex, alexTab)).applied).toBe(true);
+  expect((await manual({ ...assignment, id: 'second', missionId: 'mission-two' }, robin, robinTab)).applied).toBe(false);
+  const pickup = { type: 'CONFIRM_HANDOVER', id: 'first', missionId: 'mission-one' };
+  const load = { type: 'CONFIRM_LOAD', id: 'first', missionId: 'mission-one' };
+  expect((await manual(load, alex, alexTab)).applied).toBe(false);
+  const telemetry = (phase: string, details?: object) => ({ op: 'worker-fleet', action: {
+    type: 'SYNC_MISSION', id: 'first', missionId: 'mission-one', robotId: 'robot_1', phase,
+    binOpen: false, progress: 30, atDesk: false, ...details,
+  } });
+  await workerTab(telemetry('COLLECTING', { binOpen: true }), alex, { 'X-Mehmaan-Fleet': randomUUID() });
+  expect((await manual(load, alex, alexTab)).applied).toBe(false);
+  await workerTab(telemetry('COLLECTING', { binOpen: true }));
+  const flag = async (kind: string) => (await (await post({ op: 'worker-request', requestId: randomUUID(),
+    action: { kind, type: 'order', id: 'first' } }, alex)).json()).applied;
+  expect(await flag('report-missing')).toBe(true);
+  expect((await turn(alex, 'worker-attention', 'Which requests need attention?')).result.spoken).toMatch(/Room 1002: missing items/u);
+  expect((await manual(load, alex, alexTab)).applied).toBe(false);
+  expect(await flag('clear-issue')).toBe(true);
+  expect((await manual(load, alex, alexTab)).applied).toBe(true);
+  expect((await manual({ ...load, type: 'RELEASE_ORDER' }, alex, alexTab)).applied).toBe(false);
+  await workerTab(telemetry('EN_ROUTE', { position: { x: 0.4, y: 0, yawDeg: 0 } }));
+  const tracking = async () => (await (await get(guest1002)).json()).state.orders[0];
+  expect(await tracking()).toMatchObject({ phase: 'EN_ROUTE', assignment: { position: { x: 0.4 } } });
+  expect((await turn(alex, 'worker-tracking', 'Where is the delivery for room 1002?')).result.spoken).toBe('Room 1002, Robot 1: En route.');
+  const otherRoom = await (await get(guest2013)).json();
+  expect(otherRoom.fleet).toBeUndefined();
+  expect(otherRoom.state.orders.map(({ id }: { id: string }) => id)).toEqual(['second']);
+  await workerTab(telemetry('ARRIVED'));
+  expect((await manual(pickup, guest1002)).applied).toBe(false);
+  await workerTab(telemetry('ARRIVED', { binOpen: true }));
+  expect((await manual(pickup, guest2013)).applied).toBe(false);
+  await workerTab(telemetry('RETURNING', { collected: true }));
+  expect((await tracking()).phase).toBe('ARRIVED');
+  expect((await manual(pickup, guest1002)).applied).toBe(true);
+  expect((await tracking()).assignment.handedOverBy).toBe('confirmed');
+  await workerTab(telemetry('RETURNING', { collected: true }));
+  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: false, label: 'Returning to desk' });
+  await workerTab(telemetry('DONE', { collected: true, atDesk: true, progress: 100 }));
+  expect(await tracking()).toMatchObject({ phase: 'DONE', collected: true });
+  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: true });
+
+  const second = { ...assignment, id: 'second', missionId: 'mission-two' };
+  expect((await manual(second, robin, robinTab)).applied).toBe(true);
+  const { actor: { id: robinSession } } = await (await get(robin)).json();
+  await withDatabase((doc) => {
+    for (const lease of Object.values(doc.fleetLeases ?? {})) {
+      if (lease.sessionId === robinSession) lease.expiresAt = 0;
+    }
+  });
+  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
+  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, robin, robinTab);
+  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second' }, alex, alexTab)).applied).toBe(true);
+  expect((await manual({ ...second, missionId: 'mission-three' }, robin, robinTab)).applied).toBe(true);
+  const { actor: { stayId } } = await (await get(guest2013)).json();
+  expect((await post({ op: 'close-stay', room: '2013', stayId }, reception)).status).toBe(200);
+  expect((await get(guest2013)).status).toBe(401);
+  expect((await post({ op: 'check-in', room: '2013' }, reception)).status).toBe(409);
+  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second' }, alex, alexTab)).applied).toBe(true);
+  expect((await (await get(await checkIn('2013'))).json()).state.orders).toEqual([]);
+});
+
+test('the hotel simulator waits for handover instead of collecting after the demo timeout', () => {
+  const sim: Sim = { pose: () => ({ x: 1, y: 0, yaw: 0 }), drive: vi.fn(), stopBase: vi.fn(),
+    openDoor: vi.fn(), closeDoor: vi.fn(), doorFraction: () => 1, hasRoomDoor: () => true,
+    setRoomDoor: vi.fn(), roomDoorFraction: () => 1, setCamera: vi.fn() };
+  const engine = new Engine(sim, { '1002': [[0, 0], [1, 0]] });
+  engine.handle({ cmd: 'dispatch', task_id: 'delivery', room: '1002', require_handover: true }, 0);
+  const task = engine.tasks.delivery;
+  Object.assign(task, { phase: 'ARRIVED', _arr: 'cargo_open', _arrT: 0 });
+  engine.advance(task, 100, false);
+  expect(task.collected).toBeUndefined();
+  engine.advance(task, 101, true);
+  expect(task.collected).toBe(true);
+});
 
 test('the screenshot dispatch command quotes and assigns room 1002’s first waiting order once', async () => {
   setup();

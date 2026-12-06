@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { Cmd } from '../workflows/robotics/delivery-controller';
-import type { EngineState, SceneGeometry, SimulationEvent, SimulationFrame } from '../workflows/robotics/simulation-protocol';
+import type { EngineState, SceneGeometry, SimulationEvent, SimulationFrame, SimulatorPose } from '../workflows/robotics/simulation-protocol';
 
 export type FrameSource = {
   geometry: SceneGeometry;
@@ -13,17 +13,18 @@ export type SimHandle = FrameSource & {
   send: (orderId: string, cmd: Cmd) => void;
   confirm: (orderId: string, taskId: string, phase: 'COLLECTING' | 'ARRIVED') => void;
   release: (orderId: string, taskId: string) => void;
+  viewPose: (pose?: SimulatorPose) => void;
 };
 
 type Callbacks = {
   onReady: (handle: SimHandle) => void;
-  onState: (state: EngineState, position?: SimulationFrame['robot']) => void;
+  onState?: (state: EngineState, position?: SimulationFrame['robot']) => void;
   onError: (message: string) => void;
-  onCommandError: (orderId: string, taskId: string) => void;
-  onReleased: (orderId: string, taskId: string) => void;
+  onCommandError?: (orderId: string, taskId: string) => void;
+  onReleased?: (orderId: string, taskId: string) => void;
 };
 
-export default function RobotSimulation({ robotId, ...callbacks }: Callbacks & { robotId: string }) {
+export default function RobotSimulation({ robotId, readOnly = false, ...callbacks }: Callbacks & { robotId: string; readOnly?: boolean }) {
   const latest = useRef(callbacks);
   useEffect(() => { latest.current = callbacks; });
 
@@ -68,7 +69,7 @@ export default function RobotSimulation({ robotId, ...callbacks }: Callbacks & {
         return;
       }
       if (data.type === 'state') {
-        if (data.robot.robot_id === robotId) latest.current.onState(data, lastFrame?.robot);
+        if (data.robot.robot_id === robotId) latest.current.onState?.(data, lastFrame?.robot);
         return;
       }
       if (data.robotId !== robotId) return;
@@ -85,6 +86,7 @@ export default function RobotSimulation({ robotId, ...callbacks }: Callbacks & {
             send: (orderId, cmd) => worker.postMessage({ type: 'cmd', robotId, orderId, cmd }),
             confirm: (orderId, taskId, phase) => worker.postMessage({ type: 'confirm', robotId, orderId, taskId, phase }),
             release: (orderId, taskId) => worker.postMessage({ type: 'release', robotId, orderId, taskId }),
+            viewPose: (pose) => worker.postMessage({ type: 'view-pose', robotId, pose }),
           });
           break;
         case 'frame':
@@ -92,16 +94,16 @@ export default function RobotSimulation({ robotId, ...callbacks }: Callbacks & {
           for (const receive of subscribers) receive(data);
           break;
         case 'cmdError':
-          latest.current.onCommandError(data.orderId, data.taskId);
+          latest.current.onCommandError?.(data.orderId, data.taskId);
           break;
         case 'released':
-          latest.current.onReleased(data.orderId, data.taskId);
+          latest.current.onReleased?.(data.orderId, data.taskId);
           break;
       }
     };
-    worker.postMessage({ type: 'init', robotId });
+    worker.postMessage({ type: 'init', robotId, readOnly });
     return close;
-  }, [robotId]);
+  }, [robotId, readOnly]);
 
   return null;
 }

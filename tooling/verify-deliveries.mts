@@ -65,6 +65,23 @@ for (const room of rooms) {
   console.log(`Room ${room}: loaded, delivered, and returned`);
 }
 
+const hotelRobot = makeRobot('robot_1');
+hotelRobot.engine.handle({ cmd: 'dispatch', task_id: 'hotel-handover', room: '1002', require_handover: true }, 0);
+const hotelTask = hotelRobot.engine.tasks['hotel-handover'];
+const hotelPhase = () => hotelTask.phase;
+for (let index = 0; index < 1200 && hotelTask._arr !== 'cargo_open'; index++) {
+  hotelRobot.tick(hotelPhase() === 'COLLECTING');
+}
+assert.equal(hotelTask._arr, 'cargo_open');
+for (let index = 0; index < TICK_HZ * 6; index++) hotelRobot.tick();
+assert.equal(hotelPhase(), 'ARRIVED');
+assert.equal(hotelTask.collected, undefined);
+for (let index = 0; index < 1200 && hotelPhase() !== 'DONE'; index++) {
+  hotelRobot.tick(hotelPhase() === 'ARRIVED');
+}
+assert.equal(hotelPhase(), 'DONE');
+console.log('Hotel delivery waited for guest collection and returned to the desk');
+
 const desk = makeRobot('robot_1');
 const corridor = makeRobot('robot_2');
 desk.engine.handle({ cmd: 'dispatch', task_id: 'b', room: '1002' }, 0);

@@ -5,7 +5,7 @@
  * Physics runs in a worker to keep the voice interface responsive.
  *
  * Protocol
- *   in : init, cmd, confirm, release
+ *   in : init, cmd, confirm, release (or view-pose in read-only mode)
  *        commands and confirmations include robot, order, and mission IDs
  *   out: { type: 'static', ... }       once: what to draw for every geom
  *        { type: 'frame', robotId, delivery, xpos, xmat, robot, camera }   ~30 Hz
@@ -15,7 +15,7 @@
  */
 import { DRIVE_SPEED_MPS, Engine, TICK_HZ, type Paths } from './delivery-controller';
 import { MjSim } from './mujoco-adapter';
-import type { SimulationEvent } from './simulation-protocol';
+import type { SimulationEvent, SimulatorPose } from './simulation-protocol';
 
 const FRAME_HZ = 30;
 
@@ -28,12 +28,13 @@ let lastWall = 0, lastFrame = 0, nextTick = 0;
 // Python engine reads it once per tick from Supabase, same effect).
 let confirmation: { taskId: string; phase: 'COLLECTING' | 'ARRIVED' } | undefined;
 let robotId: string | undefined;
+let viewing = false;
 let mission: { taskId: string; orderId: string } | undefined;
 const seen = new Set<string>();
 const post = (msg: SimulationEvent, transfer: Transferable[] = []) =>
   (self as DedicatedWorkerGlobalScope).postMessage(msg, transfer);
 
-async function init(id: string) {
+async function init(id: string, readOnly: boolean) {
   // A runtime URL, not a bundled import: the WASM build is a static asset.
   const url = '/mujoco/mujoco.js';
   const { default: loadMujoco } = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
@@ -69,8 +70,11 @@ async function init(id: string) {
     rgba,
   });
 
-  lastWall = performance.now();
-  setInterval(loop, 1000 / 120);
+  if (readOnly) emitFrame();
+  else {
+    lastWall = performance.now();
+    setInterval(loop, 1000 / 120);
+  }
 }
 
 function cameraPose() {
@@ -104,34 +108,53 @@ function loop() {
       if (confirmation && engine.tasks[confirmation.taskId]?.phase !== confirmation.phase) confirmation = undefined;
       if (mission) post({
         type: 'state', robot: engine.robot, orderId: mission.orderId, task: engine.tasks[mission.taskId],
+        scene: { joints: Array.from(data.qpos as Float64Array, (value) => Math.round(value * 10_000) / 10_000), camera: sim.camera },
       });
     }
   }
 
   if (now - lastFrame >= 1000 / FRAME_HZ) {
     lastFrame = now;
-    const p = sim.pose();
-    const xpos = Float64Array.from(data.geom_xpos);
-    const xmat = Float64Array.from(data.geom_xmat);
-    const task = mission && engine.tasks[mission.taskId];
-    const delivery = mission && task && engine.robot.current_task === task.task_id ? {
-      ...mission, room: task.room, phase: task.phase, collected: Boolean(task.collected),
-    } : null;
-    post({
-      type: 'frame', robotId: engine.robot.robot_id, delivery, xpos, xmat,
-      robot: { x: p.x, y: p.y, yawDeg: p.yaw * 180 / Math.PI }, camera: cameraPose(),
-    }, [xpos.buffer, xmat.buffer]);
+    emitFrame();
   }
+}
+
+function emitFrame() {
+  const p = sim.pose();
+  const xpos = Float64Array.from(data.geom_xpos);
+  const xmat = Float64Array.from(data.geom_xmat);
+  const task = mission && engine.tasks[mission.taskId];
+  const delivery = mission && task && engine.robot.current_task === task.task_id ? {
+    ...mission, room: task.room, phase: task.phase, collected: Boolean(task.collected),
+  } : null;
+  post({
+    type: 'frame', robotId: engine.robot.robot_id, delivery, xpos, xmat,
+    robot: { x: p.x, y: p.y, yawDeg: p.yaw * 180 / Math.PI }, camera: cameraPose(),
+  }, [xpos.buffer, xmat.buffer]);
+}
+
+function showPose(pose?: SimulatorPose) {
+  if (pose && pose.joints.length !== model.nq) return;
+  if (pose) data.qpos.set(pose.joints);
+  else mj.mj_resetDataKeyframe(model, data, 0);
+  sim.setCamera(pose?.camera ?? 'follow');
+  mj.mj_forward(model, data);
+  emitFrame();
 }
 
 self.onmessage = (e: MessageEvent) => {
   const msg = e.data;
   if (msg.type === 'init' && !robotId && typeof msg.robotId === 'string') {
     robotId = msg.robotId;
-    void init(msg.robotId).catch(() => post({ type: 'error' }));
+    viewing = msg.readOnly === true;
+    void init(msg.robotId, viewing).catch(() => post({ type: 'error' }));
     return;
   }
   if (!engine || msg.robotId !== robotId) return;
+  if (viewing) {
+    if (msg.type === 'view-pose') showPose(msg.pose);
+    return;
+  }
   if (msg.type === 'cmd') {
     const command = msg.cmd;
     try {

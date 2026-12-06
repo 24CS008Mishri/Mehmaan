@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "predev": "node tooling/install-physics-assets.mjs",
-    "dev": "next dev --webpack",
+    "dev": "next dev --webpack --hostname localhost --port 3000",
     "prebuild": "node tooling/install-physics-assets.mjs",
     "build": "next build --webpack",
     "start": "next start",
@@ -20,6 +20,7 @@
     "@mujoco/mujoco": "3.14.0",
     "next": "16.3.4",
     "pg": "^8.23.1",
+    "qrcode.react": "4.2.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "three": "0.186.0",
