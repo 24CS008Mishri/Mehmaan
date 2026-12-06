@@ -12,7 +12,7 @@ export type PaymentAttempt = {
   receipt?: string; paidAt?: string;
   confirmedBy?: string;
 };
-export type Stay = { id: string; room: string; openedAt?: string; checkedOutAt?: string };
+export type Stay = { id: string; room: string; openedAt?: string; checkedOutAt?: string; guestEmail?: string };
 export type Billing = {
   stays: Record<string, Stay>; archivedStays?: Record<string, Stay>;
   charges: Record<string, Charge>; attempts: Record<string, PaymentAttempt>;
@@ -24,7 +24,7 @@ export type BillingAction =
   | { kind: 'cancel-attempt'; id: string; method: PaymentMethod }
   | { kind: 'settle'; id: string; method: PaymentMethod; now: string; receipt?: string; confirmedBy?: string }
   | { kind: 'checkout'; room: string; stayId: string; now: string }
-  | { kind: 'new-stay'; room: string; stayId: string; id: string; now: string };
+  | { kind: 'new-stay'; room: string; stayId: string; id: string; now: string; guestEmail?: string };
 
 const empty: Billing = { stays: {}, charges: {}, attempts: {} };
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -143,7 +143,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
         return {
           ...ledger,
           archivedStays: { ...ledger.archivedStays, [stay.id]: stay },
-          stays: { ...ledger.stays, [stay.room]: { id: action.id, room: stay.room, openedAt: action.now } },
+          stays: { ...ledger.stays, [stay.room]: { id: action.id, room: stay.room, openedAt: action.now, guestEmail: action.guestEmail } },
         };
       }
       if (stay.checkedOutAt || stayCharges(ledger, stay.id).some(({ status }) => status === 'choice' || status === 'room')) return previous;

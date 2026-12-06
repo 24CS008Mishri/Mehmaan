@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { z } from 'zod';
-import { applyBilling } from '../billing';
+import { applyBilling, type Stay } from '../billing';
 import { holdStayDeliveries, orderPhase } from '../operations';
 import { digest, sessionForRequest } from './access';
 import type { Actor, AssistantActor } from './contracts';
@@ -8,6 +8,8 @@ import type { RecordState, Session } from './database';
 import type { hotelCommand } from './validation';
 import { workerAccounts } from './worker-accounts';
 import { guestAppOrigin } from './hotel-mode';
+import { guestInviteLink } from './guest-links';
+import { commitStayChanges, queueWelcomeEmail, retireWelcomeEmails, retryGuestEmail } from './guest-mail-outbox';
 
 type Command = z.infer<typeof hotelCommand>;
 type Result = { status?: number; error?: string; code?: string; expiresAt?: number; token?: string; maxAge?: number; previous?: Session;
@@ -70,6 +72,7 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
     const stay = billing?.stays[invite.room];
     delete doc.invites![hash];
     if (invite.expiresAt <= now || stay?.id !== invite.stayId || stay.checkedOutAt) return invalidInvite;
+    retireWelcomeEmails(doc, invite.stayId);
     return signIn(doc, { role: 'guest', room: invite.room, stayId: invite.stayId }, guestSeconds, key);
   }
   if (command.op === 'sign-out') {
@@ -78,6 +81,9 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
     return { token: '', maxAge: 0, previous };
   }
   if (sessionForRequest(doc, key, request)?.actor.role !== 'staff') return { status: 403, error: 'Sign in to Reception first.' };
+  if (command.op === 'retry-guest-email') {
+    return retryGuestEmail(doc, command.id, now) ? {} : { status: 409, error: 'This email can no longer be retried. For a used or expired code, issue a fresh invitation.' };
+  }
   if (!billing) return { status: 503, error: 'Room records are unavailable.' };
   const { room } = command;
   const stay = billing.stays[room];
@@ -92,23 +98,28 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
   if (command.op === 'close-stay') {
     const updated = applyBilling(billing, { kind: 'checkout', room, stayId: command.stayId, now: timestamp });
     if (updated === billing) return { status: 409, error: 'This stay has changed or has unpaid charges.' };
-    doc.state = holdStayDeliveries({ ...doc.state, billing: updated }, command.stayId);
-    doc.revision++;
+    commitStayChanges(doc, holdStayDeliveries({ ...doc.state, billing: updated }, command.stayId));
     return {};
   }
-  let stayId = stay.id;
+  let active: Stay;
   if (command.op === 'check-in') {
     if (!stay.checkedOutAt) return { status: 409, error: 'Check out the current guest before starting another stay.' };
     if (doc.state.orders.some((order) => order.stayId === stay.id && !order.collected && order.assignment &&
       !['DONE', 'CANCELLED'].includes(orderPhase(order.phase)))) {
       return { status: 409, error: 'Resolve the previous stay’s active deliveries before checking in another guest.' };
     }
-    stayId = randomUUID();
-    const updated = applyBilling(billing, { kind: 'new-stay', room, stayId: stay.id, id: stayId, now: timestamp });
-    doc.state.billing = updated;
-    doc.revision++;
-  } else if (stay.checkedOutAt || command.stayId !== stay.id) {
-    return { status: 409, error: 'This stay has ended or changed.' };
+    const updated = applyBilling(billing, { kind: 'new-stay', room, stayId: stay.id, id: randomUUID(), now: timestamp, guestEmail: command.email });
+    if (!updated || updated === billing) return { status: 409, error: 'The room could not be checked in.' };
+    commitStayChanges(doc, { ...doc.state, billing: updated });
+    active = updated.stays[room];
+  } else {
+    if (stay.checkedOutAt || command.stayId !== stay.id) return { status: 409, error: 'This stay has ended or changed.' };
+    const guestEmail = command.email ?? stay.guestEmail;
+    if (!guestEmail) return { status: 400, error: 'Enter the guest’s email before issuing an invite.' };
+    active = { ...stay, guestEmail };
+    if (guestEmail !== stay.guestEmail) {
+      commitStayChanges(doc, { ...doc.state, billing: { ...billing, stays: { ...billing.stays, [room]: active } } });
+    }
   }
   const code = randomBytes(32).toString('base64url');
   const expiresAt = now + inviteMillis;
@@ -116,6 +127,12 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
   for (const [hash, invite] of Object.entries(invites)) {
     if (invite.expiresAt <= now || invite.room === room) delete invites[hash];
   }
-  invites[digest(code)] = { room, stayId, expiresAt };
-  return { code, expiresAt, guestOrigin: guestAppOrigin(), sharedDatabase: Boolean(process.env.PAL_DATABASE_URL?.trim()) };
+  const inviteHash = digest(code);
+  invites[inviteHash] = { room, stayId: active.id, expiresAt };
+  const guestOrigin = guestAppOrigin();
+  const sharedDatabase = Boolean(process.env.PAL_DATABASE_URL?.trim());
+  const origin = request.headers.get('origin') ?? new URL(request.url).origin;
+  const { url } = guestInviteLink(code, origin, guestOrigin, sharedDatabase);
+  queueWelcomeEmail(doc, active, { code, expiresAt, inviteHash, link: url.href }, now);
+  return { code, expiresAt, guestOrigin, sharedDatabase };
 }

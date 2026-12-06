@@ -7,6 +7,7 @@ import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
 import type { ActionReceipt, Actor, TurnResult } from './contracts';
+import type { GuestEmailJob } from './guest-mail-outbox';
 
 export type Pending = {
   id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
@@ -28,6 +29,7 @@ export type RecordState = {
   state: StoreState; revision: number; sessions: Record<string, Session>; rates: Record<string, { attempts: number; until: number }>;
   invites?: Record<string, { room: string; stayId: string; expiresAt: number }>;
   fleetLeases?: Record<string, { sessionId: string; ready: string[]; expiresAt: number }>;
+  guestEmails?: Record<string, GuestEmailJob>;
 };
 type Work<T> = (record: RecordState) => T;
 const demoScope = new AsyncLocalStorage<{ key: string; create: boolean }>();

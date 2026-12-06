@@ -1,6 +1,7 @@
 import type { Assignment, Order, StoreAction, StoreState } from '../operations';
 import type { ReplyLocale } from '../voice/languages';
 import type { WorkerRequest } from '../worker-requests';
+import type { GuestEmailStatus } from './guest-mail-outbox';
 
 export type AssistantActor = { id: string; role: 'guest' | 'staff'; room?: string; stayId?: string };
 export type Actor = AssistantActor | { id: string; role: 'worker'; workerId: string };
@@ -28,7 +29,7 @@ export type TurnResult = {
   receipts: ActionReceipt[]; link?: { tab: string; label: string; room?: string; reference?: string };
 };
 export type View = { state: StoreState; revision: number; actor: Actor; live: boolean; localDemo: boolean; last?: TurnResult;
-  workerRequests?: WorkerRequest[]; fleet?: RobotStatus[] };
+  workerRequests?: WorkerRequest[]; fleet?: RobotStatus[]; guestEmails?: GuestEmailStatus[]; emailConfigured?: boolean };
 export type LiveStage = 'app-authorization' | 'tavus-pal-lookup' | 'tavus-session-creation' | 'browser-join' | 'room-cleanup';
 export type LiveDiagnostic = { stage: LiveStage; status?: number; message: string };
 export type LiveRoom = { url: string; meetingToken: string; expiresAt: number };

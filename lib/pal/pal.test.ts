@@ -17,6 +17,8 @@ import { Engine, type Sim } from '../../workflows/robotics/delivery-controller';
 
 const url = 'http://localhost:3001/api/pal';
 function setup(mode = 'demo') {
+  vi.stubEnv('RESEND_API_KEY', '');
+  vi.stubEnv('PAL_EMAIL_FROM', '');
   vi.stubEnv('PAL_ACCESS_MODE', 'demo');
   vi.stubEnv('PAL_WORKER_ACCOUNTS', '');
   vi.stubEnv('PAL_DB_PATH', join(mkdtempSync(join(tmpdir(), 'mehmaan-pal-')), 'test.sqlite'));
@@ -78,8 +80,9 @@ test('hotel guest codes isolate rooms and expire at checkout', async () => {
   expect((await get('')).status).toBe(401);
   const reception = responseCookie(await post({ op: 'reception-login', password }));
   expect((await post({ op: 'add-room', room: '1003' }, reception)).status).toBe(200);
+  expect((await post({ op: 'check-in', room: '1003' }, reception)).status).toBe(400);
   const loginRoom = async (room: string) => {
-    const checkIn = await post({ op: 'check-in', room }, reception);
+    const checkIn = await post({ op: 'check-in', room, email: `guest-${room}@example.com` }, reception);
     expect(checkIn.status).toBe(200);
     const invite = await checkIn.json();
     expect(invite).toMatchObject({ guestOrigin: 'https://mehmaan-seven.vercel.app', sharedDatabase: false });
@@ -109,6 +112,7 @@ test('hotel guest codes isolate rooms and expire at checkout', async () => {
   expect(firstView.orders).toEqual([]);
   expect(firstView.billing.charges).toEqual({});
   expect(Object.keys(firstView.billing.stays)).toEqual(['1002']);
+  expect(firstView.billing.stays['1002'].guestEmail).toBeUndefined();
   const otherView = (await (await get(guest1003)).json()).state;
   expect(otherView.billing.charges['charge-order-room-1003'].stayId).toBe(other.stayId);
   expect((await turn(guest1002, 'other-room', 'Show my bill for room 1003')).result.spoken).toMatch(/current stay/u);
@@ -120,6 +124,8 @@ test('hotel guest codes isolate rooms and expire at checkout', async () => {
   expect((await (await get(guest1003)).json()).state.escalations).toEqual([]);
 
   expect((await post({ op: 'close-stay', room: '1002', stayId: first.stayId }, reception)).status).toBe(200);
+  const emailView = await (await get(reception)).json();
+  expect(emailView.guestEmails).toContainEqual(expect.objectContaining({ kind: 'checkout', to: 'guest-1002@example.com', status: 'queued' }));
   expect((await get(guest1002)).status).toBe(401);
   const next = await loginRoom('1002');
   const nextView = await (await get(next)).json();
@@ -194,7 +200,7 @@ test('workers claim requests independently of Reception and receive no billing d
   const alex = await loginWorker('Alex');
   const robin = await loginWorker('robin');
   const reception = responseCookie(await post({ op: 'reception-login', password }));
-  const { code } = await (await post({ op: 'check-in', room: '1002' }, reception)).json();
+  const { code } = await (await post({ op: 'check-in', room: '1002', email: 'guest@example.com' }, reception)).json();
   const guest = responseCookie(await post({ op: 'guest-login', code }));
   const timestamp = new Date().toISOString();
   const manual = async (cookie: string, action: object) => (await post({ op: 'manual', requestId: randomUUID(), action }, cookie)).json();
@@ -264,7 +270,7 @@ test('hotel delivery reserves a ready robot and returns it only after the guest 
     op: 'manual', requestId: randomUUID(), action,
   }, account, tab)).json();
   const checkIn = async (room: string) => {
-    const response = await post({ op: 'check-in', room }, reception);
+    const response = await post({ op: 'check-in', room, email: `guest-${room}@example.com` }, reception);
     expect(response.status).toBe(200);
     const { code } = await response.json();
     return responseCookie(await post({ op: 'guest-login', code }));
@@ -349,7 +355,7 @@ test('hotel delivery reserves a ready robot and returns it only after the guest 
   const { actor: { stayId } } = await (await get(guest2013)).json();
   expect((await post({ op: 'close-stay', room: '2013', stayId }, reception)).status).toBe(200);
   expect((await get(guest2013)).status).toBe(401);
-  expect((await post({ op: 'check-in', room: '2013' }, reception)).status).toBe(409);
+  expect((await post({ op: 'check-in', room: '2013', email: 'new-guest@example.com' }, reception)).status).toBe(409);
   expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
   expect((await manual({ type: 'RECOVER_ORDER', id: 'second' }, alex, alexTab)).applied).toBe(true);
   expect((await (await get(await checkIn('2013'))).json()).state.orders).toEqual([]);

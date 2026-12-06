@@ -8,6 +8,7 @@ const short = z.string().trim().min(1).max(80);
 const whole = z.number().int().min(0).max(10_000_000);
 export const roomNumber = z.string().regex(/^\d{1,6}$/u);
 const room = roomNumber;
+const guestEmail = z.string().trim().max(254).pipe(z.email());
 
 export const hotelCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('reception-login'), password: z.string().min(1).max(512) }),
@@ -15,9 +16,10 @@ export const hotelCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('guest-login'), code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/u) }),
   z.object({ op: z.literal('sign-out') }),
   z.object({ op: z.literal('add-room'), room }),
-  z.object({ op: z.literal('check-in'), room }),
-  z.object({ op: z.literal('guest-invite'), room, stayId: key }),
+  z.object({ op: z.literal('check-in'), room, email: guestEmail }),
+  z.object({ op: z.literal('guest-invite'), room, stayId: key, email: guestEmail.optional() }),
   z.object({ op: z.literal('close-stay'), room, stayId: key }),
+  z.object({ op: z.literal('retry-guest-email'), id: key }),
 ]);
 const method = z.enum(['cash', 'online']);
 const time = z.iso.datetime();

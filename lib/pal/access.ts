@@ -55,7 +55,7 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
     })),
     escalations: state.escalations.filter((row) => row.stayId === stay.id).map((row) => ({ ...row, claimedBy: undefined })),
     billing: billing && {
-      stays: { [room]: stay },
+      stays: { [room]: { ...stay, guestEmail: undefined } },
       charges: Object.fromEntries(Object.entries(billing.charges).filter(([, charge]) => charge.stayId === stay.id)),
       attempts: Object.fromEntries(Object.entries(billing.attempts).filter(([, attempt]) => attempt.stayId === stay.id)
         .map(([id, attempt]) => [id, { ...attempt, confirmedBy: undefined }])),

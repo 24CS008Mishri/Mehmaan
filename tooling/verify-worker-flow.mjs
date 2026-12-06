@@ -9,6 +9,7 @@ import { chromium } from 'playwright-core';
 
 const port = process.env.PAL_TEST_PORT || '3018';
 const base = `http://127.0.0.1:${port}`;
+const receptionBase = `http://hotel.test:${port}`;
 const guestBase = `http://localhost:${port}`;
 const password = randomBytes(32).toString('base64url');
 const workerHash = createHash('sha256').update(password).digest('hex');
@@ -23,7 +24,8 @@ const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-
     ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'hotel', PAL_DATABASE_URL: '', PAL_GUEST_APP_URL: guestBase,
     PAL_DB_PATH: join(mkdtempSync(join(tmpdir(), 'mehmaan-hotel-')), 'hotel.sqlite'),
     PAL_RECEPTION_PASSWORD: password, PAL_WORKER_ACCOUNTS: JSON.stringify({ alex: workerHash }),
-    GROQ_API_KEY: '', SARVAM_API_KEY: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1',
+    GROQ_API_KEY: '', SARVAM_API_KEY: '', RESEND_API_KEY: 'mock-resend-key', PAL_EMAIL_FROM: 'Mehmaan <stays@example.com>',
+    MEHMAAN_MOCK_GUEST_EMAIL: '1', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1',
   },
 });
 let logs = '';
@@ -35,6 +37,12 @@ let browser;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const link = (page, name) => page.getByRole('link', { name, exact: true });
 const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+const api = (page, body) => page.evaluate(async (command) => {
+  const response = await fetch('/api/pal', command ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command),
+  } : undefined);
+  return response.json();
+}, body);
 
 async function waitForServer() {
   for (let attempt = 0; attempt < 90; attempt++) {
@@ -56,7 +64,8 @@ async function guestSignIn(page, code) {
 
 try {
   await waitForServer();
-  browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    '--host-resolver-rules=MAP hotel.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${receptionBase}`, '--no-proxy-server'] });
   const reception = await browser.newPage();
   const worker = await browser.newPage();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -77,7 +86,7 @@ try {
     };
   });
 
-  await reception.goto(base);
+  await reception.goto(receptionBase);
   await button(reception, 'Reception sign-in').click();
   await reception.getByLabel('Reception password').fill(password);
   await button(reception, 'Sign in').click();
@@ -87,6 +96,8 @@ try {
   async function checkIn(room) {
     const row = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: room, exact: true }) });
     await button(row, 'Check in').click();
+    await reception.getByRole('textbox', { name: 'Guest email', exact: true }).fill(`guest-${room}@example.com`);
+    await button(reception, 'Check in and send email').click();
     await reception.getByLabel(`Guest check-in code for room ${room}`).waitFor();
     const qr = reception.getByRole('img', { name: `Guest sign-in QR code for room ${room}`, exact: true });
     await qr.waitFor();
@@ -97,23 +108,28 @@ try {
   }
   const guestInvite = await checkIn('1002');
   const neighborInvite = await checkIn('1001');
+  const guestEmails = reception.getByRole('region', { name: 'Guest emails' });
+  for (const room of ['1002', '1001']) {
+    await guestEmails.getByRole('row').filter({ hasText: `guest-${room}@example.com` }).getByText('Sent', { exact: true }).waitFor();
+  }
   for (const invite of [guestInvite, neighborInvite]) {
     const url = new URL(invite.link);
-    assert.equal(url.origin, base);
+    assert.equal(url.origin, receptionBase);
     assert.equal(url.pathname, '/guest');
   }
   await reception.getByLabel('Find a room').fill('1001');
-  assert.equal(await reception.getByRole('cell', { name: '1002', exact: true }).count(), 0);
+  await reception.getByRole('region', { name: 'Room directory', exact: true })
+    .getByRole('cell', { name: '1002', exact: true }).waitFor({ state: 'detached' });
   await reception.getByLabel('Find a room').clear();
-  await reception.goto(`${base}/?tab=fleet`);
+  await reception.goto(`${receptionBase}/?tab=fleet`);
   const robot = reception.getByRole('article', { name: 'Robot 1', exact: true });
   await robot.getByText('Offline', { exact: true }).waitFor();
   await robot.locator('canvas').waitFor({ state: 'visible' });
-  const stock = await reception.request.post(`${base}/api/pal`, { data: { op: 'manual', requestId: randomUUID(), action: {
+  const stock = await api(reception, { op: 'manual', requestId: randomUUID(), action: {
     type: 'INVENTORY', action: { kind: 'adjust', id: 'towel', revision: 0, movement: { kind: 'receive', quantity: 1 },
       at: new Date().toISOString(), source: 'Staff dashboard' },
-  } } });
-  assert.equal((await stock.json()).applied, true);
+  } });
+  assert.equal(stock.applied, true);
   await Promise.all([(async () => {
     await guest.goto(guestInvite.link);
     assert.equal(await guest.getByLabel('Check-in code').inputValue(), guestInvite.code);
@@ -161,7 +177,7 @@ try {
 
   await robot.getByText('Room 1002', { exact: true }).waitFor();
   await robot.locator('canvas').waitFor({ state: 'visible' });
-  const fleetSnapshot = await (await reception.request.get(`${base}/api/pal`)).json();
+  const fleetSnapshot = await api(reception);
   assert.ok(fleetSnapshot.fleet[0].scene?.joints.length, 'Reception should receive the active simulator pose');
   await reception.waitForFunction(() => window.receptionSimulatorPose?.joints[0] > 0.1);
   assert.equal(await button(reception, 'Confirm loaded and send').count(), 0);
@@ -171,10 +187,11 @@ try {
   await neighbor.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
   await button(worker, 'Completed').click();
   await worker.getByRole('row').filter({ hasText: /1002.*Towel.*Completed/u }).waitFor();
-  await reception.goto(`${base}/?tab=rooms`);
+  await reception.goto(`${receptionBase}/?tab=rooms`);
   await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1002', exact: true }) }), 'Check out').click();
   await button(reception, 'Confirm checkout').click();
   await heading(guest, 'Guest sign-in').waitFor();
+  await guestEmails.getByRole('row').filter({ hasText: /Thank you and bill.*guest-1002@example\.com/u }).getByText('Sent', { exact: true }).waitFor();
   const nextInvite = await checkIn('1002');
   assert.notEqual(nextInvite.code, guestInvite.code);
   assert.notEqual(nextInvite.link, guestInvite.link);
@@ -187,15 +204,16 @@ try {
 
   const room1001 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1001', exact: true }) });
   await button(room1001, 'Issue guest code').click();
+  await button(reception, 'Send new invite').click();
   await reception.getByRole('img', { name: 'Guest sign-in QR code for room 1001', exact: true }).waitFor();
   const room1001Link = await reception.getByLabel('Guest sign-in link').inputValue();
-  assert.equal((await (await guest.request.get(`${base}/api/pal`)).json()).actor.room, '1002');
+  assert.equal((await api(guest)).actor.room, '1002');
   await guest.goto(room1001Link);
   await heading(guest, 'Guest sign-in').waitFor();
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
   await guest.getByText('Your room 1001', { exact: true }).waitFor();
-  assert.equal((await (await guest.request.get(`${base}/api/pal`)).json()).actor.room, '1001');
+  assert.equal((await api(guest)).actor.room, '1001');
   await guest.goto(room1001Link);
   await button(guest, 'Sign in').click();
   await guest.getByRole('alert').filter({ hasText: /expired, or already used/u }).waitFor();
@@ -205,7 +223,7 @@ try {
   await guest.goto(legacyLink.href);
   await heading(guest, 'Guest sign-in').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
-  console.log('Guest invites opened the correct room even in an existing guest browser. One-time redemption and delivery checks passed.');
+  console.log('Guest invites and email attachments passed, including room switching, checkout, and robot delivery.');
 } catch (error) {
   console.error(logs);
   throw error;

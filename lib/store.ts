@@ -18,6 +18,8 @@ interface StoreContextValue {
   actor?: Actor;
   workerRequests: WorkerRequest[];
   robotStatuses: RobotStatus[];
+  guestEmails: NonNullable<View['guestEmails']>;
+  emailConfigured: boolean;
   live: boolean;
   last?: TurnResult;
   localDemo: boolean;
@@ -183,6 +185,7 @@ function useRemoteStore(): StoreContextValue {
   }, [fleetHeaders, localDemo, view?.actor.role]);
   return {
     state: view?.state ?? empty, actor: view?.actor, workerRequests: view?.workerRequests ?? [], robotStatuses: view?.fleet ?? [],
+    guestEmails: view?.guestEmails ?? [], emailConfigured: view?.emailConfigured ?? false,
     last: view?.last, live: view?.live ?? false,
     localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request, fleetRequest,
   };

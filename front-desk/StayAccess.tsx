@@ -8,12 +8,13 @@ import { hasRobotRoute } from '../lib/order-details';
 import { guestInviteCode, guestInviteLink } from '../lib/pal/guest-links';
 import { useStore } from '../lib/store';
 import { useGuestInviteHash } from './useGuestInviteHash';
+import GuestEmailActivity from './GuestEmailActivity';
 
 const signInRoles = { guest: 'Guest', reception: 'Reception', worker: 'Worker' } as const;
 type SignInRole = keyof typeof signInRoles;
 type Invite = { room: string; code: string; expiresAt?: number; guestOrigin?: string; sharedDatabase?: boolean };
 
-async function access(body: { op: string; room?: string; stayId?: string; username?: string; password?: string; code?: string }) {
+async function access(body: { op: string; room?: string; stayId?: string; username?: string; password?: string; code?: string; email?: string; id?: string }) {
   try {
     const response = await fetch('/api/pal', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -161,7 +162,9 @@ export function Rooms() {
   const [issue, setIssue] = useState('');
   const [notice, setNotice] = useState('');
   const [invite, setInvite] = useState<Invite>();
-  const [checkout, setCheckout] = useState<{ room: string; stayId: string }>();
+  const [issuance, setIssuance] = useState<{ room: string; stayId?: string; email?: string }>();
+  const [checkout, setCheckout] = useState<{ room: string; stayId: string; email?: string }>();
+  const emailInput = useRef<HTMLInputElement>(null);
   const checkoutHeading = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -171,16 +174,19 @@ export function Rooms() {
     (filter === 'all' || Boolean(checkedOutAt) === (filter === 'vacant')));
 
   useEffect(() => { if (checkout) checkoutHeading.current?.focus(); }, [checkout]);
+  useEffect(() => { if (issuance) emailInput.current?.focus(); }, [issuance]);
 
-  async function update(op: string, room: string, stayId?: string): Promise<boolean> {
+  async function update(op: string, room: string, stayId?: string, email?: string): Promise<boolean> {
     setBusy(true);
     setIssue('');
     setNotice('');
-    const result = await access({ op, room, stayId });
+    const result = await access({ op, room, stayId, email });
     setBusy(false);
     if (result.error) setIssue(result.error);
-    else if (result.code) setInvite({ room, code: result.code, expiresAt: result.expiresAt,
-      guestOrigin: result.guestOrigin, sharedDatabase: result.sharedDatabase });
+    else if (result.code) {
+      setIssuance(undefined);
+      setInvite({ room, code: result.code, expiresAt: result.expiresAt, guestOrigin: result.guestOrigin, sharedDatabase: result.sharedDatabase });
+    }
     else if (op === 'add-room') setNotice(`Room ${room} added.`);
     else if (op === 'close-stay') {
       setCheckout(undefined);
@@ -207,12 +213,32 @@ export function Rooms() {
       </div>
       <button type="submit" className="btn btn-primary" disabled={busy}>Add room</button>
     </form>
-    {issue && !checkout && <p className="stay-form-error" role="alert">{issue}</p>}
+    {issue && !checkout && !issuance && <p className="stay-form-error" role="alert">{issue}</p>}
     {notice && <p role="status">{notice}</p>}
     </section>
+    {issuance && <section className="folio-card folio-flow" aria-label={`Guest email for room ${issuance.room}`}>
+      <h2>{issuance.stayId ? 'Issue guest code' : 'Check in'} for room {issuance.room}</h2>
+      <form className="folio-flow" onSubmit={(event) => {
+        event.preventDefault();
+        const email = String(new FormData(event.currentTarget).get('email') ?? '');
+        void update(issuance.stayId ? 'guest-invite' : 'check-in', issuance.room, issuance.stayId, email);
+      }}>
+        <div className="field">
+          <label htmlFor="stay-guest-email">Guest email</label>
+          <input className="input" id="stay-guest-email" name="email" type="email" autoComplete="email" required maxLength={254}
+            ref={emailInput} defaultValue={issuance.email} />
+        </div>
+        <div className="ops-delivery-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setIssuance(undefined); setIssue(''); }}>Cancel</button>
+        </div>
+        {issue && <p className="stay-form-error" role="alert">{issue}</p>}
+      </form>
+    </section>}
     {invite && <GuestInvite key={invite.code} {...invite} onClose={() => setInvite(undefined)} />}
     {checkout && <section className="folio-card folio-flow" aria-label={`Confirm checkout for room ${checkout.room}`}>
-      <h2 ref={checkoutHeading} tabIndex={-1}>Check out room {checkout.room}?</h2><p>The stay’s guest access will end immediately.</p>
+      <h2 ref={checkoutHeading} tabIndex={-1}>Check out room {checkout.room}?</h2>
+      <p>The stay’s guest access will end immediately.{checkout.email ? ` The final bill will be emailed to ${checkout.email}.` : ' This stay has no guest email.'}</p>
       <div className="ops-delivery-actions">
         <button type="button" className="btn btn-primary" disabled={busy}
           onClick={() => void update('close-stay', checkout.room, checkout.stayId)}>Confirm checkout</button>
@@ -245,15 +271,16 @@ export function Rooms() {
           {awaitingChoice && <small className="ops-record-meta">Payment choice pending</small>}
         </>}</td>
         <td>{stay.checkedOutAt ? <button type="button" className="btn btn-secondary" disabled={busy}
-          onClick={() => void update('check-in', stay.room)}>Check in</button> : <>
+          onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room }); }}>Check in</button> : <>
           <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => void update('guest-invite', stay.room, stay.id)}>Issue guest code</button>{' '}
+            onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>{' '}
           <button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => { setIssue(''); setCheckout({ room: stay.room, stayId: stay.id }); }}>Check out</button></div>
+            onClick={() => { setIssue(''); setIssuance(undefined); setCheckout({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Check out</button></div>
         </>}</td>
         </tr>;
       })}</tbody>
     </table></div> : <p className="ops-empty">No rooms match these filters.</p>}
     </section>
+    <GuestEmailActivity onRetry={async (id) => (await access({ op: 'retry-guest-email', id })).error} />
   </div>;
 }

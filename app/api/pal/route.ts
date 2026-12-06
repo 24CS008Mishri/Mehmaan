@@ -1,9 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { after } from 'next/server';
 import { currentStay } from '../../../lib/billing';
 import { updateWorkerRequest, workerRequests } from '../../../lib/worker-requests';
 import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForRequest, viewState } from '../../../lib/pal/access';
 import { hotelAccess } from '../../../lib/pal/hotel-mode';
 import { applyHotelCommand } from '../../../lib/pal/hotel-access';
+import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
+import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-mail-service';
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
 import { projectHotelFleet, runWorkerDelivery, syncWorkerFleet, workerFleetOwner } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
@@ -39,7 +42,12 @@ function view(doc: RecordState, session: Session) {
     live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo,
     ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
     ...(session.actor.role === 'worker' && { workerRequests: workerRequests(state, workerAccounts()) }),
+    ...(!localDemo && session.actor.role === 'staff' && { guestEmails: guestEmailStatuses(doc), emailConfigured: Boolean(guestMailSettings()) }),
   };
+}
+
+function scheduleGuestEmails() {
+  if (guestMailSettings()) after(() => dispatchGuestEmails().catch(() => console.error('[Mehmaan] Guest email queue unavailable.')));
 }
 const SESSION_SECONDS = 12 * 3600;
 function cookie(request: Request, token: string, maxAge: number) {
@@ -73,9 +81,11 @@ export async function GET(request: Request) {
       if (!existing) return unauthorized();
       const data = await withDatabase((doc) => {
         const session = sessionForRequest(doc, existing, request);
-        return session && view(doc, session);
+        return session && { dashboard: view(doc, session), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
       }, false);
-      return data ? json(data) : unauthorized();
+      if (!data) return unauthorized();
+      if (data.mailDue) scheduleGuestEmails();
+      return json(data.dashboard);
     }
     if (existing) {
       const resumed = await inDemo(existing, () => withDatabase((doc) => {
@@ -123,6 +133,8 @@ export async function POST(request: Request) {
         const response = json(data, status);
         if (token !== undefined) response.headers.set('Set-Cookie', cookie(request, token, maxAge ?? 0));
         await endLive(previous);
+        if (!status && (access.data.op === 'check-in' || access.data.op === 'guest-invite' ||
+            access.data.op === 'close-stay' || access.data.op === 'retry-guest-email')) scheduleGuestEmails();
         return response;
       } catch { return json({ error: 'The hotel database is unavailable.' }, 503); }
     }
@@ -279,9 +291,12 @@ export async function POST(request: Request) {
           const next = session.actor.role === 'worker' ? runWorkerDelivery(doc, session, request, command.action) :
             runAction(current, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
           const changed = next !== current;
-          if (changed) { doc.state = next; doc.revision++; }
+          if (changed) {
+            if (hotel) commitStayChanges(doc, next);
+            else { doc.state = next; doc.revision++; }
+          }
           session.writes[command.requestId] = changed;
-          return { body: { applied: changed, ...view(doc, session) } };
+          return { body: { applied: changed, ...view(doc, session) }, mailDue: hotel && changed && guestMailDue(doc) };
         }
         if (session.actor.role === 'worker') {
           const dashboard = view(doc, session);
@@ -301,12 +316,17 @@ export async function POST(request: Request) {
         const { state, result } = applyTurn(current, session.actor, session.conversation, turn, {
           hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request), hotelFleet: hotelFleet?.fleet,
         });
-        if (current !== state) { doc.state = state; doc.revision++; }
+        if (current !== state) {
+          if (hotel) commitStayChanges(doc, state);
+          else { doc.state = state; doc.revision++; }
+        }
         const live = result.spoken && activeLive && !activeLive.echoed.includes(turn.turnId) ? activeLive : undefined;
         if (live) live.echoed.push(command.turn.turnId);
-        return { body: { result, ...view(doc, session) }, live, role: session.actor.role };
+        return { body: { result, ...view(doc, session) }, live, role: session.actor.role,
+          mailDue: hotel && current !== state && guestMailDue(doc) };
       });
       if (!response) return unauthorized();
+      if ('mailDue' in response && response.mailDue) scheduleGuestEmails();
       const committed = performance.now();
       if (command.op === 'turn' && 'result' in response.body && response.body.result?.spoken) {
         const translated = await translateReply(response.body.result, command.turn.locale, request.signal, response.role === 'worker');

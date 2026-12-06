@@ -28,6 +28,12 @@ QR codes open a dedicated guest sign-in page. A browser with an existing session
 
 Each check-in creates a new stay ID. Mehmaan stores room charges, payments, orders, and service requests under that ID. Reception can find current and previous stays in **Accounting**. Local hotel data is stored in `.mehmaan/pal.sqlite` by default. When `PAL_DATABASE_URL` is configured, the app stores hotel data in PostgreSQL.
 
+### Guest email
+
+Create a Resend API key and verify the domain of the address you will send from. Set `RESEND_API_KEY` and `PAL_EMAIL_FROM` in the server environment. For example, set `PAL_EMAIL_FROM` to `Mehmaan <stays@your-domain.example>` using your verified domain. Set the same variables on Vercel when using the hosted app. The guest invitation has to point to a hotel-mode address guests can reach, backed by the database that issued the code.
+
+Reception enters the guest’s email during check-in. Mehmaan queues a welcome email with the one-time code, link, and attached QR. Checkout queues a thank-you email with an itemized PDF. **Rooms → Guest emails** shows delivery status and lets Reception retry failed messages. Transient failures retry while Reception is open. A stay created before email collection can still check out, and Reception can add its email when issuing another guest code.
+
 ```powershell
 node -e "const crypto = require('node:crypto'); const password = crypto.randomBytes(32).toString('base64url'); console.log({ password, hash: crypto.createHash('sha256').update(password).digest('hex') })"
 ```
