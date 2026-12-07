@@ -2,7 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { currentStay } from '../../../lib/billing';
 import { updateWorkerRequest, workerRequests } from '../../../lib/worker-requests';
+import { serviceCompletionError } from '../../../lib/service-resolution';
 import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForRequest, viewState } from '../../../lib/pal/access';
+import { inventoryFor } from '../../../lib/inventory';
+import { mayaDeletionBlock, pendingCatalogProducts } from '../../../lib/pal/maya-operations';
 import { hotelAccess } from '../../../lib/pal/hotel-mode';
 import { applyHotelCommand } from '../../../lib/pal/hotel-access';
 import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
@@ -181,14 +184,25 @@ export async function POST(request: Request) {
           const session = sessionForRequest(doc, key, request);
           if (!session) return unauthorized();
           if (session.actor.role !== 'worker') return json({ error: 'Sign in as a Worker to update requests.' }, 403);
+          const { workerId } = session.actor;
           let applied = session.writes[command.requestId];
           if (applied === undefined) {
-            const next = updateWorkerRequest(doc.state, workerAccounts(), session.actor.workerId, command.action);
+            const next = updateWorkerRequest(doc.state, workerAccounts(), workerId, command.action);
             applied = next !== doc.state;
             session.writes[command.requestId] = applied;
             if (applied) { doc.state = next; doc.revision++; }
           }
-          return json({ ...view(doc, session), applied });
+          const dashboard = view(doc, session);
+          const { kind, id, type } = command.action;
+          const claimedByAnother = !applied && kind === 'claim' && dashboard.workerRequests?.some((row) =>
+            row.id === id && row.type === type && row.claimedBy && row.claimedBy !== workerId &&
+              (row.status === 'Claimed' || row.status === 'In progress'));
+          const completionError = !applied && kind === 'complete' && type === 'service' && dashboard.workerRequests?.some((row) =>
+            row.id === id && row.type === 'service' && row.status === 'Claimed' && row.claimedBy === workerId)
+            ? serviceCompletionError(command.action.completion) : undefined;
+          return json({ ...dashboard, applied, ...(completionError && { error: completionError }), ...(claimedByAnother && {
+            error: `This ${type === 'order' ? 'order' : 'request'} has already been claimed by another worker. The waiting request queue has been refreshed.`,
+          }) });
         });
       }
       if (command.op === 'live-end') {
@@ -288,6 +302,14 @@ export async function POST(request: Request) {
           const applied = session.writes[command.requestId];
           if (applied !== undefined) return { body: { applied, ...view(doc, session) } };
           const current = hotel && session.actor.role !== 'worker' ? projectHotelFleet(doc).state : doc.state;
+          if (session.actor.role === 'staff' && command.action.type === 'INVENTORY' && command.action.action.kind === 'delete') {
+            const inventory = inventoryFor(current);
+            const item = inventory.items[command.action.action.id];
+            if (item && mayaDeletionBlock(current, inventory, item, pendingCatalogProducts(doc))) {
+              session.writes[command.requestId] = false;
+              return { body: { applied: false, ...view(doc, session) } };
+            }
+          }
           const next = session.actor.role === 'worker' ? runWorkerDelivery(doc, session, request, command.action) :
             runAction(current, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
           const changed = next !== current;
@@ -300,8 +322,10 @@ export async function POST(request: Request) {
         }
         if (session.actor.role === 'worker') {
           const dashboard = view(doc, session);
+          const owner = workerFleetOwner(session, request);
+          const assignableRobots = new Set(owner ? projectHotelFleet(doc).leases[owner]?.ready ?? [] : []);
           const result = answerWorkerTurn({ workerId: session.actor.workerId, requests: dashboard.workerRequests ?? [],
-            fleet: dashboard.fleet ?? [] }, session.conversation, command.turn, interpretation);
+            fleet: dashboard.fleet ?? [], assignableRobots }, session.conversation, command.turn, interpretation);
           return { body: { ...dashboard, last: session.conversation.last, result }, role: session.actor.role };
         }
         const activeLive = command.video && mode() === 'live' && session.live && session.live.expiresAt > Date.now()
@@ -315,6 +339,7 @@ export async function POST(request: Request) {
         const current = hotelFleet?.state ?? doc.state;
         const { state, result } = applyTurn(current, session.actor, session.conversation, turn, {
           hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request), hotelFleet: hotelFleet?.fleet,
+          pendingCatalog: session.actor.role === 'staff' ? pendingCatalogProducts(doc) : undefined,
         });
         if (current !== state) {
           if (hotel) commitStayChanges(doc, state);

@@ -1,15 +1,17 @@
 import { chargeForOrder } from './billing';
 import { catalog, hasRobotRoute, itemQuantities } from './order-details';
 import { fleetStatus, orderPhase, type Assignment, type Order, type StoreState } from './operations';
+import { serviceCompletionError, type ServiceCompletion } from './service-resolution';
 
 type RequestStatus = 'Waiting' | 'Claimed' | 'On hold' | 'In progress' | 'Completed' | 'Cancelled';
 type RequestDetails = { id: string; room: string; createdAt: string; status: RequestStatus; claimedBy?: string };
 export type WorkerRequest = RequestDetails & (
-  { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; issue?: Order['fulfillmentIssue'];
+  { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; issue?: Order['fulfillmentIssue']; packingUnverified?: true;
     delivery?: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'binOpen' | 'loadConfirmed' | 'interrupted'> & { label: string } } |
-  { type: 'service'; description: string; urgency: string }
+  { type: 'service'; description: string; urgency: string; resolution?: { note: string; resolvedAt: string } }
 );
-export type WorkerUpdate = { kind: 'claim' | 'release' | 'complete' | 'report-missing' | 'clear-issue'; type: WorkerRequest['type']; id: string };
+export type WorkerUpdate = { kind: 'claim' | 'release' | 'complete' | 'report-missing' | 'clear-issue'; type: WorkerRequest['type']; id: string;
+  completion?: ServiceCompletion };
 
 export function workerRequestNeedsAttention(row: WorkerRequest) {
   return row.type === 'order' ? Boolean(row.issue || row.delivery?.interrupted || row.status === 'Claimed' && !row.hasRoute) :
@@ -39,10 +41,12 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
     const status = orderRequestStatus(state, order, claimedBy);
     if (!status) return [];
     const { id, room, createdAt } = order;
-    const items = order.lines?.map(({ name, quantity }) => ({ name, quantity })) ??
+    const lines = order.lines?.length ? order.lines : chargeForOrder(state.billing, order.id)?.lines;
+    const items = lines?.length ? lines.map(({ name, quantity }) => ({ name, quantity })) :
       Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: catalog.get(item)?.englishName ?? item, quantity }));
     const assignment = order.assignment;
     return [{ type: 'order', id, room, createdAt, claimedBy, status, items, hasRoute: hasRobotRoute(room),
+      ...(!lines?.length && { packingUnverified: true as const }),
       issue: order.fulfillmentIssue, delivery: assignment && {
         id: assignment.id, robotId: assignment.robotId, phase: assignment.phase, binOpen: assignment.binOpen,
         loadConfirmed: assignment.loadConfirmed, interrupted: assignment.interrupted, label: fleetStatus(order),
@@ -54,7 +58,8 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
     const claimedBy = row.status === 'Resolved' ? row.claimedBy : currentOwner(row.claimedBy);
     const status = row.status === 'Resolved' ? 'Completed' : claimedBy ? 'Claimed' : 'Waiting';
     return [{ type: 'service', id, room, createdAt, claimedBy, status, urgency,
-      description: row.englishTranslation || row.originalText }];
+      description: row.englishTranslation || row.originalText,
+      ...(status === 'Completed' && row.resolution && { resolution: { note: row.resolution.note, resolvedAt: row.resolution.resolvedAt } }) }];
   });
   const sorted = [...orders, ...services].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const history = sorted.filter(({ status }) => status === 'Completed' || status === 'Cancelled').slice(-50);
@@ -62,7 +67,7 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
 }
 
 export function updateWorkerRequest(state: StoreState, accounts: ReadonlyMap<string, string>, workerId: string,
-  { kind, type, id }: WorkerUpdate): StoreState {
+  { kind, type, id, completion }: WorkerUpdate, now = new Date().toISOString()): StoreState {
   if (kind === 'report-missing' || kind === 'clear-issue') {
     const order = type === 'order' && state.orders.find((row) => row.id === id);
     if (!order || order.claimedBy !== workerId || !activeStay(state, order.stayRoom ?? order.room, order.stayId) ||
@@ -74,8 +79,14 @@ export function updateWorkerRequest(state: StoreState, accounts: ReadonlyMap<str
   const request = workerRequests(state, accounts).find((row) => row.type === type && row.id === id);
   if (!request || (kind === 'complete' && type !== 'service')) return state;
   if (kind === 'claim' ? request.status !== 'Waiting' : request.status !== 'Claimed' || request.claimedBy !== workerId) return state;
+  if (kind === 'complete') {
+    if (!completion || serviceCompletionError(completion)) return state;
+    const resolution = { note: completion.note.trim(), resolvedBy: workerId, resolvedAt: now };
+    return { ...state, escalations: state.escalations.map((row) => row.id === id
+      ? { ...row, status: 'Resolved', resolution } : row) };
+  }
   const claimedBy = kind === 'release' ? undefined : workerId;
   if (type === 'order') return { ...state, orders: state.orders.map((order) => order.id === id ? { ...order, claimedBy } : order) };
   return { ...state, escalations: state.escalations.map((row) => row.id === id
-    ? { ...row, claimedBy, status: kind === 'complete' ? 'Resolved' : row.status } : row) };
+    ? { ...row, claimedBy } : row) };
 }

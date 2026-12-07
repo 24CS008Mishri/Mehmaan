@@ -6,15 +6,23 @@ import { Pool } from 'pg';
 import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
-import type { ActionReceipt, Actor, TurnResult } from './contracts';
+import type { ActionReceipt, ActionSummary, Actor, TurnResult } from './contracts';
 import type { GuestEmailJob } from './guest-mail-outbox';
+import type { MayaInventoryDraft } from './maya-inventory';
+import type { CashChoice, WastageDraft } from './maya-operations';
 
 export type Pending = {
   id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
   fingerprint?: string; expiresAt: number; clarification?: CreationQuestion; intent?: string; cashSnapshot?: string[];
+  mayaInventorySummary?: ActionSummary;
+  mayaCashVersion?: string;
 };
 export type Conversation = {
   pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
+  mayaInventoryDraft?: MayaInventoryDraft;
+  mayaWastage?: WastageDraft;
+  mayaCashChoice?: CashChoice;
+  workerPackingChoice?: { ids: string[]; expiresAt: number; discrepancy: boolean; transcript: string };
   paymentOrderId?: string; greeted?: boolean; offeredHelp?: boolean;
   paymentOptions?: { choices: { orderId: string; amountPaise: number }[]; method?: 'online' | 'room'; expiresAt: number };
   dispatchDraft?: { room?: string; robot?: number; orderId?: string; choices?: string[]; expiresAt: number };

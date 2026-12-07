@@ -221,8 +221,8 @@ test('workers claim requests independently of Reception and receive no billing d
   expect(delivery.items[0].unitPaise).toBeUndefined();
   const service = view.workerRequests.find(({ type }: { type: string }) => type === 'service');
 
-  const action = (kind: string, type: string, id: string, requestId = randomUUID()) =>
-    ({ op: 'worker-request', requestId, action: { kind, type, id } });
+  const action = (kind: string, type: string, id: string, requestId = randomUUID(), completion?: { completed: boolean; note: string }) =>
+    ({ op: 'worker-request', requestId, action: { kind, type, id, completion } });
   expect((await post(action('claim', 'service', service.id), reception)).status).toBe(403);
   expect((await post(action('claim', 'service', service.id), guest)).status).toBe(403);
   expect((await post({ op: 'add-room', room: '1003' }, alex)).status).toBe(403);
@@ -234,18 +234,44 @@ test('workers claim requests independently of Reception and receive no billing d
   expect((await manual(guest, { type: 'BILLING', action: { kind: 'room-charge', stayId, orderId: order.id } })).applied).toBe(true);
 
   const claim = action('claim', 'order', order.id);
-  const results = await Promise.all([post(claim, alex), post(action('claim', 'order', order.id), robin)]);
-  const applied = await Promise.all(results.map(async (response) => (await response.json()).applied));
+  const competing = action('claim', 'order', order.id);
+  const results = await Promise.all([post(claim, alex), post(competing, robin)]);
+  const views = await Promise.all(results.map((response) => response.json()));
+  const applied = views.map(({ applied }) => applied);
   expect(applied.filter(Boolean)).toHaveLength(1);
   const [owner, other] = applied[0] ? [alex, robin] : [robin, alex];
+  const conflict = applied[0] ? views[1] : views[0];
+  expect(conflict.error).toContain('already been claimed by another worker');
+  expect(conflict.workerRequests).toContainEqual(expect.objectContaining({ id: order.id, status: 'Claimed', claimedBy: applied[0] ? 'alex' : 'robin' }));
+  expect(await (await post(applied[0] ? competing : claim, other)).json()).toMatchObject({ applied: false, error: conflict.error });
   expect((await (await post(action('release', 'order', order.id), other)).json()).applied).toBe(false);
   expect((await (await post(action('release', 'order', order.id), owner)).json()).applied).toBe(true);
   expect((await (await post(action('claim', 'service', service.id), alex)).json()).applied).toBe(true);
-  expect((await (await post(action('complete', 'service', service.id), robin)).json()).applied).toBe(false);
-  expect((await (await post(action('complete', 'service', service.id), alex)).json()).workerRequests)
-    .toContainEqual(expect.objectContaining({ id: service.id, status: 'Completed', claimedBy: 'alex' }));
+  const resolved = action('complete', 'service', service.id, randomUUID(), {
+    completed: true, note: 'Repaired the air conditioner and verified it is cooling.',
+  });
+  expect((await (await post(resolved, robin)).json()).applied).toBe(false);
+  expect((await post(resolved, guest)).status).toBe(403);
+  expect((await (await post(action('complete', 'service', service.id), alex)).json()).applied).toBe(false);
+  const planned = action('complete', 'service', service.id, randomUUID(), {
+    completed: true, note: "I haven't repaired it yet. I'll fix it tomorrow.",
+  });
+  expect(await (await post(planned, alex)).json()).toMatchObject({
+    applied: false, error: expect.stringContaining('still planned or incomplete'),
+    workerRequests: expect.arrayContaining([expect.objectContaining({ id: service.id, status: 'Claimed' })]),
+  });
+  expect((await (await get(guest)).json()).state.escalations[0]).toMatchObject({ status: 'Open' });
+  const closed = await (await post(resolved, alex)).json();
+  expect(closed.workerRequests).toContainEqual(expect.objectContaining({ id: service.id, status: 'Completed', claimedBy: 'alex',
+    resolution: expect.objectContaining({ note: resolved.action.completion!.note }) }));
+  expect(await (await post(resolved, alex)).json()).toMatchObject({ applied: true, revision: closed.revision });
+  expect((await (await post({ ...resolved, requestId: randomUUID() }, alex)).json()).applied).toBe(false);
   expect((await (await get(guest)).json()).state.escalations[0]).toMatchObject({ status: 'Resolved' });
   expect((await (await get(guest)).json()).state.escalations[0].claimedBy).toBeUndefined();
+  expect((await (await get(guest)).json()).state.escalations[0].resolution).toBeUndefined();
+  expect(await withDatabase((doc) => doc.state.escalations[0].resolution, false)).toMatchObject({
+    note: resolved.action.completion!.note, resolvedBy: 'alex', resolvedAt: expect.stringMatching(/^\d{4}-/u),
+  });
 
   expect((await (await post(action('claim', 'order', order.id), alex)).json()).applied).toBe(true);
   vi.stubEnv('PAL_WORKER_ACCOUNTS', JSON.stringify({ robin: hash }));
@@ -350,14 +376,20 @@ test('hotel delivery reserves a ready robot and returns it only after the guest 
   expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
   await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, robin, robinTab);
   expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second' }, alex, alexTab)).applied).toBe(true);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two', delivered: true }, alex, alexTab)).applied).toBe(false);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two' }, alex, alexTab)).applied).toBe(true);
   expect((await manual({ ...second, missionId: 'mission-three' }, robin, robinTab)).applied).toBe(true);
+  expect((await manual({ type: 'INTERRUPT_MISSION', id: 'second', missionId: 'mission-three' }, robin, robinTab)).applied).toBe(true);
+  expect((await (await get(guest2013)).json()).state.orders[0]).toMatchObject({
+    phase: 'COLLECTING', assignment: { id: 'mission-three', interrupted: true },
+  });
   const { actor: { stayId } } = await (await get(guest2013)).json();
   expect((await post({ op: 'close-stay', room: '2013', stayId }, reception)).status).toBe(200);
   expect((await get(guest2013)).status).toBe(401);
   expect((await post({ op: 'check-in', room: '2013', email: 'new-guest@example.com' }, reception)).status).toBe(409);
   expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second' }, alex, alexTab)).applied).toBe(true);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two' }, alex, alexTab)).applied).toBe(false);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-three' }, alex, alexTab)).applied).toBe(true);
   expect((await (await get(await checkIn('2013'))).json()).state.orders).toEqual([]);
 });
 

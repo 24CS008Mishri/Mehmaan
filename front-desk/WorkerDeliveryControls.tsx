@@ -78,19 +78,21 @@ export function WorkerDeliveryRecovery({ order }: { order: OrderRequest }) {
   const { dispatch } = useStore();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState(false);
-  if (!order.delivery?.interrupted) return null;
+  const { delivery } = order;
+  if (!delivery?.interrupted) return null;
+  const missionId = delivery.id;
 
   async function recover(delivered = false) {
     setBusy(true);
-    setIssue(!(await dispatch({ type: 'RECOVER_ORDER', id: order.id, delivered })));
+    setIssue(!(await dispatch({ type: 'RECOVER_ORDER', id: order.id, missionId, delivered })));
     setBusy(false);
   }
 
-  return <article className="ops-panel ops-robot">
+  return <article className="ops-panel ops-robot" id={`worker-request-${order.id}`} tabIndex={-1}>
     <h3 className="card-title">Room {order.room}</h3>
-    <p>{order.delivery.label}</p>
+    <p>{delivery.label}</p>
     <div className="ops-delivery-actions">
-      {order.delivery.phase === 'ARRIVED' && <button type="button" className="btn btn-secondary" disabled={busy}
+      {delivery.phase === 'ARRIVED' && <button type="button" className="btn btn-secondary" disabled={busy}
         onClick={() => void recover(true)}>Record items collected</button>}
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void recover()}>Clear interrupted assignment</button>
     </div>

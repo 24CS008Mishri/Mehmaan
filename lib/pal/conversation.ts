@@ -20,6 +20,8 @@ import type { GuestGuess } from './language';
 import { dispatchSpeech, type DispatchHint } from './dispatch-speech';
 import { pausePayment, paymentOption, resumePayment, spokenPayment } from './payment-speech';
 import { guestDialogue, trimSpeechFillers } from './guest-dialogue';
+import { auditMayaInventory, mayaInventory } from './maya-inventory';
+import { cashAlreadyConfirmed, cashVersion, mayaBillingAdjustment, mayaCash, mayaDeletionBlock, mayaStockOperation } from './maya-operations';
 
 const result = (spoken: string, status: TurnResult['status'] = 'reply', extras?: Partial<TurnResult>): TurnResult =>
   ({ spoken, status, receipts: [], ...extras });
@@ -41,9 +43,9 @@ const fallback: Record<AssistantActor['role'], Partial<Record<Turn['locale'], st
 };
 
 export function applyTurn(state: StoreState, actor: AssistantActor, conversation: Conversation, turn: Turn,
-  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet }: {
+  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet, pendingCatalog }: {
     now?: Date; id?: () => string; hint?: InventoryMeaning; fleetOwner?: string; interpretation?: string; guestHint?: GuestGuess;
-    dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string }; hotelFleet?: RobotStatus[];
+    dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string }; hotelFleet?: RobotStatus[]; pendingCatalog?: ReadonlySet<string>;
   } = {}) {
   const previous = conversation.turns[turn.turnId];
   if (previous) return { state, result: previous };
@@ -124,7 +126,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     const pending: Pending = { id: id(), description, actions, receipts, success, expiresAt: now.getTime() + 10 * 60_000, ...extra };
     conversation.pending = pending;
     conversation.question = undefined;
-    return result(`${description} Confirm?`, 'pending', { pending: { id: pending.id, description }, actionSummary: summarize(actions) });
+    return result(pending.mayaCashVersion && /physically received/u.test(description) ? description : `${description} Confirm?`, 'pending', { pending: { id: pending.id, description },
+      actionSummary: pending.mayaInventorySummary ?? summarize(actions) });
   }
 
   const guestStay = actor.role === 'guest' ? currentStay(state.billing, room) : undefined;
@@ -245,6 +248,22 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     let next = state;
     const receipts = [...pending.receipts];
     for (const action of pending.actions) {
+      if (actor.role === 'staff' && action.type === 'INVENTORY' && action.action.kind === 'delete') {
+        const item = inventory.items[action.action.id];
+        const block = item && mayaDeletionBlock(next, inventory, item, pendingCatalog ?? new Set());
+        if (block) return result(block, 'failed');
+      }
+      if (actor.role === 'staff' && pending.mayaCashVersion && action.type === 'BILLING' && 'id' in action.action) {
+        const payment = next.billing?.attempts[action.action.id];
+        const stay = payment && currentStay(next.billing, payment.room);
+        if (action.action.kind === 'settle' && payment?.status === 'paid' &&
+            cashVersion({ ...payment, status: 'pending' }) === pending.mayaCashVersion) {
+          return result(cashAlreadyConfirmed);
+        }
+        if (!payment || stay?.id !== payment.stayId || stay.checkedOutAt || cashVersion(payment) !== pending.mayaCashVersion) {
+          return result('The cash request changed or is no longer pending. Ask again to review it.', 'failed');
+        }
+      }
       const updated = runAction(next, actor, action, timestamp, id, fleetOwner);
       if (updated === next) return result('The details changed or the action is unavailable. Ask again to review the current values.', 'failed');
       if (action.type === 'ADD_ESCALATION') {
@@ -256,7 +275,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         if (payment) receipts.push(reference(actor.role === 'staff' ? 'accounting' : 'bill',
           payment.receipt!, 'Payment recorded', formatINR(payment.amountPaise)));
       }
-      next = updated;
+      next = actor.role === 'staff' && pending.mayaInventorySummary && action.type === 'INVENTORY'
+        ? auditMayaInventory(next, updated, actor.id, timestamp) : updated;
     }
     state = next;
     conversation.receipts.push(...receipts);
@@ -598,14 +618,44 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   }
 
   function staff() {
+    const adjustment = mayaBillingAdjustment(text);
+    if (adjustment) {
+      conversation.pending = undefined;
+      conversation.mayaCashChoice = undefined;
+      return result(adjustment, 'reply', { link: { tab: 'accounting', label: 'Open Accounting' } });
+    }
+    const cash = mayaCash(text, state, now.getTime(), conversation.mayaCashChoice);
+    conversation.mayaCashChoice = cash && 'choice' in cash ? cash.choice : undefined;
+    if (cash) {
+      conversation.pending = undefined;
+      conversation.mayaWastage = undefined;
+      conversation.mayaInventoryDraft = undefined;
+      if (cash.kind !== 'preview') return result(cash.reply, cash.kind, { link: { tab: 'cash', label: 'Open cash confirmations' } });
+      return propose(cash.description, [cash.action], [], cash.success,
+        { mayaInventorySummary: cash.summary, mayaCashVersion: cash.cashVersion });
+    }
+    const stockOperation = !conversation.question && !conversation.pending?.clarification
+      ? mayaStockOperation(text, state, inventory, now.getTime(), pendingCatalog ?? new Set(), conversation.mayaWastage) : undefined;
+    conversation.mayaWastage = stockOperation && 'wastage' in stockOperation ? stockOperation.wastage : undefined;
+    if (stockOperation) {
+      conversation.pending = undefined;
+      conversation.mayaInventoryDraft = undefined;
+      if (stockOperation.kind !== 'preview') return result(stockOperation.reply, stockOperation.kind, { link: { tab: 'stock', label: 'Open Stock' } });
+      const { description, action, success, itemId, summary } = stockOperation;
+      return propose(description, [action], itemId ? [reference('stock', itemId, success, description, itemId)] : [],
+        success, { mayaInventorySummary: summary });
+    }
     const dispatchRequest = dispatchSpeech(text);
     const finishing = /\b(?:load|loaded|handover|handed over|delivered|release)\b/u.exec(clean)?.[0];
     const fleetLink = { tab: 'fleet', label: 'Open Fleet' };
     if (reception) {
-      if (dispatchRequest.assign || dispatchRequest.inferIntent || dispatchRequest.reviseRobot ||
-          ((finishing || /\b(?:loading|recall|recover)\b/u.test(clean)) && !dispatchRequest.hypothetical &&
-            !dispatchRequest.query && !/\bcash\b/u.test(clean))) {
-        return result('Workers handle robot assignment, loading, and deliveries. I can show the current fleet status.',
+      if (dispatchRequest.assign || dispatchRequest.inferIntent || dispatchRequest.reviseRobot) {
+        return result('Workers handle robot assignment. I can show you the fleet status from your Reception account.', 'reply', { link: fleetLink });
+      }
+      const deliveryOperation = finishing && (finishing !== 'delivered' || /\b(?:orders?|robots?|guest|room)\b/u.test(clean));
+      if ((deliveryOperation || /\b(?:loading|recall|recover)\b/u.test(clean)) && !dispatchRequest.hypothetical &&
+          !dispatchRequest.query && !/\bcash\b/u.test(clean)) {
+        return result('Workers handle loading and deliveries. I can show the current fleet status from Reception.',
           'reply', { link: fleetLink });
       }
       if (dispatchRequest.mentionsRobot || /\bfleet\b/u.test(clean)) {
@@ -641,6 +691,18 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         ...(preview && { pending: { id: preview.id, description: preview.description }, detail: preview.description }),
       });
     }
+    const inventoryUpdate = !conversation.question && !conversation.pending?.clarification
+      ? mayaInventory(text, inventory, now.getTime(), conversation.mayaInventoryDraft) : undefined;
+    conversation.mayaInventoryDraft = inventoryUpdate?.kind === 'ask' ? inventoryUpdate.draft : undefined;
+    if (inventoryUpdate) {
+      conversation.pending = undefined;
+      if (inventoryUpdate.kind === 'ask') return result(inventoryUpdate.reply, 'missing');
+      if (inventoryUpdate.kind === 'reply') return result(inventoryUpdate.reply);
+      const { actions, description, summary } = inventoryUpdate;
+      const receipts = [...new Set(actions.map(({ action }) => 'id' in action ? action.id : action.item.id))]
+        .map((itemId) => reference('stock', itemId, `${itemName(itemId)} updated`, description, itemId));
+      return propose(description, actions, receipts, 'Inventory updated.', { mayaInventorySummary: summary });
+    }
     const alternatives = /\b(?:quantity|opening stock|stock)\s+(?:is\s+)?(?:15|fifteen)\s+or\s+(?:50|fifty)\b/iu.exec(text);
     if (turn.alternativeTranscript && turn.alternativeTranscript !== originalText && !conversation.question) {
       const first = inventoryCommand(text, inventory);
@@ -663,13 +725,6 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         return result('Did you say fifteen or fifty?', 'missing', { missing: 'quantity' });
       }
     }
-    if (/\blow (?:in )?stock\b/u.test(clean)) {
-      const low = Object.values(inventory.items).filter(({ availability, quantity, lowStock }) => availability === 'active' && quantity <= lowStock);
-      return result(low.length ? `Low stock: ${low.slice(0, 6).map(({ englishName, quantity }) => `${englishName}: ${quantity}`).join(', ')}.`
-        : 'Nothing is low in stock.', 'reply', { link: { tab: 'stock', label: 'Open Stock' } });
-    }
-    const catalogItem = Object.values(inventory.items).find(({ englishName, aliases, id }) =>
-      [englishName, id, ...aliases].some((name) => clean.endsWith(` ${normalize(name)}`)));
     const editMatch = /^(?:rename|change the name of)\s+(.+?)\s+to\s+(.+)$/iu.exec(text);
     const details = /^(?:set|change)\s+(?:the\s+)?(category|unit|low stock threshold|aliases)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/iu.exec(text);
     const edit = editMatch ? { field: 'name', target: editMatch[1], value: editMatch[2] } :
@@ -691,15 +746,6 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         { type: 'INVENTORY', action: { kind: 'edit', item: edited, revision: item.revision, at: timestamp } },
       ], [reference('stock', item.id, 'Item details updated', `${edit.field} · ${value}`, item.id)], 'Item details updated.');
     }
-    const availability = clean.match(/^(archive|restore|pause|resume)(?: sales for)?\b/u)?.[1];
-    if (catalogItem && availability) return propose(`${availability} ${catalogItem.englishName}.`, [
-      { type: 'INVENTORY', action: { kind: 'availability', id: catalogItem.id, revision: catalogItem.revision,
-        availability: availability === 'archive' ? 'archived' : availability === 'pause' ? 'paused' : 'active' } },
-    ], [reference('stock', catalogItem.id, `${catalogItem.englishName} updated`, availability, catalogItem.id)], 'Availability updated.');
-    if (/^(?:delete|remove permanently)\b/u.test(clean) && catalogItem) return propose(
-      `Permanently delete unused item ${catalogItem.englishName}.`, [
-        { type: 'INVENTORY', action: { kind: 'delete', id: catalogItem.id, revision: catalogItem.revision } },
-      ], [reference('stock', catalogItem.id, 'Unused item deleted', catalogItem.englishName)], 'Item deleted.');
     const creationCorrection = conversation.pending?.clarification;
     const relevantQuestion = now.getTime() - (conversation.askedAt ?? 0) < 600_000 ? conversation.question : undefined;
     const input = /\b(?:add|put)\s+(.+?)\s+(?:in|to)\s+stock\b/iu.exec(text);
@@ -740,7 +786,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       }
       const quantity = movement?.kind === 'correct' ? movement.quantity : item.quantity +
         (movement ? (movement.kind === 'receive' ? 1 : -1) * movement.quantity : 0);
-      if (quantity < 0) return result('That exceeds available stock.', 'failed');
+      if (quantity < 0) return result(`Only ${item.quantity} units of ${item.englishName} are available. This change would make stock negative. Please verify the quantity.`, 'failed');
       const detail = [movement && `${item.quantity} → ${quantity} units`, pricePaise !== undefined &&
         `${formatINR(item.pricePaise)} → ${formatINR(pricePaise)}`].filter(Boolean).join(' · ');
       return propose(`Update ${item.englishName}, ${detail}.`, [
@@ -749,16 +795,6 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       ], [reference('stock', item.id, `${item.englishName} updated`, detail, item.id)], `${item.englishName} updated.`);
     }
     if (parsed?.kind === 'read') return result(parsed.reply, 'reply', parsed.existingId ? { link: { tab: 'stock', label: 'Open Stock' } } : undefined);
-    if (/\b(?:confirm|received|collected|dismiss)\b/u.test(clean) && /\bcash\b/u.test(clean)) {
-      const attempts = Object.values(state.billing?.attempts ?? {}).filter(({ method, status, room }) =>
-        method === 'cash' && status === 'pending' && (!targetRoom || room === targetRoom));
-      if (attempts.length !== 1) return result(attempts.length ? 'Which room paid cash?' : 'There is no matching pending cash request.', 'missing');
-      const payment = attempts[0];
-      const dismiss = /\bdismiss\b/u.test(clean);
-      return propose(`${dismiss ? 'Dismiss the cash request for' : 'Confirm that reception received'} ${formatINR(payment.amountPaise)} for room ${payment.room}.`,
-        [{ type: 'BILLING', action: dismiss ? { kind: 'cancel-attempt', id: payment.id, method: 'cash' } :
-          { kind: 'settle', id: payment.id, method: 'cash', now: timestamp } }], [], dismiss ? 'Cash request dismissed.' : 'Cash receipt recorded.');
-    }
     if (/\b(?:owe|balance|ledger|accounting|room bill)\b/u.test(clean) && targetRoom) {
       const row = accountingStays(state).find(({ stay, current }) => current && stay.room === targetRoom);
       return result(`Room ${targetRoom} owes ${formatINR(row?.due ?? 0)}.`, 'reply',
@@ -771,7 +807,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     }
     if (reception) {
       if (/\b(?:complaints?|requests?|tickets?|escalations?)\b/u.test(clean)) {
-        return result('Workers handle guest service requests.');
+        return result('Workers handle guest service requests. Reception does not claim or resolve those tickets.');
       }
       if (dispatchRequest.query || /\b(?:orders?|waiting|pending|queue)\b/u.test(clean)) {
         return result('You can check order and payment status in Orders.', 'reply', { link: { tab: 'orders', label: 'Open Orders' } });
@@ -821,7 +857,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     if (commands.request.intent === 'staff_stock' && commands.request.items.length) return result(commands.request.items
       .map(({ id }) => `${itemName(id)}: ${inventory.items[id].quantity} in stock.`).join(' '));
     if (/^(?:add|create|set|restock|record|update|remove)\b/u.test(clean) && /\b(?:stock|price|item|product|units?)\b/u.test(clean)) {
-      return result(catalogItem ? 'What should I change for this item?' : 'Which product should I update?', 'missing');
+      return result(commands.request.items.length ? 'What should I change for this item?' : 'Which product should I update?', 'missing');
     }
     return result(fallback.staff[turn.locale] ?? fallback.staff['en-IN']!);
   }
@@ -889,6 +925,11 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   } else if (turn.cancel || declinesQuote || no.test(spoken) || dialogue?.kind === 'decline') {
     conversation.pending = undefined;
     conversation.question = undefined;
+    if (!isGuest) {
+      conversation.mayaInventoryDraft = undefined;
+      conversation.mayaWastage = undefined;
+      conversation.mayaCashChoice = undefined;
+    }
     conversation.orderChoice = undefined;
     conversation.paymentOptions = undefined;
     conversation.dispatchDraft = undefined;
@@ -920,7 +961,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   const message = local ? localizedPalReply(reply.spoken, turn.locale, (name) =>
     Object.values(inventory.items).find(({ englishName }) => englishName === name)?.hindiName) : reply.spoken;
   const offer = 'Is there anything else I can help you with?';
-  reply = { ...reply, actionSummary: reply.actionSummary ?? (reply.pending && conversation.pending ? summarize(conversation.pending.actions) : undefined),
+  reply = { ...reply, actionSummary: reply.actionSummary ?? (reply.pending && conversation.pending
+    ? conversation.pending.mayaInventorySummary ?? summarize(conversation.pending.actions) : undefined),
     spoken: offerMore ? `${message} ${local ? localizedPalReply(offer, turn.locale, () => undefined) : offer}` : message,
     speechLocale: local ? turn.locale : 'en-IN' };
   conversation.turns[turn.turnId] = reply;
