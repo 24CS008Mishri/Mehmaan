@@ -19,7 +19,7 @@ async function translate(text: string, source: VoiceLocale, target: VoiceLocale,
   const key = sarvamKey();
   if (!key || text.length > 2000 || signal.aborted) return;
   const anchors: string[] = [];
-  const input = text.replace(/₹\s*[\d,.]+|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|(?<=× )[^,;.]+|\b\d+(?:[,.]\d+)*\b/giu,
+  const input = text.replace(/₹\s*[\d,.]+|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|(?<=× )[^,;.]+|\b[a-z][a-z\d]*_[a-z\d_]+\b|\b\d+(?:[,.]\d+)*\b/giu,
     (token) => `ZXQ${anchors.push(token) - 1}QXZ`);
   try {
     const result = await sarvamRequest('/translate', key, {
@@ -36,8 +36,11 @@ export async function interpretLanguage(sessionKey: string | undefined, turn: Tu
       decline.test(normalize(turn.transcript)) || /^[\x00-\x7F]+$/u.test(turn.transcript)) return;
   const allowed = await withDatabase((doc) => {
     const session = sessionForRequest(doc, sessionKey, request);
-    return Boolean(session && (session.actor.role === 'worker' || !hasLocalTemplates(turn.locale)) &&
-      !session.conversation.turns[turn.turnId]);
+    if (!session || session.conversation.turns[turn.turnId]) return false;
+    if (session.actor.role === 'worker' || !hasLocalTemplates(turn.locale)) return true;
+    if (session.actor.role !== 'guest') return false;
+    return Boolean(session.conversation.checkoutInquiry && session.conversation.checkoutInquiry.expiresAt > Date.now()) ||
+      /चेक[ -]?(?:इन|आउट)|दोपहर|वाय[ -]?फाय|मौसम|रेस्तरां|ચેક[ -]?(?:ઇન|આઉટ)|વાઇ[ -]?ફાઇ|હવામાન|બપોર|રેસ્ટોર/iu.test(turn.transcript ?? '');
   }, false);
   const source = turn.locale === 'hi-IN-x-hinglish' ? 'hi-IN' : turn.locale;
   return allowed ? translate(turn.transcript, source, 'en-IN', request.signal) : undefined;
@@ -45,7 +48,7 @@ export async function interpretLanguage(sessionKey: string | undefined, turn: Tu
 
 export async function translateReply(reply: TurnResult, locale: ReplyLocale, signal: AbortSignal, worker = false) {
   const target = locale === 'hi-IN-x-hinglish' ? 'hi-IN' : locale;
-  if ((!worker && hasLocalTemplates(locale)) || reply.speechLocale === target) return reply;
+  if ((!worker && hasLocalTemplates(locale) && reply.speechLocale !== 'en-IN') || reply.speechLocale === target) return reply;
   const spoken = await translate(reply.spoken, 'en-IN', target, signal);
   return spoken ? { ...reply, spoken, speechLocale: target, englishSpeech: reply.spoken } : reply;
 }

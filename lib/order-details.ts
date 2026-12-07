@@ -23,8 +23,12 @@ export function displayItems(items: readonly string[]) {
     `${quantity} × ${catalog.get(id)?.englishName ?? id}`).join(', ');
 }
 
-export function displayOrderItems(order: { items: readonly string[]; lines?: readonly { quantity: number; name: string }[] }) {
-  return order.lines?.map(({ quantity, name }) => `${quantity} × ${name}`).join(', ') ?? displayItems(order.items);
+export function displayOrderItems(order: { items: readonly string[]; lines?: readonly { quantity: number; name: string; itemId?: string }[];
+  preferences?: readonly { itemId: string; text: string }[] }) {
+  return order.lines?.map(({ quantity, name, itemId }) => {
+    const notes = order.preferences?.filter((note) => note.itemId === itemId).map(({ text }) => text);
+    return `${quantity} × ${name}${notes?.length ? ` (${notes.join(', ')})` : ''}`;
+  }).join(', ') ?? displayItems(order.items);
 }
 
 export function hasRobotRoute(room: string): room is keyof typeof routes {

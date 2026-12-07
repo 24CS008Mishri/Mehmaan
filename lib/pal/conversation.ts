@@ -1,25 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import { accountingStays } from '../accounting';
-import { belongsToStay, chargeForOrder, currentStay, formatINR, outstanding, stayCharges, type Charge } from '../billing';
-import { guestOrderStatus } from '../guest-tracking';
-import { amendOrderStock, defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines } from '../inventory';
+import { belongsToStay, chargeForOrder, checkoutRequirements, currentStay, formatINR, outstanding, stayCharges, type Charge } from '../billing';
+import { defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines } from '../inventory';
 import { displayOrderItems, robotRoster } from '../order-details';
-import { canDispatch, dispatchQueue, fleetStatus, orderPhase, type Order, type StoreAction, type StoreState } from '../operations';
+import { canDispatch, dispatchQueue, fleetStatus, type Order, type StoreAction, type StoreState } from '../operations';
 import { answerHotelQuestion } from '../voice/agent';
 import { inventoryCommand } from '../voice/inventory-command';
 import { resolveInventoryMeaning, type InventoryMeaning } from '../voice/inventory-meaning';
 import { hasServiceFault, offlineEnglishTranslation } from '../voice/escalation-phrases';
 import { interpretUtterance, normalize, spokenNumber } from '../voice/parse';
 import { isReception, runAction } from './access';
-import type { ActionReceipt, ActionSummary, AssistantActor, RobotStatus, Turn, TurnResult } from './contracts';
+import type { ActionReceipt, ActionSummary, AssistantActor, GuestPaymentMethod, RobotStatus, Turn, TurnResult } from './contracts';
 import type { Conversation, Pending } from './database';
 import { localizedPalReply } from './localized-reply';
 import { agreement as yes, decline as no, hasLocalTemplates, orderAgreement } from '../voice/languages';
 import { deferConfirmation, guestWording, orderChoices, quantityCorrection } from './repair';
 import type { GuestGuess } from './language';
 import { dispatchSpeech, type DispatchHint } from './dispatch-speech';
-import { pausePayment, paymentOption, resumePayment, spokenPayment } from './payment-speech';
+import { cashClaimReply, paymentLabelForOrder, paymentReference, paymentSelection, readGuestPayment, withoutPaymentAmounts } from './guest-payment';
 import { guestDialogue, trimSpeechFillers } from './guest-dialogue';
+import { guestInformation } from './guest-information';
+import { emergencyGuidance, guestEmergency } from './guest-emergency';
+import { catalogMentions, declinesOrderQuote, itemChoice, offerChoices, orderEdit, orderRequest, speakOrder, spokenItemName,
+  splitOrderPricing, type DraftOrderLine } from './guest-order';
+import { offeredQuantity, readGuestBudget, recommendGuestOrder, substituteGuestOption, withinGuestBudget, type GuestOffer } from './guest-recommendations';
+import { reviewOrderPrices, reviewStock, spokenAvailability } from './guest-stock';
+import { allergyReply, conditionalGuestOrder, dietaryReply, evaluateOrderCondition, type OrderCondition } from './guest-dietary';
+import { scheduledDeliveryReply } from './guest-delivery-time';
+import { guestOrderLifecycle } from './guest-order-lifecycle';
+import { guestOrderVersion } from '../guest-order-policy';
+import { billingDispute, checkoutComplete, checkoutRequested, checkoutRequirementsReply, onlinePaymentStatus,
+  paymentStatusRequested, recordedOrderPayment } from './guest-folio';
 
 const result = (spoken: string, status: TurnResult['status'] = 'reply', extras?: Partial<TurnResult>): TurnResult =>
   ({ spoken, status, receipts: [], ...extras });
@@ -59,18 +70,29 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   const understood = dialogue?.kind === 'request' && dialogue.request && !yes.test(spoken) &&
     !orderAgreement.test(spoken) && !quantityCorrection(understanding)
     ? dialogue.request.replace(/^do (?=(?:bring|send|order|report|show|tell|check)\b)/iu, '') : understanding;
-  const text = actor.role === 'guest' ? guestWording(understood) : understood;
+  const inventory = inventoryFor(state);
+  const text = actor.role === 'guest' ? guestWording(understood, orderCatalog(inventory)) : understood;
   const clean = normalize(text);
   const pendingOrder = actor.role === 'guest' && conversation.pending?.actions.some(({ type }) => type === 'PLACE_ORDER')
     ? conversation.pending : undefined;
+  const openOrderChoice = isGuest && conversation.orderChoice && conversation.orderChoice.expiresAt > now.getTime();
+  const guestOffer = isGuest && conversation.guestOffer && conversation.guestOffer.expiresAt > now.getTime() ? conversation.guestOffer : undefined;
   const approves = yes.test(spoken) || Boolean(conversation.pending && dialogue?.kind === 'yes') ||
     Boolean(pendingOrder && orderAgreement.test(spoken));
-  const declinesQuote = pendingOrder && /^(?:please )?(?:cancel (?:it|my order|this order|the order)|(?:dont|do not) (?:confirm|place) (?:it|my order|this order|the order))(?: please)?$/u.test(clean);
-  const inventory = inventoryFor(state);
+  const declinesQuote = isGuest && (pendingOrder || conversation.orderChoice || guestOffer) && (declinesOrderQuote(originalText) ||
+    /^(?:please )?(?:cancel (?:it|my order|this order|the order)|(?:dont|do not) (?:confirm|place) (?:it|my order|this order|the order))(?: please)?$/u.test(clean));
   const room = actor.room ?? '';
   const refs = text.match(/\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b|\bdemo-order-\d+\b/giu) ?? [];
   const parseText = refs.reduce((value, ref) => value.replace(ref, ' '), text);
-  const commands = interpretUtterance(parseText, orderCatalog(inventory));
+  const budgetRequest = isGuest ? readGuestBudget(parseText) : undefined;
+  const menu = orderCatalog(inventory);
+  const paymentCommand = isGuest ? readGuestPayment(parseText) : undefined;
+  const checkPayment = isGuest && (paymentStatusRequested(parseText) ||
+    Boolean((conversation.paymentOrderId || conversation.lastOrderPaymentId) && /^did it (?:work|go through)$/u.test(normalize(parseText))));
+  const wantsCheckout = isGuest && checkoutRequested(parseText);
+  const billDispute = isGuest && actor.stayId ? billingDispute(parseText, stayCharges(state.billing, actor.stayId), menu) : undefined;
+  const commands = interpretUtterance(budgetRequest?.rest ?? (paymentCommand || checkPayment || billDispute || wantsCheckout || (isGuest && conversation.paymentOptions)
+    ? withoutPaymentAmounts(parseText) : parseText), menu);
   const orders = state.orders.filter((order) => actor.role === 'staff' || belongsToStay(state.billing, order, room));
   const targetRoom = commands.request.room;
   const order = refs.length
@@ -79,13 +101,68 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   const itemName = (id: string) => inventory.items[id]?.englishName ?? id;
   const reference = (tab: string, ref: string, title: string, detail: string, itemId?: string): ActionReceipt =>
     ({ reference: ref, title, detail, tab, itemId });
+  const draftItems = pendingOrder?.actions.find((action) => action.type === 'PLACE_ORDER')?.order.items;
+  const contextItems = isGuest ? menu.filter(({ id }) => (draftItems ?? order?.items ?? []).includes(id)) : [];
+
+  const emergency = isGuest && originalText && (guestEmergency(originalText) ?? guestEmergency(understanding));
+  if (emergency) {
+    conversation.pending = undefined;
+    conversation.guestOffer = undefined;
+    conversation.checkoutInquiry = undefined;
+    conversation.offeredHelp = false;
+    let ticket = state.escalations.find((entry) => entry.id && entry.stayId === actor.stayId && entry.room === room &&
+      entry.status !== 'Resolved' && entry.emergency === emergency);
+    if (!ticket) {
+      const updated = runAction(state, actor, { type: 'ADD_ESCALATION', escalation: {
+        room, emergency, originalText, englishTranslation: interpretation ?? offlineEnglishTranslation(originalText, commands.request.language),
+        urgency: 'emergency', status: 'Open', createdAt: timestamp,
+      } }, timestamp, id, fleetOwner);
+      if (updated !== state) ticket = updated.escalations.at(-1);
+      state = updated;
+    }
+    const receipt = ticket?.id && reference('escalations', ticket.id, 'Emergency report', `Room ${room}`);
+    if (receipt && !conversation.receipts.some((entry) => entry.reference === receipt.reference)) conversation.receipts.push(receipt);
+    const reply = result(`${emergencyGuidance[emergency]}${receipt ? ' An urgent report is in the hotel request queue.' : ''}`, 'reply', {
+      speechLocale: 'en-IN', receipts: receipt ? [receipt] : [],
+    });
+    conversation.turns[turn.turnId] = reply;
+    conversation.last = reply;
+    return { state, result: reply };
+  }
+  const previousAllergy = conversation.allergyContext && conversation.allergyContext.expiresAt > now.getTime() ?
+    conversation.allergyContext.allergens : undefined;
+  const allergy = isGuest && (allergyReply(parseText, menu, contextItems, previousAllergy) ??
+    (interpretation ? allergyReply(originalText, menu, contextItems, previousAllergy) : undefined));
+  const schedule = isGuest && !allergy && (scheduledDeliveryReply(parseText, menu, contextItems) ??
+    (interpretation ? scheduledDeliveryReply(originalText, menu, contextItems) : undefined));
+  if (allergy || schedule) {
+    if (conversation.pending?.actions.some(({ type }) => type === 'PLACE_ORDER' || type === 'AMEND_ORDER')) conversation.pending = undefined;
+    conversation.orderChoice = undefined;
+    conversation.guestOffer = undefined;
+    conversation.offeredHelp = false;
+    if (allergy) conversation.allergyContext = { allergens: allergy.allergens, expiresAt: now.getTime() + 600_000 };
+    const reply = result(allergy ? allergy.spoken : schedule || '', 'reply', { speechLocale: 'en-IN' });
+    conversation.turns[turn.turnId] = reply;
+    conversation.last = reply;
+    return { state, result: reply };
+  }
 
   function summarize(actions: StoreAction[]): ActionSummary | undefined {
+    const cancellations = actions.filter((action) => action.type === 'CANCEL_ORDER');
+    if (isGuest && cancellations.length) {
+      return { title: 'Review cancellation', fields: cancellations.flatMap(({ id }) => {
+        const order = orders.find((entry) => entry.id === id);
+        return order ? [{ label: 'Order to cancel', value: displayOrderItems(order) }] : [];
+      }) };
+    }
     for (const entry of actions) {
       if (entry.type === 'PLACE_ORDER' || entry.type === 'AMEND_ORDER') {
         const lines = entry.expectedLines;
         if (lines?.length) return { title: entry.type === 'PLACE_ORDER' ? 'Review your order' : 'Review order change',
-          fields: [...lines.map((line) => ({ label: line.name, value: `${line.quantity} × ${formatINR(line.unitPaise)}` })),
+          fields: [...(entry.type === 'PLACE_ORDER' ? [{ label: 'Room', value: entry.order.room }] : []),
+            ...lines.map((line) => ({ label: `${line.quantity} × ${line.name}`, value: formatINR(line.quantity * line.unitPaise) })),
+            ...(entry.type === 'PLACE_ORDER' ? (entry.order.preferences ?? []).map(({ itemId, text }) =>
+              ({ label: `${itemName(itemId)} preference`, value: text })) : []),
             { label: 'Total', value: formatINR(lineTotal(lines)) }] };
       }
       if (entry.type === 'INVENTORY') {
@@ -143,13 +220,14 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       receipts, paymentChoice: { orderId: charge.orderId, amountPaise: charge.amountPaise },
     });
   }
-  function choosePayment(orderId: string, method: 'online' | 'room') {
+  function choosePayment(orderId: string, method: GuestPaymentMethod, detailed = false) {
     const charge = chargeForOrder(state.billing, orderId);
-    if (!guestStay || !charge || guestStay.id !== charge.stayId || guestStay.checkedOutAt) {
+    if (!guestStay || guestStay.id !== actor.stayId || !charge || guestStay.id !== charge.stayId || guestStay.checkedOutAt) {
       return result('That payment choice is no longer available.', 'failed');
     }
     conversation.paymentOptions = undefined;
     if (method === 'room') {
+      const previousBalance = outstanding(stayCharges(state.billing, guestStay.id));
       if (charge.status === 'choice') state = runAction(state, actor, {
         type: 'BILLING', action: { kind: 'room-charge', orderId, stayId: guestStay.id },
       }, timestamp, id, fleetOwner);
@@ -157,7 +235,21 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         return result('That order can no longer be added to your room bill.', 'failed');
       }
       if (conversation.paymentOrderId === orderId) conversation.paymentOrderId = undefined;
+      conversation.lastOrderPaymentId = orderId;
       const balance = formatINR(outstanding(stayCharges(state.billing, guestStay.id)));
+      if (detailed) {
+        const label = paymentLabelForOrder(charge);
+        const orderLabel = label === 'order' ? label : `${label} order`;
+        const link = { tab: 'bill', label: 'View room bill' };
+        if (charge.status === 'room') return result(`Your ${orderLabel} is already on your room bill. Your outstanding balance is ${balance}.`, 'reply', { link });
+        return result(`Your ${orderLabel} of ${formatINR(charge.amountPaise)} has been added to your room bill. Your updated outstanding balance is ${balance}.`, 'completed', {
+          link, actionSummary: { title: 'Room bill updated', fields: [
+            { label: 'Previous balance', value: formatINR(previousBalance) },
+            { label: orderLabel.charAt(0).toUpperCase() + orderLabel.slice(1), value: `+ ${formatINR(charge.amountPaise)}` },
+            { label: 'Outstanding balance', value: balance },
+          ] },
+        });
+      }
       return result(`Added ${formatINR(charge.amountPaise)} to your room bill. Your outstanding balance is ${balance}.`, 'completed', {
         link: { tab: 'bill', label: 'View room bill' },
         actionSummary: { title: 'Added to room bill', fields: [
@@ -165,46 +257,155 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         ] },
       });
     }
-    if (charge.status !== 'choice') return result('That order is no longer awaiting payment.', 'failed');
+    if (charge.status !== 'choice') return result(recordedOrderPayment(charge) ?? 'That order is no longer awaiting payment.', 'reply',
+      { link: { tab: 'bill', label: 'View room bill' } });
     const findAttempt = () => Object.values(state.billing?.attempts ?? {}).find((attempt) =>
-      attempt.stayId === guestStay.id && attempt.purpose === 'order' && attempt.method === 'online' &&
+      attempt.stayId === guestStay.id && attempt.purpose === 'order' && attempt.method === method &&
       attempt.status === 'pending' && attempt.chargeIds.includes(charge.id));
     let attempt = findAttempt();
     if (!attempt) {
       state = runAction(state, actor, { type: 'BILLING', action: {
-        kind: 'start-attempt', id: id(), room, stayId: guestStay.id, method: 'online', orderId, now: timestamp,
+        kind: 'start-attempt', id: id(), room, stayId: guestStay.id, method, orderId, now: timestamp,
       } }, timestamp, id, fleetOwner);
       attempt = findAttempt();
     }
-    if (!attempt) return result('The payment QR is unavailable. Please try again.', 'failed');
+    if (!attempt) return result(method === 'cash' ? 'I could not record a cash payment request. Please try again or contact reception.' :
+      'The payment QR is unavailable. Please try again.', 'failed');
     conversation.paymentOrderId = orderId;
+    if (method === 'cash') return result(`Your cash payment request for ${formatINR(attempt.amountPaise)} is awaiting confirmation at reception.`, 'reply',
+      { link: { tab: 'bill', label: 'View room bill' } });
     return result(`Your ${formatINR(attempt.amountPaise)} payment QR is ready.`, 'reply', {
       onlinePayment: { orderId, attemptId: attempt.id },
       paymentChoice: { orderId, amountPaise: charge.amountPaise },
     });
   }
 
-  function resumeOrderPayment(charge: Charge) {
+  function resumeOrderPayment(charge: Charge, detailed = false) {
     conversation.paymentOptions = undefined;
     conversation.paymentOrderId = charge.orderId;
+    if (detailed) {
+      const label = paymentLabelForOrder(charge);
+      const orderLabel = label === 'order' ? label : `${label} order`;
+      const cashPending = Object.values(state.billing?.attempts ?? {}).some((attempt) => attempt.stayId === charge.stayId &&
+        attempt.status === 'pending' && attempt.method === 'cash' && attempt.chargeIds.includes(charge.id));
+      const paymentChoice = { orderId: charge.orderId, amountPaise: charge.amountPaise };
+      return cashPending ? result(`Reception is still awaiting confirmation of cash for your ${orderLabel} of ${formatINR(charge.amountPaise)}. Would you prefer online payment or adding it to your room bill?`, 'reply', { paymentChoice }) :
+        result(`Your ${orderLabel} has ${formatINR(charge.amountPaise)} awaiting payment. Would you prefer online payment, cash at reception or adding it to your room bill?`,
+          'reply', { paymentChoice: { ...paymentChoice, cash: true } });
+    }
     const items = displayOrderItems({ items: [], lines: charge.lines });
     const prompt = paymentPrompt(charge);
     return { ...prompt, spoken: items ? `${items}, ${formatINR(charge.amountPaise)}. ${prompt.spoken}` : prompt.spoken };
   }
 
-  function listPaymentOptions(unpaid: Charge[], method?: 'online' | 'room') {
+  function listPaymentOptions(unpaid: Charge[], method?: GuestPaymentMethod, detailed = false) {
     const choices = [...unpaid].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.orderId.localeCompare(b.orderId)).slice(0, 5);
     conversation.paymentOrderId = undefined;
     conversation.paymentOptions = {
       choices: choices.map(({ orderId, amountPaise }) => ({ orderId, amountPaise })),
-      method, expiresAt: now.getTime() + 600_000,
+      method, detailed, expiresAt: now.getTime() + 600_000,
     };
+    if (detailed) {
+      const count = unpaid.length > choices.length ? `Here are the first ${choices.length} orders awaiting payment` :
+        `You have ${choices.length === 2 ? 'two' : choices.length} orders awaiting payment`;
+      const items = choices.map((charge, index) => `${index + 1}. ${paymentLabelForOrder(charge)} for ${formatINR(charge.amountPaise)}`);
+      const question = method === 'room' ? 'Which order would you like to add to your room bill?' :
+        `Which order would you like to pay for${method === 'online' ? ' online' : method === 'cash' ? ' in cash' : ''}?`;
+      return result(`${count}: ${items.join('; ')}. ${question}`, 'missing', { link: { tab: 'orders', label: 'View orders' } });
+    }
     const labels = choices.map((charge, index) => {
       const items = displayOrderItems({ items: [], lines: charge.lines });
       return `${index + 1}. ${items ? `${items}, ` : ''}${formatINR(charge.amountPaise)}`;
     });
     return result(`Which order would you like to pay for? ${labels.join('. ')}. Say the option number.`, 'missing',
       { link: { tab: 'orders', label: 'View orders' } });
+  }
+
+  function guestPaymentTurn() {
+    if (!guestStay || guestStay.id !== actor.stayId || guestStay.checkedOutAt) return;
+    const charges = stayCharges(state.billing, guestStay.id);
+    const unpaid = charges.filter(({ status }) => status === 'choice');
+    if (checkPayment) {
+      const attempts = Object.values(state.billing?.attempts ?? {}).filter(({ stayId }) => stayId === guestStay.id);
+      const requested = paymentReference(parseText, refs, charges, menu);
+      const focused = conversation.paymentOrderId ?? conversation.lastOrderPaymentId;
+      const charge = requested.named ? (requested.matches.length === 1 ? requested.matches[0] : undefined) :
+        charges.find(({ orderId }) => orderId === focused) ?? (charges.length === 1 ? charges[0] : undefined);
+      const link = { tab: 'bill', label: 'View room bill' };
+      if (requested.named && !charge) return result(requested.matches.length ? 'Which payment would you like me to check? Review the entries on your room bill.' :
+        'I couldn’t find a matching payment for your stay.', 'missing', { link });
+      const orderStatus = charge && recordedOrderPayment(charge);
+      const applicable = charge || charges.length < 2 ? attempts : attempts.filter(({ purpose }) => purpose === 'folio');
+      return result(orderStatus || onlinePaymentStatus(charge, applicable), 'reply', { link });
+    }
+    if (paymentCommand?.kind === 'cash-claim') {
+      const attempts = Object.values(state.billing?.attempts ?? {}).filter(({ stayId }) => stayId === guestStay.id);
+      return result(cashClaimReply(attempts, paymentCommand.amountPaise, outstanding(charges)), 'reply',
+        { link: { tab: 'bill', label: 'View room bill' } });
+    }
+    if (conversation.pending) return;
+    if (paymentCommand?.kind === 'pause') {
+      if (!unpaid.length && !Object.values(state.billing?.attempts ?? {}).some(({ stayId, status }) =>
+        stayId === guestStay.id && status === 'pending')) return;
+      conversation.paymentOptions = undefined;
+      return result(paymentCommand.detailed ? 'That’s fine. Your payment choice remains pending. You can return to complete it later.' :
+        'Your order is still saved. Say “resume payment” whenever you’re ready.');
+    }
+    const options = conversation.paymentOptions;
+    const target = paymentCommand?.target ?? parseText;
+    const reference = paymentCommand && paymentReference(target, refs, charges, menu);
+    const method = paymentCommand?.kind === 'method' ? paymentCommand.method : undefined;
+    if (reference && new Set(refs.map((ref) => ref.toLowerCase())).size > 1) return result('Give me one order reference at a time.', 'missing');
+    if (options && (!paymentCommand || reference?.named)) {
+      const selection = paymentSelection(target, options, unpaid, menu, refs);
+      const match = reference?.named && reference.matches.length === 1 ? reference.matches[0] : undefined;
+      const choice = selection.choice ?? (match && options.choices.find(({ orderId }) => orderId === match.orderId));
+      if (choice || (!paymentCommand && selection.recognized)) {
+        if (options.expiresAt <= now.getTime()) {
+          conversation.paymentOptions = undefined;
+          return result('That list expired. Say “resume payment” to see your current orders.', 'missing');
+        }
+        if (!choice) return result(`Choose an option from 1 to ${options.choices.length}, or say the item and amount.`, 'missing');
+        const charge = unpaid.find(({ orderId }) => orderId === choice.orderId);
+        if (!charge || charge.amountPaise !== choice.amountPaise) {
+          conversation.paymentOptions = undefined;
+          return result(charge ? 'The amount changed. Say “resume payment” to review the updated order.' :
+            'That order is no longer waiting for payment. Say “resume payment” for the current list.', 'missing');
+        }
+        const chosenMethod = method ?? options.method;
+        return chosenMethod ? choosePayment(charge.orderId, chosenMethod, options.detailed || paymentCommand?.detailed) :
+          resumeOrderPayment(charge, options.detailed || paymentCommand?.detailed);
+      }
+    }
+    if (!paymentCommand || !reference) return;
+    if (method && !reference.named && options && options.expiresAt > now.getTime()) {
+      conversation.paymentOptions = { ...options, method, detailed: options.detailed || paymentCommand.detailed };
+      return result(options.detailed || paymentCommand.detailed ? 'Which order from the list would you like to pay for?' :
+        'Which option number from the list would you like to pay for?', 'missing', { link: { tab: 'orders', label: 'View orders' } });
+    }
+    if (method && method !== 'room' && !reference.named && !paymentCommand.detailed) {
+      const prior = conversation.paymentOrderId ?? conversation.lastOrderPaymentId;
+      const alreadySettled = charges.find(({ orderId, status }) => orderId === prior && (status === 'paid' || status === 'room'));
+      if (alreadySettled) return choosePayment(alreadySettled.orderId, method);
+    }
+    if (method && !reference.named && !paymentCommand.detailed) {
+      const focused = activePayment();
+      if (focused) return choosePayment(focused.orderId, method);
+    }
+    const eligible = reference.named ? reference.matches.filter(({ status }) => status === 'choice') : unpaid;
+    if (eligible.length > 1) return listPaymentOptions(eligible, method, paymentCommand.detailed);
+    if (eligible.length === 1) return method ? choosePayment(eligible[0].orderId, method, paymentCommand.detailed) :
+      resumeOrderPayment(eligible[0], paymentCommand.detailed);
+    if (method === 'room' && reference.named && reference.matches.length === 1 && reference.matches[0].status === 'room') {
+      return choosePayment(reference.matches[0].orderId, method, paymentCommand.detailed);
+    }
+    if (method && reference.named && reference.matches.length === 1) {
+      const settled = recordedOrderPayment(reference.matches[0]);
+      if (settled) return result(settled, 'reply', { link: { tab: 'bill', label: 'View room bill' } });
+    }
+    if (reference.named) return result(reference.matches.length ? 'That order is no longer waiting for payment.' :
+      'I could not find a matching order for your stay.', 'missing');
+    if (paymentCommand.kind === 'resume') return result('You have no orders waiting for a payment choice.');
   }
 
   function confirmation() {
@@ -218,13 +419,30 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         return conversation.last?.status === 'missing' ? conversation.last :
           result('Which order or robot should I use to finish the assignment?', 'missing');
       }
+      if (conversation.orderChoice && conversation.orderChoice.expiresAt > now.getTime()) {
+        return result('Which option would you like? I’ll prepare the quote once you choose.', 'missing');
+      }
       const charge = activePayment();
       if (charge) return paymentPrompt(charge, [], true);
       return conversation.last?.status === 'completed' && conversation.lastConfirmed && !conversation.lastConfirmed.result.paymentChoice
         ? conversation.lastConfirmed.result : result('There is nothing to confirm.');
     }
+    if (pending.expiresAt > now.getTime() && pending.blocked) return result(pending.blocked, 'missing');
     conversation.pending = undefined;
     if (pending.expiresAt <= now.getTime()) return result('That preview expired. Ask again for a fresh preview.', 'failed');
+    const checkingOut = pending.actions.some((entry) => entry.type === 'BILLING' && entry.action.kind === 'checkout');
+    if (checkingOut && guestStay) {
+      if (guestStay.checkedOutAt) return result(checkoutComplete, 'completed');
+      const blockers = checkoutRequirementsReply(checkoutRequirements(state.billing, guestStay.id));
+      if (blockers) return result(blockers, 'failed', { link: { tab: 'checkout', label: 'Open checkout' } });
+    }
+    if (pending.orderCondition && evaluateOrderCondition(pending.orderCondition, inventory) !== true) {
+      return result('The condition for that order can no longer be verified. Please ask for a new quote.', 'failed');
+    }
+    if (pending.guestOrderVersions && Object.entries(pending.guestOrderVersions).some(([ref, version]) => {
+      const current = orders.find(({ id }) => id === ref);
+      return !current || guestOrderVersion(current, state.billing) !== version;
+    })) return result('The order or its payment status changed. Please ask for a fresh review.', 'failed');
     const dispatch = pending.actions.find((action) => action.type === 'ASSIGN_ORDER');
     if (dispatch) {
       const selected = state.orders.find(({ id }) => id === dispatch.id);
@@ -262,6 +480,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     conversation.receipts.push(...receipts);
     const ticket = receipts.find(({ title }) => title === 'Request filed');
     const ordered = pending.actions.find((action) => action.type === 'PLACE_ORDER');
+    if (ordered) conversation.guestOffer = undefined;
     const charge = ordered && chargeForOrder(state.billing, ordered.order.id);
     if (charge?.status === 'choice') {
       conversation.paymentOrderId = charge.orderId;
@@ -273,117 +492,177 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     return response;
   }
 
-  function guest() {
+  function guest(acceptOffer = false): TurnResult {
     if (commands.mentionedRooms.some((mentioned) => mentioned !== room) &&
         !(commands.request.intent === 'hotel_info' && !/bill|balance|account|order|checkout/u.test(clean))) {
       return result('I can only help with your current stay.');
     }
     if (refs.length && !order && /\b(?:order|track|cancel|pay|bill)\b/u.test(clean)) return result('I could not find that order for your stay.');
     const stay = currentStay(state.billing, room);
-    const charges = stayCharges(state.billing, stay.id);
-    const amount = outstanding(charges);
-    const method = spokenPayment(parseText);
-    const wantsResume = resumePayment.test(normalize(parseText));
-    const options = conversation.paymentOptions;
-    const option = options && !conversation.pending ? paymentOption(text) : undefined;
-    const unpaid = charges.filter(({ status }) => status === 'choice');
-    if ((method || wantsResume) && new Set(refs.map((ref) => ref.toLowerCase())).size > 1) {
-      return result('Give me one order reference at a time.', 'missing');
+    if (stay.id !== actor.stayId) return result('I can only help with your current stay.');
+    if (wantsCheckout) {
+      if (stay.checkedOutAt) return result(checkoutComplete, 'completed');
+      const blockers = checkoutRequirementsReply(checkoutRequirements(state.billing, stay.id));
+      if (blockers) return result(blockers, 'reply', { link: { tab: 'checkout', label: 'Open checkout' } });
+      const preview = propose('Checkout from Hotel Mehmaan', [
+        { type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: timestamp } },
+      ], [reference('checkout', stay.id, 'Checkout completed', 'Balance ₹0')], checkoutComplete);
+      return { ...preview, spoken: 'Your outstanding balance is ₹0, and your payment choices are complete. Shall I confirm your checkout from Hotel Mehmaan?' };
     }
-    if (!conversation.pending && unpaid.length && pausePayment.test(clean)) {
-      conversation.paymentOptions = undefined;
-      return result('Your order is still saved. Say “resume payment” whenever you’re ready.');
+    if (billDispute) return result(billDispute, 'reply', { link: { tab: 'bill', label: 'View room bill' } });
+    const pricingQuestion = splitOrderPricing(parseText);
+    const orderingText = pricingQuestion ?? parseText;
+    const placing = conversation.pending?.expiresAt && conversation.pending.expiresAt > now.getTime()
+      ? conversation.pending.actions.find((action) => action.type === 'PLACE_ORDER') : undefined;
+    const choice = conversation.orderChoice && conversation.orderChoice.expiresAt > now.getTime() ? conversation.orderChoice : undefined;
+    const draft = placing?.order ? (placing.order.lines ?? orderLines(inventory, placing.order.items) ?? []).map((line) => ({
+      ids: [line.itemId], quantity: line.quantity, note: placing.order.preferences?.find(({ itemId }) => itemId === line.itemId)?.text,
+    })) : choice?.draft ?? (choice ? [{ ids: choice.ids, quantity: choice.quantity }] :
+      guestOffer && 'lines' in guestOffer ? guestOffer.lines : []);
+    const budget = budgetRequest?.limit ?? (placing ? conversation.pending?.budget : undefined) ?? guestOffer?.budget;
+
+    function rememberOffer(offer: GuestOffer, message: string) {
+      conversation.pending = undefined;
+      conversation.orderChoice = undefined;
+      conversation.guestOffer = { ...offer, expiresAt: now.getTime() + 600_000 };
+      return result(message, 'missing', { speechLocale: 'en-IN' });
     }
-    if (options && option !== undefined) {
-      if (options.expiresAt <= now.getTime()) {
-        conversation.paymentOptions = undefined;
-        return result('That list expired. Say “resume payment” to see your current orders.', 'missing');
+
+    function quote(draftLines: DraftOrderLine[], updated = false, natural = true, condition?: OrderCondition): TurnResult {
+      if (stay.checkedOutAt) return result('Your stay has checked out.', 'failed');
+      if (!draftLines.length) {
+        conversation.pending = undefined;
+        conversation.orderChoice = undefined;
+        conversation.guestOffer = undefined;
+        return result('Of course. I haven’t placed the order.', 'cancelled', { speechLocale: 'en-IN' });
       }
-      const choice = options.choices[option - 1];
-      if (!choice) return result(`Choose an option from 1 to ${options.choices.length}.`, 'missing');
-      const charge = unpaid.find(({ orderId }) => orderId === choice.orderId);
-      if (!charge) {
-        conversation.paymentOptions = undefined;
-        return result('That order is no longer waiting for payment. Say “resume payment” for the current list.', 'missing');
+      const reject = (message: string) => {
+        if (placing && conversation.pending) conversation.pending.blocked = message;
+        return result(message, 'missing');
+      };
+      const offeredCondition = choice?.condition ?? guestOffer?.condition;
+      if (!condition && offeredCondition && draftLines.some(({ ids }) => ids.some((id) => !draft.some((line) => line.ids.includes(id))))) {
+        return rememberOffer({ kind: 'unavailable', lines: draft, budget, condition: offeredCondition },
+          'Please restate the condition for the substituted item before confirming.');
       }
-      if (charge.amountPaise !== choice.amountPaise) {
-        conversation.paymentOptions = undefined;
-        return result('The amount changed. Say “resume payment” to review the updated order.', 'missing');
+      condition ??= offeredCondition;
+      const previousCondition = updated ? conversation.pending?.orderCondition : undefined;
+      if (!condition && previousCondition) {
+        if (!placing || draftLines.some(({ ids }) => ids.some((id) => !placing.order.items.includes(id)))) {
+          return reject('Please restate the condition for the substituted item before confirming.');
+        }
+        condition = { ...previousCondition, targets: previousCondition.targets.map((target) => {
+          const quantity = draftLines.filter(({ ids }) => ids.length === 1 && ids[0] === target.id).reduce((sum, line) => sum + line.quantity, 0);
+          return quantity ? { ...target, quantity } : target;
+        }) };
       }
-      return options.method ? choosePayment(charge.orderId, options.method) : resumeOrderPayment(charge);
+      if (condition && evaluateOrderCondition(condition, inventory) !== true) return reject('I can’t verify the requested condition for this quote.');
+      const requestedUnits = draftLines.reduce((sum, { quantity }) => sum + quantity, 0);
+      if (requestedUnits > 250 || draftLines.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
+        return reject('How many would you like? An order can contain up to 250 items.');
+      }
+      const stock = reviewStock(draftLines, inventory);
+      if (stock.kind === 'unavailable') {
+        const reduced = stock.reduced;
+        if (budget && reduced && !withinGuestBudget(reduced.total, budget)) {
+          return rememberOffer({ kind: 'unavailable', lines: draftLines, budget },
+            `${reduced.availability} The reduced order would still cost ${formatINR(reduced.total)}, outside your budget. What would you like to change?`);
+        }
+        return rememberOffer({ kind: reduced ? 'proposal' : 'unavailable', lines: reduced?.draft ?? draftLines, budget, condition }, stock.message);
+      }
+      if (stock.kind === 'choose') {
+        const { index, options } = stock;
+        const ids = options.map((item) => item.id);
+        conversation.pending = undefined;
+        if (budget) conversation.guestOffer = { kind: 'unavailable', lines: draftLines, budget, expiresAt: now.getTime() + 600_000 };
+        conversation.orderChoice = { ids, quantity: draftLines[index].quantity, draft: draftLines, index, condition, expiresAt: now.getTime() + 600_000 };
+        const sizes = options.every((item) => item.volumeMl);
+        return result(`We have ${offerChoices(options)}. ${sizes ? 'Which size would you prefer?' : `Did you mean ${options.map(({ englishName }) => englishName).join(' or ')}?`}`,
+          'missing', { speechLocale: 'en-IN' });
+      }
+      const items = draftLines.flatMap(({ quantity }, index) => Array<string>(quantity).fill(stock.items[index].id));
+      const lines = orderLines(inventory, items);
+      if (!lines) return reject('The requested quantities are unavailable together. What would you like to change?');
+      const preferences = draftLines.flatMap(({ note }, index) => note ? [{ itemId: stock.items[index].id, text: note }] : []);
+      const total = lineTotal(lines);
+      if (!Number.isSafeInteger(total)) return reject('I can’t quote that total. Please ask reception for help.');
+      if (budget && !withinGuestBudget(total, budget)) return rememberOffer({ kind: 'unavailable', lines: draftLines, budget },
+        `That combination would cost ${formatINR(total)}. Your budget is ${budget.strict ? 'under' : 'up to'} ${formatINR(budget.paise)}. Which item would you like to change?`);
+      const orderId = updated && placing ? placing.order.id : id();
+      const newOrder: Order = { id: orderId, room, stayId: stay.id, items, lines, total: total / 100,
+        phase: 'QUEUED', eta: '—', createdAt: timestamp, ...(preferences.length > 0 && { preferences }) };
+      const detail = `${displayOrderItems(newOrder)}, ${formatINR(total)}`;
+      const actions: StoreAction[] = [{ type: 'PLACE_ORDER', order: newOrder, expectedLines: lines }];
+      const receipts = [reference('orders', orderId, 'Order confirmed', detail)];
+      const otherActions = updated ? conversation.pending?.actions.filter(({ type }) => type !== 'PLACE_ORDER') ?? [] : [];
+      const preview = propose(`${detail}${otherActions.length ? ' and file your service request' : ''}.`, [...actions, ...otherActions], receipts, `Order ${orderId} received.`, { budget, orderCondition: condition });
+      conversation.orderChoice = undefined;
+      conversation.guestOffer = undefined;
+      if (!natural || turn.locale !== 'en-IN' || otherActions.length) return preview;
+      const list = speakOrder(lines, menu);
+      const review = reviewOrderPrices(lines, menu, Boolean(pricingQuestion)) ?? (updated ? `Updated to ${list} for ${formatINR(total)}. Shall I confirm?` :
+        choice ? `${list.charAt(0).toUpperCase()}${list.slice(1)} will cost ${formatINR(total)}. Shall I confirm the order for Room ${room}?` :
+          `That’s ${list} for ${formatINR(total)}. Would you like me to place the order?`);
+      return { ...preview, spoken: preferences.length ? `${review} I’ll pass your preferences to the hotel team.` : review };
     }
-    if (wantsResume && !conversation.pending) {
-      if (refs.length && !order) return result('I could not find that order for your stay.');
-      if (refs.length) {
-        const charge = unpaid.find(({ orderId }) => orderId === order?.id);
-        return charge ? resumeOrderPayment(charge) : result('That order is no longer waiting for payment.');
-      }
-      if (unpaid.length > 1) return listPaymentOptions(unpaid);
-      if (unpaid.length === 1) return resumeOrderPayment(unpaid[0]);
-      return result('You have no orders waiting for a payment choice.');
-    }
-    if (method && !conversation.pending) {
-      if (refs.length) {
-        const charge = unpaid.find(({ orderId }) => orderId === order?.id);
-        return charge ? choosePayment(charge.orderId, method) : result('That order is no longer waiting for payment.');
-      }
-      if (options && options.expiresAt > now.getTime()) {
-        conversation.paymentOptions = { ...options, method };
-        return result('Which option number from the list would you like to pay for?', 'missing',
-          { link: { tab: 'orders', label: 'View orders' } });
-      }
-      const charge = activePayment() ?? (unpaid.length === 1 ? unpaid[0] : undefined);
-      if (charge) return choosePayment(charge.orderId, method);
-      if (unpaid.length > 1) return listPaymentOptions(unpaid, method);
-    }
+    if (acceptOffer && guestOffer?.kind === 'proposal') return quote(guestOffer.lines);
+    if (acceptOffer && guestOffer) return result('I’ll need your item choice or preferred quantity before I can prepare a quote.', 'missing');
+    const payment = !pricingQuestion && guestPaymentTurn();
+    if (payment) return payment;
     const recent = [...conversation.receipts].reverse().find(({ tab }) => tab === 'orders');
     const ordered = recent && orders.find(({ id }) => id === recent.reference);
+    const revisedCount = quantityCorrection(text);
+    const lifecycle = guestOrderLifecycle({ text: parseText, clean, original: originalText, legacyIntent: commands.request.intent, explicitRefs: refs,
+      orders, state, inventory, menu, fleet: hotelFleet, room, at: timestamp, now: now.getTime(), draftOpen: Boolean(draft.length),
+      focus: conversation.guestOrderFocus, recent: ordered, legacyCount: commands.request.items.length === 0 ? revisedCount : undefined });
+    if (lifecycle) {
+      if (lifecycle.focus) conversation.guestOrderFocus = lifecycle.focus;
+      if (lifecycle.proposal) {
+        const { actions, watched, receipts, success } = lifecycle.proposal;
+        const versions = Object.fromEntries(watched.map((order) => [order.id, guestOrderVersion(order, state.billing)]));
+        conversation.orderChoice = undefined;
+        conversation.guestOffer = undefined;
+        return { ...propose(lifecycle.spoken, actions, receipts, success, { guestOrderVersions: versions }),
+          spoken: lifecycle.spoken, speechLocale: 'en-IN' };
+      }
+      return result(lifecycle.spoken, lifecycle.status ?? 'reply', { link: lifecycle.link, speechLocale: 'en-IN' });
+    }
+    const conditional = conditionalGuestOrder(orderingText, menu, inventory);
+    if (conditional?.kind === 'quote') return quote(conditional.lines, false, true, conditional.condition);
+    if (conditional?.kind === 'clarify') return rememberOffer(conditional.alternative ?
+      { kind: 'proposal', lines: conditional.alternative, budget } : { kind: 'unavailable', lines: [], budget }, conditional.spoken);
+    const dietary = dietaryReply(parseText, menu, contextItems);
+    if (dietary) return result(dietary, 'reply', { speechLocale: 'en-IN' });
+    const charges = stayCharges(state.billing, stay.id);
+    const amount = outstanding(charges);
     if (/^(?:what (?:did i |have i )(?:just )?order(?:ed)?|what is in my order)$/u.test(clean)) {
       const saved = ordered ?? order;
       return saved ? result(`Your order was ${displayOrderItems(saved)}, ${formatINR(Math.round(saved.total * 100))}.`)
         : result('I could not find an order for your stay.');
     }
-    const revisedCount = quantityCorrection(text);
-    const pendingOrder = conversation.pending?.actions.find((action) => action.type === 'PLACE_ORDER');
-    if (revisedCount && pendingOrder?.order && conversation.pending?.actions.length === 1 &&
-        conversation.pending.expiresAt > now.getTime()) {
-      const item = pendingOrder.order.items[0];
-      if (!item || !pendingOrder.order.items.every((id) => id === item)) return result('Which item should I change?', 'missing');
-      const items = Array<string>(revisedCount).fill(item);
-      const lines = orderLines(inventory, items);
-      if (!lines) return result('The requested items or quantities are unavailable.', 'missing');
-      const revised = { ...pendingOrder.order, items, lines, total: lineTotal(lines) / 100 };
-      const detail = `${displayOrderItems(revised)}, ${formatINR(lineTotal(lines))}`;
-      return propose(`${detail}.`, [{ type: 'PLACE_ORDER', order: revised, expectedLines: lines }],
-        [reference('orders', revised.id, 'Order confirmed', detail)], `Order ${revised.id} received.`);
+    const edit = orderEdit(budgetRequest?.rest ?? orderingText, menu, draft);
+    if (edit?.kind === 'clarify') {
+      if (conversation.pending && placing) conversation.pending.blocked = edit.message;
+      return result(edit.message, 'missing');
     }
-    const followUpItem = ordered?.items[0];
-    const shortAmend = revisedCount && followUpItem && ordered.items.every((id) => id === followUpItem) &&
-      commands.request.items.length === 0;
-    const amendment = /^(?:change|amend|edit|replace)\s+(?:my\s+|the\s+)?order(?:\s+[a-z0-9-]+)?\s+to\s+(.+)$/iu.exec(text);
-    if (shortAmend || amendment && !/\broom\b/iu.test(amendment[1])) {
-      const orderToChange = shortAmend ? ordered : order;
-      const eligible = orderToChange && chargeForOrder(state.billing, orderToChange.id)?.status === 'choice' &&
-        !orderToChange.assignment && orderPhase(orderToChange.phase) === 'QUEUED';
-      if (!eligible) return result('Only a waiting order with an unfinished payment choice can be amended.');
-      const replacement = shortAmend ? [{ id: followUpItem, qty: revisedCount }] :
-        interpretUtterance(`Send ${amendment![1]}`, orderCatalog(inventory)).request.items;
-      const units = replacement.flatMap(({ id, qty }) => Array(Math.min(qty, 250)).fill(id) as string[]);
-      const revised = units.length <= 250 && replacement.every(({ qty }) => qty <= 250) &&
-        amendOrderStock(inventory, orderToChange.id, timestamp, orderToChange.items, units);
-      if (!revised) return result('The requested items or quantities are unavailable.');
-      const detail = `${displayOrderItems({ items: units, lines: revised.lines })}, ${formatINR(lineTotal(revised.lines))}`;
-      return propose(`Change your order to ${detail}.`, [
-        { type: 'AMEND_ORDER', id: orderToChange.id, items: units, expectedLines: revised.lines, at: timestamp },
-      ], [reference('orders', orderToChange.id, 'Order amended', detail)], 'Order updated.',
-      { fingerprint: orderVersion(orderToChange), intent: orderToChange.id });
+    if (edit?.kind === 'revise') return quote(edit.lines, Boolean(placing || choice));
+    const substitution = budget && draft.length ? substituteGuestOption(budgetRequest?.rest ?? orderingText, draft, menu) : undefined;
+    if (substitution) return quote(substitution, Boolean(placing));
+    const request = !hasServiceFault(text) && commands.request.intent !== 'complaint' ? orderRequest(orderingText, menu) : undefined;
+    const asksMenu = !budgetRequest && request?.kind === 'inquiry' && request.items.length > 0 && !/\b(?:bill|balance|owe|ledger|checkout)\b/u.test(clean);
+    if (request?.kind === 'decline') {
+      if (placing || choice) return quote([]);
+      return result('Of course. I haven’t placed an order.', 'reply', { speechLocale: 'en-IN' });
     }
-    if (/\b(?:bill|balance|owe|pay|cash|checkout|check out)\b|बिल|नकद|ચુકવણી|બિલ|રોકડ/u.test(clean) &&
+    const checkoutInquiry = conversation.checkoutInquiry;
+    const info = !['order', 'complaint', 'cancel'].includes(commands.request.intent) &&
+      guestInformation(parseText, checkoutInquiry && checkoutInquiry.expiresAt > now.getTime() ? checkoutInquiry : undefined);
+    if (info) {
+      conversation.checkoutInquiry = info.clarification ? { ...info.clarification, expiresAt: now.getTime() + 600_000 } : undefined;
+      return result(info.spoken, info.clarification ? 'missing' : 'reply', { speechLocale: 'en-IN' });
+    }
+    if (!asksMenu && !pricingQuestion && /\b(?:bill|balance|owe|pay|cash|checkout|check out)\b|बिल|नकद|ચુકવણી|બિલ|રોકડ/u.test(clean) &&
         !/\b(?:time|when|late)\b/u.test(clean)) {
-      if (/\b(?:complete|confirm|finish)\s+(?:my\s+)?(?:checkout|check out)\b/u.test(clean) &&
-          !amount && !charges.some(({ status }) => status === 'choice')) return propose('Complete checkout.', [
-        { type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: timestamp } },
-      ], [reference('checkout', stay.id, 'Checkout completed', 'Balance ₹0')], 'You are checked out.');
       if (/\b(?:checkout|check out)\b/u.test(clean)) return result(amount || charges.some(({ status }) => status === 'choice')
         ? `${formatINR(amount)} due. Finish any pending payment choices before checkout.`
         : 'Your bill is clear. You can check out.', 'reply', { link: { tab: 'checkout', label: 'Open checkout' } });
@@ -402,23 +681,78 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       );
       return result(`Your room balance is ${formatINR(amount)}.`, 'reply', { link: { tab: 'bill', label: 'Open room bill' } });
     }
-    if (commands.request.intent === 'status') return order ? result(guestOrderStatus(order, state.billing), 'reply', {
-      link: { tab: 'fleet', label: 'Track order', reference: order.id },
-    }) : result('I could not find an order for your stay.');
-    if (commands.request.intent === 'cancel' && order) return propose('Cancel this order.', [
-      { type: 'CANCEL_ORDER', id: order.id, at: timestamp },
-    ], [reference('orders', order.id, 'Order cancelled', displayOrderItems(order))], 'Your order was cancelled.',
-    { fingerprint: orderVersion(order), intent: order.id });
-
     const complaint = commands.request.intent === 'complaint' || hasServiceFault(text);
     const parts = text.split(/\s+(?:and|aur|और|અને)\s+|[;\n]+/iu);
-    const activeCatalog = orderCatalog(inventory).filter(({ quantity, availability }) => quantity > 0 && availability === 'active');
-    const savedChoice = conversation.orderChoice;
-    const selected = savedChoice && savedChoice.expiresAt > now.getTime() &&
-      activeCatalog.find(({ id, englishName, aliases }) => savedChoice.ids.includes(id) &&
-        [englishName, ...aliases].some((alias) => normalize(alias) === clean));
-    if (selected) conversation.orderChoice = undefined;
-    const localChoices = !complaint && !selected && orderChoices(text, activeCatalog);
+    const activeCatalog = menu.filter(({ quantity, availability }) => quantity > 0 && availability === 'active');
+    if (asksMenu && request.kind === 'inquiry') {
+      const matching = [...new Map(request.items.flatMap(({ ids, quantity, explicitQuantity }) => ids.map((id) =>
+        [id, { item: inventory.items[id], quantity, explicitQuantity }] as const))).values()];
+      const replies = matching.map(({ item, quantity, explicitQuantity }) => {
+        const name = spokenItemName(item);
+        const unavailable = spokenAvailability(item);
+        if (unavailable) return unavailable;
+        const price = `${formatINR(item.pricePaise)} per ${item.unit}`;
+        if (explicitQuantity && quantity > 1) return quantity > item.quantity ?
+          `${name} is ${price}. Only ${item.quantity} ${item.unit}${item.quantity === 1 ? '' : 's'} are currently available.` :
+          `${name} is available at ${price}, or ${formatINR(quantity * item.pricePaise)} for ${quantity}.`;
+        return `${name} is currently available at ${price}.`;
+      });
+      const available = matching.some(({ item, quantity }) => !spokenAvailability(item) && item.quantity >= quantity);
+      const offer = available && !placing && !choice ? ' Would you like to order?' : '';
+      return result(`${replies.join(' ')}${offer}`, 'reply', { speechLocale: 'en-IN', link: { tab: 'menu', label: 'Open menu' } });
+    }
+    if (choice && !complaint && request?.kind !== 'inquiry') {
+      const offered = choice.ids.map((id) => inventory.items[id]).filter(Boolean);
+      const selected = itemChoice(parseText, offered);
+      if (selected) {
+        const source = choice.draft ?? [{ ids: choice.ids, quantity: choice.quantity }];
+        const selectedLines = source.map((line, index) => index === (choice.index ?? 0) ? { ...line, ids: [selected.id] } : line);
+        return quote(selectedLines, false, Boolean(choice.draft));
+      }
+    }
+    if (!complaint && !pricingQuestion && (budgetRequest || request?.kind !== 'inquiry')) {
+      if (!choice && guestOffer?.kind === 'options') {
+        const options = guestOffer.ids.flatMap((id) => inventory.items[id] ? [inventory.items[id]] : []);
+        const selected = itemChoice(parseText, options) ?? (request?.kind === 'order' && request.lines.length === 1 &&
+          request.lines[0].ids.length === 1 ? options.find(({ id }) => id === request.lines[0].ids[0]) : undefined);
+        if (selected) {
+          const mentioned = catalogMentions(parseText, menu).find(({ ids }) => ids.includes(selected.id));
+          const quantity = mentioned?.explicitQuantity ? mentioned.quantity : guestOffer.quantity;
+          return quantity !== undefined ? quote([{ ids: [selected.id], quantity }]) :
+            rememberOffer({ kind: 'quantity', id: selected.id, budget }, `How many servings of ${selected.englishName.toLowerCase()} would you like?`);
+        }
+      }
+      if (guestOffer?.kind === 'quantity') {
+        const quantity = offeredQuantity(parseText);
+        if (quantity !== undefined) return quote([{ ids: [guestOffer.id], quantity }]);
+      }
+      if (guestOffer?.kind === 'unavailable' && guestOffer.lines.length === 1 && /\binstead\b/u.test(clean)) {
+        const [alternative, other] = catalogMentions(parseText, menu);
+        if (!other && alternative?.ids.length === 1) {
+          return quote([{ ...guestOffer.lines[0], ids: alternative.ids,
+            quantity: alternative.explicitQuantity ? alternative.quantity : guestOffer.lines[0].quantity }]);
+        }
+      }
+      if (budgetRequest || !request) {
+        const carried = guestOffer?.kind === 'unavailable' && !guestOffer.lines.length && budget ? { limit: budget, rest: parseText } : undefined;
+        const suggestion = recommendGuestOrder(parseText, menu, inventory, budgetRequest ?? carried);
+        if (suggestion) return rememberOffer(suggestion.offer, suggestion.message);
+      }
+    }
+    if (request?.kind === 'order') {
+      if (request.incomplete) {
+        const message = request.unsupportedSpecifier ? 'I couldn’t find every requested product on the current menu. Which item would you like instead?' :
+          'I recognized part of that order. Which other menu item would you like?';
+        if (placing && conversation.pending) conversation.pending.blocked = message;
+        return result(message, 'missing');
+      }
+      return quote(request.lines, false, request.lines.length > 1 || request.lines.every(({ ids }) =>
+        ids.every((id) => !inventory.items[id]?.volumeMl)));
+    }
+    if (request?.kind === 'inquiry' && !request.items.length && ['availability', 'order', 'unknown'].includes(commands.request.intent)) {
+      return result('Which menu item would you like me to check?', 'missing');
+    }
+    const localChoices = !complaint && orderChoices(text, activeCatalog);
     const suggested = [...new Set(guestHint?.choices)].filter((id) => activeCatalog.some((item) => item.id === id));
     const choices = localChoices || (suggested.length === 2 && commands.request.intent === 'unknown'
       ? { ids: suggested, quantity: 1 } : undefined);
@@ -426,8 +760,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       conversation.orderChoice = { ...choices, expiresAt: now.getTime() + 600_000 };
       return result(`Did you mean ${choices.ids.map(itemName).join(' or ')}?`, 'missing');
     }
-    const buying = selected && savedChoice ? { items: [{ id: selected.id, qty: savedChoice.quantity }] } :
-      complaint ? parts.map((part) => interpretUtterance(part, orderCatalog(inventory)).request)
+    const buying = complaint ? parts.map((part) => interpretUtterance(part, menu).request)
       .find((request) => request.intent === 'order') : commands.request.intent === 'order' ? commands.request :
         guestHint?.items.length && commands.request.intent === 'unknown' ? { items: guestHint.items } : undefined;
     const actions: StoreAction[] = [];
@@ -440,13 +773,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       const items = corrected.flatMap(({ id, qty }) => Array(Math.min(qty, 250)).fill(id) as string[]);
       const lines = orderLines(inventory, items);
       if (!lines || items.length > 250 || buying.items.some(({ qty }) => qty > 250) || stay.checkedOutAt) {
-        const alternatives = activeCatalog
-          .filter((item) => buying.items.some(({ id }) => inventory.items[id]?.category === item.category))
-          .slice(0, 2);
-        if (!stay.checkedOutAt && alternatives.length && buying.items.length === 1 && buying.items[0].qty <= 250) {
-          conversation.orderChoice = { ids: alternatives.map(({ id }) => id), quantity: buying.items[0].qty, expiresAt: now.getTime() + 600_000 };
-        }
-        unavailable = stay.checkedOutAt ? 'Your stay has checked out.' : `That order is unavailable.${alternatives.length ? ` You can try ${alternatives.map(({ englishName }) => englishName).join(' or ')}.` : ''}`;
+        if (!complaint && !stay.checkedOutAt) return quote(corrected.map(({ id, qty }) => ({ ids: [id], quantity: qty })));
+        unavailable = stay.checkedOutAt ? 'Your stay has checked out.' : 'That order is unavailable.';
       } else {
         const orderId = id();
         const newOrder: Order = { id: orderId, room, stayId: stay.id, items, lines, total: lineTotal(lines) / 100,
@@ -469,9 +797,6 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     }
     if (actions.length) {
       const proposed = propose([unavailable, `${summaries.join(' and ')}.`].filter(Boolean).join(' '), actions, receipts, successes.join(' '));
-      if (text !== understood && turn.locale === 'en-IN' && actions.length === 1 && actions[0].type === 'PLACE_ORDER') {
-        return { ...proposed, spoken: `Two water bottles, ${formatINR(Math.round(actions[0].order.total * 100))} total. Shall I place the order?` };
-      }
       return proposed;
     }
     if (unavailable) return result(unavailable);
@@ -485,6 +810,9 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     const fact = answerHotelQuestion(text, language);
     if (conversation.pending && /^(?:yes|okay|haan|हाँ|હા)\b.*(?:but|लेकिन|પણ)/u.test(clean)) {
       return result('What should I change before confirming?', 'missing');
+    }
+    if (/^(?:please )?(?:(?:can|could|would) you )?(?:send|bring)(?: me| us)? \p{L}/u.test(clean)) {
+      return result('I couldn’t find the requested item on the current menu. What would you like instead?', 'missing', { speechLocale: 'en-IN' });
     }
     if (/^(?:i want|i need|send|bring|please send)(?:\s|$)/u.test(clean)) return result('What would you like to order?', 'missing');
     return result(fact ?? fallback.guest[turn.locale] ?? fallback.guest['en-IN']!);
@@ -830,7 +1158,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   let paid = false;
   const waitingPayment = isGuest && conversation.last?.paymentChoice?.orderId === activePayment()?.orderId &&
     Boolean(conversation.last?.paymentChoice);
-  const goodbye = dialogue?.kind === 'end' || (dialogue?.kind === 'decline' && !conversation.pending && !waitingPayment) ||
+  const goodbye = dialogue?.kind === 'end' || (dialogue?.kind === 'decline' && !conversation.pending && !waitingPayment && !openOrderChoice && !guestOffer) ||
     (offeredHelp && !conversation.pending && !waitingPayment && (dialogue?.kind === 'later' || dialogue?.kind === 'thanks' ||
       Boolean(!dialogue && wrapUp && wrapUp.lastSpoken === (conversation.last?.spoken ?? ''))));
   if (turn.welcome) {
@@ -861,15 +1189,16 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     const charge = orderId && chargeForOrder(state.billing, orderId);
     if (guestStay && charge && attempt?.status === 'paid' && attempt.method === 'online' && attempt.purpose === 'order' &&
         attempt.stayId === guestStay.id && charge.paymentId === attempt.id) {
+      conversation.lastOrderPaymentId = charge.orderId;
       conversation.paymentOrderId = undefined;
       paid = true;
-      reply = result(`Your ${formatINR(attempt.amountPaise)} payment was recorded.`, 'completed');
+      reply = result(`Your ${formatINR(attempt.amountPaise)} payment was recorded in the demo.`, 'completed');
     } else reply = result('');
   } else if (goodbye) {
     conversation.offeredHelp = false;
     conversation.greeted = false;
     reply = result('Thank you for reaching out. Have a good day!', 'reply', { endConversation: true });
-  } else if (offeredHelp && !conversation.pending && !waitingPayment && dialogue?.kind === 'yes') {
+  } else if (offeredHelp && !conversation.pending && !waitingPayment && !guestOffer && dialogue?.kind === 'yes') {
     reply = result('Of course. What else can I help you with?');
   }
   else if (turn.recap) reply = result(
@@ -888,13 +1217,19 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     reply = result('I’ll leave your order as it is.');
   } else if (turn.cancel || declinesQuote || no.test(spoken) || dialogue?.kind === 'decline') {
     conversation.pending = undefined;
+    conversation.checkoutInquiry = undefined;
     conversation.question = undefined;
     conversation.orderChoice = undefined;
+    conversation.guestOffer = undefined;
     conversation.paymentOptions = undefined;
     conversation.dispatchDraft = undefined;
     conversation.queueFocus = undefined;
-    reply = result('Cancelled.', 'cancelled');
-  } else if (turn.confirm || approves) reply = confirmation();
+    conversation.guestOrderFocus = undefined;
+    reply = declinesQuote && declinesOrderQuote(originalText)
+      ? result('Of course. I haven’t placed the order.', 'cancelled', { speechLocale: 'en-IN' }) : result('Cancelled.', 'cancelled');
+  } else if (!turn.confirm && !conversation.pending && !openOrderChoice && guestOffer &&
+    (approves || dialogue?.kind === 'yes' || /^(?:that works|sounds good|ill take (?:that|them)|that combination)(?: please)?$/u.test(spoken))) reply = guest(true);
+  else if (turn.confirm || approves) reply = confirmation();
   else {
     reply = isGuest ? guest() : staff();
   }
@@ -913,16 +1248,17 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   const requestedCash = pendingAtStart?.actions.some((action) => action.type === 'BILLING' &&
     action.action.kind === 'start-attempt' && action.action.method === 'cash');
   const wasCompleted = state !== original && reply.status === 'completed' && !reply.paymentChoice && !requestedCash;
-  const offerMore = isGuest && !conversation.pending && (paid || wasCompleted);
+  const offerMore = isGuest && !conversation.pending && (paid || wasCompleted) && reply.actionSummary?.title !== 'Room bill updated' &&
+    !reply.receipts.some(({ tab }) => tab === 'checkout');
   if (conversation.pending || reply.paymentChoice) conversation.offeredHelp = false;
   if (offerMore) conversation.offeredHelp = true;
-  const local = hasLocalTemplates(turn.locale);
+  const local = hasLocalTemplates(turn.locale) && !reply.speechLocale;
   const message = local ? localizedPalReply(reply.spoken, turn.locale, (name) =>
     Object.values(inventory.items).find(({ englishName }) => englishName === name)?.hindiName) : reply.spoken;
   const offer = 'Is there anything else I can help you with?';
   reply = { ...reply, actionSummary: reply.actionSummary ?? (reply.pending && conversation.pending ? summarize(conversation.pending.actions) : undefined),
     spoken: offerMore ? `${message} ${local ? localizedPalReply(offer, turn.locale, () => undefined) : offer}` : message,
-    speechLocale: local ? turn.locale : 'en-IN' };
+    speechLocale: reply.speechLocale ?? (local ? turn.locale : 'en-IN') };
   conversation.turns[turn.turnId] = reply;
   if (reply.spoken) conversation.last = reply;
   return { state, result: reply };

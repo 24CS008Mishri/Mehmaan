@@ -85,7 +85,7 @@ try {
     await button(page, 'Send').click();
     await page.locator('.talk-reply').getByText(reply).waitFor();
   };
-  await say('Two water bottles', /2 × Water bottle, ₹40/);
+  await say('Two 500 ml water bottles', /2 × Water bottle, ₹40/);
   await button(page, 'Tap to speak').click();
   await page.waitForFunction(() => Boolean(window.demoRecognition));
   await page.evaluate(() => {

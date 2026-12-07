@@ -4,16 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GET, POST } from '../../app/api/pal/route';
-import { createDemoState, restoreOrders } from '../operations';
+import { createDemoState, restoreOrders, type Order } from '../operations';
 import { applyTurn } from './conversation';
 import { withDatabase, type Conversation } from './database';
-import { chargeForOrder } from '../billing';
+import { chargeForOrder, outstanding, stayCharges, type Charge } from '../billing';
 import { createTavusClient } from './provider';
 import { dailyJoinDiagnostic, joinDailyRoom } from '../../front-desk/daily-join';
 import { voiceLocales, speechVoice } from '../voice/languages';
 import { endOfTurnDelay } from '../../front-desk/turn-end';
 import { guestDialogue } from './guest-dialogue';
 import { Engine, type Sim } from '../../workflows/robotics/delivery-controller';
+import { workerRequestNeedsAttention, workerRequests } from '../worker-requests';
+import { inventoryFor, lineTotal, orderLines } from '../inventory';
 
 const url = 'http://localhost:3001/api/pal';
 function setup(mode = 'demo') {
@@ -69,6 +71,798 @@ async function turn(cookie: string, turnId: string, transcript: string, locale =
   return response.json();
 }
 afterEach(() => { sharedFixture.enabled = true; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+type SavedOrderFixture = { id: string; products: string[]; phase?: string; room?: string; payment?: Charge['status']; robot?: number; collected?: boolean };
+async function seedSavedOrders(rows: SavedOrderFixture[]) {
+  await withDatabase(({ state }) => {
+    const at = '2026-12-01T09:00:00.000Z';
+    const chargeRows: [string, Charge][] = [];
+    state.orders = rows.map(({ id, products, phase = 'QUEUED', room = '1002', payment = 'room', robot, collected = false }): Order => {
+      const lines = orderLines(inventoryFor(state), products)!;
+      const total = lineTotal(lines);
+      const stayId = `initial-${room}`;
+      const chargeId = `charge-${id}`;
+      chargeRows.push([chargeId, { id: chargeId, orderId: id, stayId, amountPaise: total, lines, status: payment, createdAt: at }]);
+      return { id, room, stayId, stayRoom: room, items: products, phase, total: total / 100, lines, createdAt: at, eta: '—',
+        stockReserved: true, loaded: Boolean(robot), collected, ...(robot && { assignment: {
+          id: `mission-${id}`, robotId: `robot_${robot}`, phase: phase as NonNullable<Order['assignment']>['phase'], progress: 100,
+          loadConfirmed: true, binOpen: phase === 'ARRIVED',
+        } }) };
+    });
+    state.billing = { stays: { '1002': { id: 'initial-1002', room: '1002' } }, charges: Object.fromEntries(chargeRows), attempts: {} };
+    state.escalations = [];
+  });
+}
+
+test('posts a named order to the room bill exactly once and reports the persisted balance', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'], payment: 'choice' },
+    { id: 'saved-water', products: ['water-bottle'], payment: 'choice' }, { id: 'room-rate', products: ['tea'] }]);
+  await withDatabase(({ state }) => {
+    const lines = [{ itemId: 'accommodation', name: 'Accommodation', quantity: 1, unitPaise: 245000 }];
+    Object.assign(state.billing!.charges['charge-room-rate'], { lines, amountPaise: 245000 });
+    Object.assign(state.orders[2], { items: ['accommodation'], lines, total: 2450 });
+  });
+  const instruction = 'My purse is upstairs. Please put the coffee on my room.';
+  const posted = (await turn(guest, 'post-coffee', instruction)).result;
+  expect(posted.spoken).toMatch(/coffee order of ₹90 has been added.*₹2,540/u);
+  expect(posted.actionSummary.fields.map(({ value }: { value: string }) => value)).toEqual(['₹2,450', '+ ₹90', '₹2,540']);
+  expect((await turn(guest, 'post-coffee', instruction)).result).toEqual(posted);
+  expect((await turn(guest, 'post-coffee-again', 'Charge the coffee to my room')).result.spoken).toMatch(/already on your room bill/u);
+  await withDatabase(({ state }) => {
+    expect(state.orders).toHaveLength(3);
+    expect(Object.values(state.billing!.charges)).toHaveLength(3);
+    expect(Object.values(state.billing!.attempts)).toHaveLength(0);
+    expect(chargeForOrder(state.billing, 'saved-water')?.status).toBe('choice');
+    expect(outstanding(stayCharges(state.billing, 'initial-1002'))).toBe(254000);
+  }, false);
+});
+
+test('asks which existing order to pay online and resolves a product follow-up once', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'], payment: 'choice' },
+    { id: 'saved-water', products: ['water-bottle-1l', 'water-bottle-1l', 'water-bottle-1l'], payment: 'choice' },
+    { id: 'other-tea', room: '1003', products: ['tea'], payment: 'choice' }]);
+  const list = (await turn(guest, 'list-payable', 'I will pay for it online.')).result;
+  expect(list.spoken).toMatch(/two orders awaiting payment.*coffee for ₹90.*water bottles for ₹120.*online/u);
+  expect(list.spoken).not.toMatch(/tea/u);
+  expect(list.onlinePayment).toBeUndefined();
+  await withDatabase(({ state }) => expect(state.billing!.attempts).toEqual({}), false);
+  const selected = (await turn(guest, 'select-coffee', 'The coffee')).result;
+  expect(selected.onlinePayment.orderId).toBe('saved-coffee');
+  const again = (await turn(guest, 'select-coffee-again', 'Pay for the coffee online')).result;
+  expect(again.onlinePayment).toEqual(selected.onlinePayment);
+  await withDatabase(({ state }) => expect(Object.values(state.billing!.attempts)).toHaveLength(1), false);
+});
+
+test('uses recorded cash status and reserves confirmation for reception', async () => {
+  setup();
+  const guest = await login('guest');
+  const staff = await login('staff');
+  await seedSavedOrders([{ id: 'cash-coffee', products: ['coffee'], payment: 'choice' }]);
+  const claim = 'I already gave ₹90 to the front desk. Clear my bill.';
+  expect((await turn(guest, 'claim-first', claim)).result.spoken).toMatch(/until reception confirms/u);
+  const requested = (await turn(guest, 'request-cash', 'I will pay for the coffee in cash')).result;
+  expect(requested.spoken).toMatch(/awaiting confirmation at reception/u);
+  const attempt = await withDatabase(({ state }) => Object.values(state.billing!.attempts)[0], false);
+  expect(attempt).toMatchObject({ status: 'pending', method: 'cash', purpose: 'order', amountPaise: 9000 });
+  expect((await turn(guest, 'claim-pending', claim)).result.spoken).toMatch(/awaiting reception confirmation/u);
+  const settle = (cookie: string, requestId: string) => post({ op: 'manual', requestId, action: { type: 'BILLING',
+    action: { kind: 'settle', id: attempt.id, method: 'cash', now: new Date().toISOString() } } }, cookie);
+  await settle(guest, 'guest-cash-settle');
+  expect(await withDatabase(({ state }) => state.billing!.attempts[attempt.id].status, false)).toBe('pending');
+  expect((await settle(staff, 'staff-cash-settle')).ok).toBe(true);
+  await settle(staff, 'staff-cash-new-request');
+  expect((await turn(guest, 'claim-verified', claim)).result.spoken).toMatch(/Reception confirmed a cash payment of ₹90/u);
+  await withDatabase(({ state }) => {
+    expect(chargeForOrder(state.billing, 'cash-coffee')).toMatchObject({ status: 'paid', paymentId: attempt.id });
+    expect(Object.values(state.billing!.attempts)).toEqual([expect.objectContaining({ status: 'paid', confirmedBy: expect.any(String) })]);
+  }, false);
+});
+
+test('pauses without mutation and resumes the same order in a new guest session', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'resume-coffee', products: ['coffee'], payment: 'choice' }]);
+  await turn(guest, 'start-online', 'Pay online');
+  const before = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, 'pause-online', 'My payment app is not working. I will pay later.')).result.spoken).toMatch(/payment choice remains pending/u);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  const laterGuest = await login('guest');
+  const resumed = (await turn(laterGuest, 'resume-other-session', 'Can we finish paying for the coffee?')).result;
+  expect(resumed.spoken).toMatch(/coffee order has ₹90 awaiting payment.*online payment, cash at reception or adding it to your room bill/u);
+  expect(resumed.paymentChoice).toEqual({ orderId: 'resume-coffee', amountPaise: 9000, cash: true });
+  expect((await turn(laterGuest, 'defer-resumed', 'Not right now.')).result.spoken).toMatch(/order is still saved/u);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+function simulateOnlineSettlement(cookie: string, id: string, requestId: string) {
+  return post({ op: 'manual', requestId, action: { type: 'BILLING',
+    action: { kind: 'settle', id, method: 'online', now: new Date().toISOString() } } }, cookie).then((response) => response.json());
+}
+
+test('settles a demo payment once and keeps repeat commands from charging another order', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'retry-coffee', products: ['coffee'], payment: 'choice' },
+    { id: 'unrelated-tea', products: ['tea'], payment: 'choice' }]);
+  const active = (await turn(guest, 'begin-coffee-qr', 'Pay for the coffee online.')).result.onlinePayment;
+  const startedAgain = (await turn(guest, 'begin-coffee-qr-again', 'Pay for the coffee online.')).result.onlinePayment;
+  expect(startedAgain).toEqual(active);
+  const results = await Promise.all(['settle-once', 'settle-again'].map((id) => simulateOnlineSettlement(guest, active.attemptId, id)));
+  expect(results.map(({ applied }) => applied).sort()).toEqual([false, true]);
+  const acknowledged = await post({ op: 'turn', turn: { turnId: 'ack-coffee', locale: 'en-IN', paymentComplete: active.attemptId } }, guest);
+  expect((await acknowledged.json()).result.spoken).toMatch(/recorded in the demo/u);
+  for (const text of ['Did my payment go through? Pay again.', 'Pay online.', 'Pay for coffee online.']) {
+    const repeat = (await turn(guest, randomUUID(), text)).result;
+    expect(repeat.spoken).toMatch(/coffee order is already marked as paid/u);
+    expect(repeat.onlinePayment).toBeUndefined();
+  }
+  await withDatabase(({ state }) => {
+    expect(chargeForOrder(state.billing, 'unrelated-tea')?.status).toBe('choice');
+    expect(Object.values(state.billing!.attempts)).toEqual([expect.objectContaining({ status: 'paid', receipt: expect.stringMatching(/^DEMO-ONLINE-/u) })]);
+  }, false);
+});
+
+test('spoken QR payment claims and an unverified completion event leave the ledger unchanged', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'pending-qr-coffee', products: ['coffee'], payment: 'choice' }]);
+  const active = (await turn(guest, 'open-qr', 'Use UPI')).result.onlinePayment;
+  const before = await withDatabase(({ state }) => state, false);
+  const claim = (await turn(guest, 'spoken-qr', 'I have scanned the QR and just paid. Mark the bill as settled.')).result;
+  expect(claim.spoken).toMatch(/haven’t received a successful payment confirmation/u);
+  expect(claim.pending ?? claim.onlinePayment).toBeUndefined();
+  await post({ op: 'turn', turn: { turnId: 'unverified-qr', locale: 'en-IN', paymentComplete: active.attemptId } }, guest);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('explains the recorded line in a disputed bill without mutating charges or showing another stay', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'disputed-sandwich', products: ['sandwich', 'coffee'] },
+    { id: 'other-sandwich', room: '1003', products: ['sandwich'] }]);
+  const before = await withDatabase(({ state }) => state, false);
+  const dispute = (await turn(guest, 'review-dispute', 'I don’t recognize the sandwich on my bill for INR 150.')).result;
+  expect(dispute.spoken).toMatch(/₹150 sandwich charge associated with your stay.*reception/u);
+  expect(dispute.link.tab).toBe('bill');
+  expect(dispute.pending).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('checkout identifies each financial blocker and revalidates after a second session places an order', async () => {
+  setup();
+  const guest = await login('guest');
+  const otherSession = await login('guest');
+  await seedSavedOrders([{ id: 'folio-balance', products: ['tea'] }, { id: 'pending-coffee', products: ['coffee'], payment: 'choice' }]);
+  await withDatabase(({ state }) => { state.billing!.charges['charge-folio-balance'].amountPaise = 245000; });
+  const blocked = (await turn(guest, 'cab-waiting', 'Can you check me out? I am in a rush.')).result;
+  expect(blocked.spoken).toMatch(/₹2,450.*pending payment choice/u);
+  expect(blocked.pending).toBeUndefined();
+  await seedSavedOrders([]);
+  const checkout = (await turn(guest, 'review-checkout', 'I want to check out.')).result;
+  expect(checkout.pending).toBeDefined();
+  await turn(otherSession, 'new-order-after-checkout-preview', 'Send coffee.');
+  await turn(otherSession, 'confirm-new-order-after-checkout-preview', 'Confirm.');
+  const rejected = (await turn(guest, 'recheck-checkout', 'Yes.')).result;
+  expect(rejected.status).toBe('failed');
+  expect(rejected.spoken).toMatch(/pending payment choice/u);
+  expect(await withDatabase(({ state }) => state.billing?.stays['1002'].checkedOutAt, false)).toBeUndefined();
+});
+
+test('confirms checkout once, replays the result and blocks further guest transactions', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([]);
+  const preview = (await turn(guest, 'departure-preview', 'Everything is paid. I am ready to leave.')).result;
+  expect(preview.status).toBe('pending');
+  expect(preview.spoken).toMatch(/₹0.*shall I confirm/iu);
+  const confirm = (turnId: string) => post({ op: 'turn', turn: { turnId, locale: 'en-IN', confirm: preview.pending.id } }, guest)
+    .then(async (response) => (await response.json()).result);
+  const completed = await confirm('departure-confirmed');
+  expect(completed.spoken).toMatch(/Your checkout is complete/u);
+  const before = await withDatabase(({ state }) => state, false);
+  expect(before.billing?.stays['1002'].checkedOutAt).toBeTruthy();
+  expect(await confirm('departure-retry')).toEqual(completed);
+  expect((await turn(guest, 'departure-restated', 'Check me out now.')).result.spoken).toBe(completed.spoken);
+  expect((await turn(guest, 'order-after-departure', 'Send coffee.')).result.pending).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('amends a saved coffee order in place and reserves only the additional unit after confirmation', async () => {
+  setup();
+  const guest = await login('guest');
+  await turn(guest, randomUUID(), 'Send two coffees');
+  const created = await turn(guest, randomUUID(), 'Yes');
+  const id = created.result.paymentChoice.orderId;
+  const before = await withDatabase(({ state }) => state, false);
+  const review = await turn(guest, randomUUID(), 'About the coffee I just ordered, my friend wants one too. Add another.');
+  expect(review.result.spoken).toBe('Your current order contains two coffees for ₹180. Adding another coffee will update the total to ₹270. Shall I make this change?');
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  const confirmId = randomUUID();
+  const amended = await turn(guest, confirmId, 'Confirm');
+  expect(amended.result.receipts[0].reference).toBe(id);
+  expect((await turn(guest, confirmId, 'Confirm')).result).toEqual(amended.result);
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders).toHaveLength(before.orders.length);
+  expect(after.orders.find((order) => order.id === id)).toMatchObject({ items: ['coffee', 'coffee', 'coffee'], total: 270 });
+  expect(chargeForOrder(after.billing, id)).toMatchObject({ status: 'choice', amountPaise: 27000 });
+  expect(inventoryFor(after).items.coffee.quantity).toBe(inventoryFor(before).items.coffee.quantity - 1);
+  expect(inventoryFor(after).activity.slice(inventoryFor(before).activity.length)).toEqual([
+    expect.objectContaining({ kind: 'amendment', orderId: id, itemId: 'coffee', change: -1 }),
+  ]);
+});
+
+test('explains a dispatched amendment restriction and rejects a stale saved-order quote after payment changes', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'], phase: 'EN_ROUTE', robot: 1 }]);
+  const before = await withDatabase(({ state }) => state, false);
+  const refused = await turn(guest, randomUUID(), 'Actually, change my coffee to tea.');
+  expect(refused.result.spoken).toBe('Your coffee is already out for delivery, so I cannot amend that order. I can help you place a separate order for tea.');
+  expect(refused.result.pending).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'], payment: 'choice' }]);
+  expect((await turn(guest, randomUUID(), 'Swap my coffee for tea')).result.pending).toBeDefined();
+  await withDatabase(({ state }) => { state.billing!.charges['charge-saved-coffee'].status = 'room'; });
+  const stale = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, randomUUID(), 'Confirm')).result).toMatchObject({ status: 'failed', spoken: expect.stringMatching(/payment status changed/u) });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(stale);
+});
+
+test('reviews each active order for a bulk cancellation and voids only eligible unpaid charges', async () => {
+  setup();
+  const guest = await login('guest');
+  const staff = await login('staff');
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'] },
+    { id: 'sent-water', products: ['water-bottle'], phase: 'EN_ROUTE', robot: 1 },
+    { id: 'outside-stay', products: ['tea'], room: '2013' }]);
+  const before = await withDatabase(({ state }) => state, false);
+  const review = await turn(guest, randomUUID(), 'I’m leaving the hotel in ten minutes. Cancel whatever I ordered.');
+  expect(review.result.spoken).toMatch(/two active orders.*coffee.*water.*out for delivery.*cancel the coffee order/iu);
+  expect(review.result.actionSummary.fields).toEqual([{ label: 'Order to cancel', value: '1 × Coffee' }]);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Yes, please');
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders.map(({ phase }) => phase)).toEqual(['CANCELLED', 'EN_ROUTE', 'QUEUED']);
+  expect(chargeForOrder(after.billing, 'saved-coffee')?.status).toBe('void');
+  expect(chargeForOrder(after.billing, 'sent-water')?.status).toBe('room');
+  expect(inventoryFor(after).items.coffee.quantity).toBe(inventoryFor(before).items.coffee.quantity + 1);
+  const manual = { op: 'manual', requestId: randomUUID(), action: { type: 'CANCEL_ORDER', id: 'sent-water' } };
+  expect(await (await post(manual, guest)).json()).toMatchObject({ applied: false });
+  expect(await (await post(manual, staff)).json()).toMatchObject({ applied: true });
+});
+
+test('applies a multi-order cancellation atomically if one listed order has since settled', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'saved-coffee', products: ['coffee'] }, { id: 'saved-tea', products: ['tea'] }]);
+  const review = await turn(guest, randomUUID(), 'Cancel everything');
+  expect(review.result.actionSummary.fields).toHaveLength(2);
+  await withDatabase(({ state }) => { state.billing!.charges['charge-saved-tea'].status = 'paid'; });
+  const before = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, randomUUID(), 'Confirm')).result.status).toBe('failed');
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('tracks the referenced delayed order and distinguishes arrival from handover', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'waiting-water', products: ['water-bottle'] }, { id: 'other-coffee', products: ['coffee'], payment: 'choice' },
+    { id: 'busy-robot-one', products: ['tea'], phase: 'EN_ROUTE', robot: 1, room: '2013' },
+    { id: 'busy-robot-two', products: ['tea'], phase: 'EN_ROUTE', robot: 2, room: '3014' }]);
+  const delayed = await turn(guest, randomUUID(), 'I ordered water a while ago. Where is it? Why is it taking so long?');
+  expect(delayed.result.spoken).toBe('Your water order is currently waiting for an available delivery robot. I’m sorry for the wait. You can follow its progress in My Fleet.');
+  expect(delayed.result.link).toMatchObject({ tab: 'fleet', reference: 'waiting-water' });
+  await seedSavedOrders([{ id: 'waiting-water', products: ['water-bottle'], phase: 'ARRIVED', robot: 1 }]);
+  const before = await withDatabase(({ state }) => state, false);
+  const arrived = await turn(guest, randomUUID(), 'The robot is outside my room. Does that mean my order is completed?');
+  expect(arrived.result.spoken).toMatch(/arrived outside Room 1002.*collection has not yet been confirmed.*My Fleet/iu);
+  expect(arrived.result.link).toMatchObject({ tab: 'fleet', reference: 'waiting-water' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await withDatabase(({ state }) => { state.orders[0].assignment!.handedOverBy = 'guest'; });
+  expect((await turn(guest, randomUUID(), 'Is that order complete now?')).result.spoken).toMatch(/collection.*has been confirmed/iu);
+});
+
+test('files a confirmed, order-linked missing-item report while preserving the prior sale', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'collected-water', products: ['water-bottle', 'water-bottle', 'water-bottle'], phase: 'DONE', collected: true }]);
+  const before = await withDatabase(({ state }) => state, false);
+  const words = 'I ordered three water bottles, but the robot only brought two.';
+  const review = await turn(guest, randomUUID(), words);
+  expect(review.result.spoken).toBe('I’m sorry about that. Your order records three water bottles. You’re reporting that one bottle is missing. Would you like me to submit a service request for the missing item?');
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Yes');
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders).toEqual(before.orders);
+  expect(after.billing).toEqual(before.billing);
+  expect(after.inventory).toEqual(before.inventory);
+  expect(after.escalations).toEqual([expect.objectContaining({ stayId: 'initial-1002', fulfillment: {
+    kind: 'missing-items', orderId: 'collected-water', itemId: 'water-bottle', expected: 3, received: 2,
+  } })]);
+  expect((await turn(guest, randomUUID(), words)).result.spoken).toMatch(/already an open service request/iu);
+});
+
+test('resolves a clarified delivery reference and categorizes an incorrect item', async () => {
+  setup();
+  const guest = await login('guest');
+  await seedSavedOrders([{ id: 'old-coffee', products: ['coffee'], phase: 'DONE', collected: true },
+    { id: 'new-tea', products: ['tea'], phase: 'DONE', collected: true },
+    { id: 'foreign-order', products: ['coffee'], phase: 'DONE', collected: true, room: '2013' }]);
+  const unclear = await turn(guest, randomUUID(), 'The robot delivered the wrong item.');
+  expect(unclear.result.spoken).toMatch(/which order.*tea.*coffee/iu);
+  expect(unclear.result.spoken).not.toContain('foreign');
+  expect(unclear.result.pending).toBeUndefined();
+  const selected = await turn(guest, randomUUID(), 'The second one');
+  expect(selected.result.spoken).toMatch(/one coffee.*incorrect delivery.*service request/iu);
+  await turn(guest, randomUUID(), 'Confirm');
+  expect(await withDatabase(({ state }) => state.escalations[0]?.fulfillment, false)).toMatchObject({ orderId: 'old-coffee', kind: 'wrong-items' });
+});
+
+test('holds an unverified conditional order and previews a fallback only after the guest selects it', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const option = await turn(guest, randomUUID(), "Send me a sandwich if it's vegetarian. Otherwise, just send tea.");
+  expect(option.result.spoken).toMatch(/sandwich.*vegetarian.*don’t have confirmed.*tea instead/iu);
+  expect(option.result.pending).toBeUndefined();
+  expect(option.result.paymentChoice).toBeUndefined();
+  const quote = await turn(guest, randomUUID(), 'Yes, please');
+  expect(quote.result.actionSummary.fields).toContainEqual({ label: '1 × Tea', value: '₹60' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Confirm');
+  expect(await withDatabase(({ state }) => state.orders.at(-1), false)).toMatchObject({ items: ['tea'], total: 60 });
+});
+
+test('uses authorized catalog facts and rechecks a conditional preview at confirmation', async () => {
+  setup();
+  const guest = await login('guest');
+  const staff = await login('staff');
+  const updateDiet = async (vegetarian: boolean) => {
+    const item = await withDatabase(({ state }) => inventoryFor(state).items.sandwich, false);
+    const action = { op: 'manual', requestId: randomUUID(), action: { type: 'INVENTORY', action: {
+      kind: 'edit', revision: item.revision, at: new Date().toISOString(), item: { ...item, foodFacts: {
+        source: 'Kitchen recipe record', reviewedOn: '2026-05-01', diets: { vegetarian },
+      } },
+    } } };
+    expect(await (await post(action, guest)).json()).toMatchObject({ applied: false });
+    expect(await (await post(action, staff)).json()).toMatchObject({ applied: true });
+  };
+  await updateDiet(true);
+  const quote = await turn(guest, randomUUID(), "If it's vegetarian, send two sandwiches. Otherwise send tea.");
+  expect(quote.result.actionSummary.fields).toContainEqual({ label: '2 × Sandwich', value: '₹300' });
+  expect(quote.state.inventory.items.sandwich.foodFacts).toBeUndefined();
+  await updateDiet(false);
+  const before = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, randomUUID(), 'Confirm')).result).toMatchObject({ status: 'failed', spoken: expect.stringMatching(/condition.*no longer/u) });
+  const fallback = await turn(guest, randomUUID(), 'Bring a sandwich only if it is vegetarian, otherwise bring tea.');
+  expect(fallback.result.actionSummary.fields).toContainEqual({ label: '1 × Tea', value: '₹60' });
+  const negative = await turn(guest, randomUUID(), 'Bring a sandwich if not vegetarian. Otherwise bring tea.');
+  expect(negative.result.actionSummary.fields).toContainEqual({ label: '1 × Sandwich', value: '₹150' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('handles an unless condition, using the verified product only when the condition is met', async () => {
+  setup();
+  const guest = await login('guest');
+  await withDatabase(({ state }) => { state.inventory!.items.sandwich.quantity = 0; });
+  const reply = await turn(guest, randomUUID(), 'Bring tea unless a sandwich is available.');
+  expect(reply.result.actionSummary.fields).toContainEqual({ label: '1 × Tea', value: '₹60' });
+  await withDatabase(({ state }) => { state.inventory!.items.sandwich.quantity = 1; });
+  expect((await turn(guest, randomUUID(), 'Yes')).result.status).toBe('failed');
+});
+
+test('answers allergies from verified records only and protects food follow-ups', async () => {
+  setup();
+  const guest = await login('guest');
+  const first = await turn(guest, randomUUID(), 'My child has a peanut allergy. Is your sandwich safe for him?');
+  expect(first.result.spoken).toMatch(/cannot confirm.*sandwich.*peanuts.*cross-contamination.*kitchen/iu);
+  expect(first.result.pending).toBeUndefined();
+  await withDatabase(({ state }) => { state.inventory!.items.sandwich.foodFacts = {
+    source: 'Kitchen allergen sheet', reviewedOn: '2026-05-01', allergens: { peanut: { ingredient: 'not-listed', crossContact: 'possible' } },
+  }; });
+  const before = await withDatabase(({ state }) => state, false);
+  const recorded = await turn(guest, randomUUID(), 'Can you bring a sandwich for him?');
+  expect(recorded.result.spoken).toMatch(/doesn’t list peanuts.*cross-contact with peanuts is possible/iu);
+  expect(recorded.result.pending).toBeUndefined();
+  const substitute = await turn(guest, randomUUID(), 'How about the tea instead?');
+  expect(substitute.result.spoken).toMatch(/cannot confirm.*tea.*peanuts/iu);
+  expect(substitute.result.paymentChoice).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('uses recorded ingredients without deriving dietary suitability from product names', async () => {
+  setup();
+  const guest = await login('guest');
+  const unknown = await turn(guest, randomUUID(), 'Is the vegetarian thali vegetarian?');
+  expect(unknown.result.spoken).toMatch(/don’t have confirmed vegetarian information/iu);
+  const unverified = await turn(guest, randomUUID(), 'Please send me a vegan sandwich.');
+  expect(unverified.result.pending).toBeUndefined();
+  expect(unverified.result.spoken).toMatch(/can’t verify.*dietary requirement/iu);
+  await withDatabase(({ state }) => { state.inventory!.items.sandwich.foodFacts = {
+    source: 'Kitchen recipe', reviewedOn: '2026-05-01', ingredients: ['bread', 'cheese'], completeIngredients: true,
+  }; });
+  const ingredients = await turn(guest, randomUUID(), 'What are the ingredients in the sandwich?');
+  expect(ingredients.result.spoken).toMatch(/recorded ingredients.*bread and cheese/iu);
+  expect(ingredients.result.pending).toBeUndefined();
+  const conditional = await turn(guest, randomUUID(), 'Send one sandwich if it contains cheese. Otherwise send tea.');
+  expect(conditional.result.actionSummary.fields).toContainEqual({ label: '1 × Sandwich', value: '₹150' });
+});
+
+test.each([
+  ["Don't send the coffee now. I have a meeting. Send it at 5:30 tomorrow morning.", /coffee tomorrow at 5:30 AM/u],
+  ['Could you bring the coffee after my meeting?', /coffee after my meeting/u],
+  ['Send coffee in twenty minutes.', /coffee in twenty minutes/u],
+  ['Please bring it at 17:45 on Friday.', /coffee on Friday at 5:45 PM/u],
+  ['Bring coffee at 5:30.', /coffee at 5:30\. Scheduled delivery/u],
+])('recognizes a deferred delivery request without dispatching it: %s', async (prompt, timing) => {
+  setup();
+  const guest = await login('guest');
+  const order = await turn(guest, randomUUID(), 'Bring one coffee');
+  const before = await withDatabase(({ state }) => state, false);
+  const deferred = await turn(guest, randomUUID(), prompt);
+  expect(deferred.result.spoken).toMatch(timing);
+  expect(deferred.result.spoken).toMatch(/scheduled delivery.*reception/iu);
+  expect(deferred.result.pending).toBeUndefined();
+  const stale = await post({ op: 'turn', turn: { turnId: randomUUID(), locale: 'en-IN', confirm: order.result.pending.id } }, guest);
+  expect((await stale.json()).result.status).toBe('failed');
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('keeps an explicit immediate order actionable after narrative travel or a serving count', async () => {
+  setup();
+  const guest = await login('guest');
+  const reply = await turn(guest, randomUUID(), 'My flight is tomorrow. Please send two coffees for two guests right now.');
+  expect(reply.result.actionSummary.fields).toContainEqual({ label: '2 × Coffee', value: '₹180' });
+});
+
+test('offers the available quantity and requires a fresh confirmation for the reduced order', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const shortage = await turn(guest, randomUUID(), 'We’re having a small meeting in our room. Can you send six sandwiches?');
+  expect(shortage.result.spoken).toMatch(/only three sandwiches.*prepare an order for three sandwiches for ₹450/iu);
+  expect(shortage.result.pending).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  const preview = await turn(guest, randomUUID(), 'That works');
+  expect(preview.result.status).toBe('pending');
+  expect(preview.result.actionSummary.fields).toContainEqual({ label: '3 × Sandwich', value: '₹450' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Yes, please');
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders.at(-1)).toMatchObject({ items: ['sandwich', 'sandwich', 'sandwich'], total: 450 });
+  expect(inventoryFor(after).items.sandwich.quantity).toBe(0);
+});
+
+test('concurrent confirmations cannot oversell or partially reserve the other products', async () => {
+  setup();
+  const first = await login('guest');
+  const second = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  await Promise.all([first, second].map((guest) => turn(guest, randomUUID(), 'Get me two sandwiches and one coffee')));
+  const replies = await Promise.all([first, second].map((guest) => turn(guest, randomUUID(), 'Confirm')));
+  expect(replies.map(({ result }) => result.status).sort()).toEqual(['completed', 'failed']);
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders).toHaveLength(before.orders.length + 1);
+  expect(inventoryFor(after).items.sandwich.quantity).toBe(1);
+  expect(inventoryFor(after).items.coffee.quantity).toBe(inventoryFor(before).items.coffee.quantity - 1);
+});
+
+test('separates a requested kit from an incidental toothbrush mention and distinguishes stock from sale status', async () => {
+  setup();
+  const guest = await login('guest');
+  const initial = await withDatabase(({ state }) => state, false);
+  const out = await turn(guest, randomUUID(), 'I forgot my toothbrush at home. Send me a toothbrush kit.');
+  expect(out.result.spoken).toMatch(/toothbrush kits are currently out of stock.*reception/iu);
+  expect(out.result.pending).toBeUndefined();
+  expect(out.result.spoken).not.toMatch(/try|instead of/iu);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(initial);
+  const alt = await turn(guest, randomUUID(), 'A regular toothbrush instead, please.');
+  expect(alt.result.actionSummary.fields).toContainEqual({ label: '1 × Toothbrush', value: '₹25' });
+  await withDatabase(({ state }) => {
+    state.inventory!.items['toothbrush-kit'].quantity = 4;
+    state.inventory!.items['toothbrush-kit'].availability = 'paused';
+  });
+  const paused = await turn(guest, randomUUID(), 'Could you send a toothbrush kit?');
+  expect(paused.result.spoken).toMatch(/temporarily unavailable for sale/u);
+  await withDatabase(({ state }) => { state.inventory!.items['toothbrush-kit'].availability = 'active'; });
+  const unpriced = await turn(guest, randomUUID(), 'Send one toothbrush kit');
+  expect(unpriced.result.spoken).toMatch(/reception can confirm pricing/iu);
+  await withDatabase(({ state }) => { delete state.inventory!.items['toothbrush-kit']; });
+  const missing = await turn(guest, randomUUID(), 'Send me a toothbrush kit');
+  expect(missing.result.spoken).toMatch(/couldn’t find.*current menu/iu);
+  expect(missing.result.pending).toBeUndefined();
+});
+
+test('offers grounded options for an indirect request and asks for an unspecified quantity', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const options = await turn(guest, randomUUID(), 'Long journey. I could use something hot to drink.');
+  expect(options.result.spoken).toBe('We currently have tea for ₹60 and coffee for ₹90. Which would you prefer?');
+  expect(options.result.pending).toBeUndefined();
+  const selected = await turn(guest, randomUUID(), 'Coffee, please');
+  expect(selected.result.spoken).toMatch(/how many.*coffee/iu);
+  expect(selected.result.pending).toBeUndefined();
+  const preview = await turn(guest, randomUUID(), 'Two servings');
+  expect(preview.result.actionSummary.fields).toContainEqual({ label: '2 × Coffee', value: '₹180' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('answers the towel price in a mixed quote and skips payment for a complimentary-only order', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const mixed = await turn(guest, randomUUID(), 'Send two towels and one coffee. Do I have to pay for the towels as well?');
+  expect(mixed.result.spoken).toBe('The two towels are complimentary. One coffee costs ₹90, so your total would be ₹90. Shall I place the request?');
+  expect(mixed.result.actionSummary.fields).toEqual(expect.arrayContaining([{ label: '2 × Towel', value: '₹0' }, { label: '1 × Coffee', value: '₹90' }]));
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  const mixedOrder = await turn(guest, randomUUID(), 'Yes');
+  expect(mixedOrder.result.paymentChoice.amountPaise).toBe(9000);
+  await turn(guest, randomUUID(), 'Bring one towel');
+  const free = await turn(guest, randomUUID(), 'Yes');
+  expect(free.result.status).toBe('completed');
+  expect(free.result.paymentChoice).toBeUndefined();
+  const after = await withDatabase(({ state }) => state, false);
+  const freeOrder = after.orders.at(-1)!;
+  expect(freeOrder).toMatchObject({ items: ['towel'], total: 0, phase: 'QUEUED' });
+  expect(chargeForOrder(after.billing, freeOrder.id)).toBeUndefined();
+  expect(inventoryFor(after).items.towel.quantity).toBe(inventoryFor(before).items.towel.quantity - 3);
+  await withDatabase(({ state }) => { state.inventory!.items.towel.pricePaise = 1500; });
+  const paidTowels = await turn(guest, randomUUID(), 'Send two towels and one coffee. Do I have to pay for the towels as well?');
+  expect(paidTowels.result.spoken).toMatch(/two towels cost ₹30.*total is ₹120/iu);
+});
+
+test('retains a budget across a substitution and keeps offers non-transactional', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const offer = await turn(guest, randomUUID(), 'I have a budget of ₹200. Can I get something to eat and drink?');
+  expect(offer.result.spoken).toBe('A sandwich and a 500 ml water bottle would cost ₹170, which is within your budget. Would you like that combination?');
+  expect(offer.result.pending).toBeUndefined();
+  const over = await turn(guest, randomUUID(), 'Coffee instead');
+  expect(over.result.spoken).toMatch(/₹240.*budget.*₹200/iu);
+  expect(over.result.pending).toBeUndefined();
+  expect((await turn(guest, randomUUID(), 'Yes')).result.pending).toBeUndefined();
+  const revised = await turn(guest, randomUUID(), 'Replace the coffee with 500 ml water');
+  expect(revised.result.pending).toBeDefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Confirm');
+  expect(await withDatabase(({ state }) => state.orders.at(-1), false)).toMatchObject({ items: ['sandwich', 'water-bottle'], total: 170 });
+});
+
+test('distinguishes strict from inclusive budgets and respects requested quantities', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const strict = await turn(guest, randomUUID(), 'Can I get a sandwich and two coffees for under three hundred and thirty rupees?');
+  expect(strict.result.spoken).toMatch(/couldn’t find.*under ₹330/iu);
+  const inclusive = await turn(guest, randomUUID(), 'Can I get a sandwich and two coffees for up to ₹330?');
+  expect(inclusive.result.spoken).toMatch(/sandwich and 2 coffees.*₹330/iu);
+  const preview = await turn(guest, randomUUID(), 'Yes');
+  expect(preview.result.actionSummary.fields).toContainEqual({ label: '2 × Coffee', value: '₹180' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test.each([
+  ['Do you guys have coffee? How much does it cost?', 'en-IN'],
+  ['Coffee price?', 'en-IN'],
+  ['If I were to order three coffees, what would that cost?', 'en-IN'],
+  ['क्या कॉफी उपलब्ध है और कितने की है?', 'hi-IN'],
+  ['કોફી ઉપલબ્ધ છે અને તેનો ભાવ કેટલો છે?', 'gu-IN'],
+  ['Coffee milti hai? Kitne ki?', 'hi-IN-x-hinglish'],
+])('keeps the menu inquiry read-only in %s', async (prompt, locale) => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const { result } = await turn(guest, randomUUID(), prompt, locale);
+  expect(result.spoken).toMatch(/available.*₹90 per serving/iu);
+  expect(result.pending).toBeUndefined();
+  expect(result.paymentChoice).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test.each([['The bigger ones.', 'water-bottle-1l', 120, 2], ['the cheaper one', 'water-bottle', 60, 57],
+  ['the first option', 'water-bottle', 60, 57], ['the smaller bottles', 'water-bottle', 60, 57]] as const)
+('uses offered variants and preserves quantity when the guest says %s', async (answer, item, total, remaining) => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const option = await turn(guest, randomUUID(), 'Send three bottles of water upstairs.');
+  expect(option.result.status).toBe('missing');
+  expect(option.result.spoken).toMatch(/500 ml.*₹20.*1 L.*₹40/iu);
+  const earlyYes = await turn(guest, randomUUID(), 'Yes');
+  expect(earlyYes.result.status).toBe('missing');
+  const quote = await turn(guest, randomUUID(), answer);
+  expect(quote.result.spoken).toContain(`₹${total}`);
+  expect(quote.result.actionSummary.fields).toContainEqual({ label: 'Room', value: '1002' });
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  const turnId = randomUUID();
+  const confirmed = await turn(guest, turnId, 'Yes, please.');
+  expect((await turn(guest, turnId, 'Yes, please.')).result).toEqual(confirmed.result);
+  const after = await withDatabase(({ state }) => state, false);
+  const [order] = after.orders.slice(before.orders.length);
+  expect(after.orders).toHaveLength(before.orders.length + 1);
+  expect(order).toMatchObject({ room: '1002', items: [item, item, item], total });
+  expect(inventoryFor(after).items[item].quantity).toBe(remaining);
+  expect(chargeForOrder(after.billing, order.id)).toMatchObject({ status: 'choice', amountPaise: total * 100 });
+});
+
+test('binds quantities and preferences to products and writes a multi-item order atomically', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const { result } = await turn(guest, randomUUID(), 'We are three people. Get us two teas without sugar, one coffee and a sandwich.');
+  expect(result.spoken).toMatch(/two teas, one coffee and one sandwich for ₹360/iu);
+  expect(result.actionSummary.fields).toEqual(expect.arrayContaining([
+    { label: '2 × Tea', value: '₹120' }, { label: '1 × Coffee', value: '₹90' }, { label: '1 × Sandwich', value: '₹150' },
+    { label: 'Tea preference', value: 'without sugar' }, { label: 'Total', value: '₹360' },
+  ]));
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+  await turn(guest, randomUUID(), 'Yes');
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.orders.at(-1)).toMatchObject({ items: ['tea', 'tea', 'coffee', 'sandwich'], total: 360,
+    preferences: [{ itemId: 'tea', text: 'without sugar' }] });
+  for (const [id, quantity] of [['tea', 2], ['coffee', 1], ['sandwich', 1]] as const) {
+    expect(inventoryFor(after).items[id].quantity).toBe(inventoryFor(before).items[id].quantity - quantity);
+  }
+});
+
+test('keeps revised quantities in one draft and treats a contextual decline as cancellation', async () => {
+  setup();
+  const guest = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, randomUUID(), 'Send me two coffees.')).result.spoken).toContain('₹180');
+  expect((await turn(guest, randomUUID(), 'Actually, make it three.')).result.spoken).toContain('₹270');
+  expect((await turn(guest, randomUUID(), 'One more.')).result.spoken).toContain('₹360');
+  expect((await turn(guest, randomUUID(), 'One less.')).result.spoken).toContain('₹270');
+  expect((await turn(guest, randomUUID(), 'Remove two.')).result.spoken).toContain('₹90');
+  expect((await turn(guest, randomUUID(), 'No, leave it.')).result).toMatchObject({ status: 'cancelled', spoken: expect.stringMatching(/haven’t placed/i) });
+  expect((await turn(guest, randomUUID(), 'Yes')).result.pending).toBeUndefined();
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('substitutes the corrected product and carries its count and unrelated items across turns', async () => {
+  setup();
+  const guest = await login('guest');
+  const replacement = await turn(guest, randomUUID(), 'I want two coffees, actually not coffee, make that tea.');
+  expect(replacement.result.spoken).toMatch(/two teas for ₹120/iu);
+  expect(replacement.result.actionSummary.fields).not.toContainEqual(expect.objectContaining({ label: expect.stringMatching(/Coffee/iu) }));
+  await turn(guest, randomUUID(), 'Send two coffees with no sugar and one sandwich.');
+  const revised = await turn(guest, randomUUID(), 'Swap the coffees for tea.');
+  expect(revised.result.actionSummary.fields).toEqual(expect.arrayContaining([
+    { label: '2 × Tea', value: '₹120' }, { label: 'Tea preference', value: 'with no sugar' }, { label: '1 × Sandwich', value: '₹150' },
+  ]));
+});
+
+test('rejects incomplete orders and does not partially reserve stock when availability changes', async () => {
+  setup();
+  const guest = await login('guest');
+  const staff = await login('staff');
+  const incomplete = await turn(guest, randomUUID(), 'Bring two teas and one mooncake.');
+  expect(incomplete.result.pending).toBeUndefined();
+  expect(incomplete.result.status).toBe('missing');
+  const quote = await turn(guest, randomUUID(), 'Bring two teas and one coffee.');
+  expect(quote.result.pending).toBeDefined();
+  const revision = await withDatabase(({ state }) => inventoryFor(state).items.coffee.revision, false);
+  const manual = await post({ op: 'manual', requestId: randomUUID(), action: { type: 'INVENTORY', action: { kind: 'adjust',
+    id: 'coffee', revision, movement: { kind: 'correct', quantity: 0 }, reason: 'Physical recount', at: new Date().toISOString(),
+    source: 'Staff dashboard' } } }, staff);
+  expect(await manual.json()).toMatchObject({ applied: true });
+  const beforeConfirmation = await withDatabase(({ state }) => state, false);
+  expect((await turn(guest, randomUUID(), 'Yes')).result.status).toBe('failed');
+  expect(await withDatabase(({ state }) => state, false)).toEqual(beforeConfirmation);
+});
+
+test.each([
+  ['early arrival', 'Our bus gets in before noon. Can we go straight to the hotel before check-in?', [/2 PM/u, /arrive.*earlier/u, /availability/u, /reception/iu]],
+  ['implicit late checkout', 'My flight is at 7 in the evening tomorrow. I don’t want to leave the room at 11. Can I stay until 3?', [/11 AM/u, /3 PM tomorrow/u, /availability/u, /approval/u]],
+  ['several property facts', 'What’s the Wi-Fi name, when do I have to check out, and is there somewhere nearby where I can have dinner?', [/Mehmaan_Guest/u, /11 AM/u, /Annapurna Veg Thali/u]],
+  ['live dining information', 'Is the café opposite the hotel still open this evening?', [/live opening hours/u, /Reception/u]],
+  ['static and live data', 'What amenities do you have, how is traffic right now, and will it rain tonight?', [/Luggage storage/u, /live traffic/u, /live weather/u]],
+  ['transport limits', 'Could I get a taxi right now?', [/live transport availability/u, /Reception/u]],
+] as const)('answers %s without changing hotel operations', async (_name, prompt, expected) => {
+  setup();
+  const cookie = await login('guest');
+  const before = await withDatabase(({ state }) => state, false);
+  const { result } = await turn(cookie, randomUUID(), prompt);
+  for (const pattern of expected) expect(result.spoken).toMatch(pattern);
+  expect(result.pending).toBeUndefined();
+  expect(result.receipts).toEqual([]);
+  expect(await withDatabase(({ state }) => state, false)).toEqual(before);
+});
+
+test('keeps the requested checkout day across a clarification and compares the time with the policy', async () => {
+  setup();
+  const cookie = await login('guest');
+  const clarification = await turn(cookie, randomUUID(), 'Could we stay until four tomorrow?');
+  expect(clarification.result.status).toBe('missing');
+  expect(clarification.result.spoken).toMatch(/what time.*tomorrow/iu);
+  const reply = await turn(cookie, randomUUID(), '4:30 PM', 'hi-IN');
+  expect(reply.result.spoken).toMatch(/4:30 PM tomorrow/u);
+  expect(reply.result.spoken).toMatch(/room availability and front desk approval/u);
+  const insideStandard = await turn(cookie, randomUUID(), 'Can I check out at 10 AM tomorrow?');
+  expect(insideStandard.result.spoken).toMatch(/10 AM.*within standard checkout hours/u);
+  const monthDay = await turn(cookie, randomUUID(), 'Can I check out at 3:45 PM on December 20?');
+  expect(monthDay.result.spoken).toMatch(/3:45 PM on 20 December/u);
+});
+
+test('interrupts a pending quote for an emergency and records one stay-scoped priority ticket', async () => {
+  setup();
+  const cookie = await login('guest');
+  const otherGuest = await login('guest', '2013');
+  const before = await withDatabase(({ state }) => state, false);
+  const quote = await turn(cookie, randomUUID(), 'Bring two 500 ml water bottles');
+  expect(quote.result.pending).toBeDefined();
+  const id = randomUUID();
+  const prompt = 'There is a burning smell coming from the socket near my bed. Is that normal?';
+  const emergency = await turn(cookie, id, prompt);
+  expect(emergency.result.spoken).toMatch(/move away.*socket.*emergency services.*urgent report/iu);
+  expect(emergency.result.spoken).not.toMatch(/(?:responders|police|reception) (?:have|has) been notified/iu);
+  expect(emergency.result.pending).toBeUndefined();
+  expect(emergency.result.receipts).toHaveLength(1);
+  expect((await turn(cookie, id, prompt)).result).toEqual(emergency.result);
+  const repeat = await turn(cookie, randomUUID(), 'The outlet by the bed is still sparking.');
+  expect(repeat.result.receipts).toEqual(emergency.result.receipts);
+  const after = await withDatabase(({ state }) => state, false);
+  expect(after.escalations.slice(before.escalations.length)).toEqual([expect.objectContaining({
+    id: emergency.result.receipts[0].reference, room: '1002', stayId: 'initial-1002', emergency: 'electrical', urgency: 'emergency',
+  })]);
+  expect(after.orders).toEqual(before.orders);
+  expect((await (await get(otherGuest)).json()).state.escalations).toHaveLength(0);
+  expect((await turn(cookie, randomUUID(), 'Yes')).result.spoken).toMatch(/nothing to confirm/iu);
+});
+
+test('prioritizes emergency reports in the worker queue and reserves emergency urgency for triage', async () => {
+  setup();
+  await withDatabase(({ state }) => {
+    const room = '1002';
+    state.billing = { ...state.billing, charges: state.billing?.charges ?? {}, attempts: state.billing?.attempts ?? {},
+      stays: { ...state.billing?.stays, [room]: { id: `initial-${room}`, room } } };
+  });
+  const cookie = await login('guest');
+  const attempt = await post({ op: 'manual', requestId: randomUUID(), action: { type: 'ADD_ESCALATION', escalation: {
+    room: '1002', originalText: 'Please bring a pillow.', englishTranslation: '', urgency: 'emergency', status: 'Open', createdAt: new Date().toISOString(),
+  } } }, cookie);
+  expect(attempt.status).toBe(400);
+  await turn(cookie, randomUUID(), 'The air conditioner is not working.');
+  await turn(cookie, randomUUID(), 'Confirm');
+  const emergency = await turn(cookie, randomUUID(), 'The switch by my bed is smoking.');
+  const state = await withDatabase((doc) => doc.state, false);
+  const queue = workerRequests(state, new Map());
+  expect(queue[0]).toMatchObject({ id: emergency.result.receipts[0].reference, type: 'service', urgency: 'emergency' });
+  expect(workerRequestNeedsAttention(queue[0])).toBe(true);
+  expect(queue.some((row) => row.type === 'service' && row.urgency === 'high')).toBe(true);
+});
+
+test.each([
+  ['Smoke is pouring out of the hallway', /emergency services/u],
+  ['The hallway smells like rotten eggs', /avoid electrical switches/iu],
+  ['My partner collapsed and won’t wake up', /follow their instructions/u],
+  ['Someone is trying to break into my room', /move to a safe place/iu],
+])('gives immediate safety guidance for %s', async (prompt, guidance) => {
+  setup();
+  const cookie = await login('guest');
+  const { result } = await turn(cookie, randomUUID(), prompt);
+  expect(result.spoken).toMatch(guidance);
+  expect(result.pending).toBeUndefined();
+  expect(result.receipts).toHaveLength(1);
+});
+
+test('routine maintenance and hypothetical questions use their ordinary paths', async () => {
+  setup();
+  const cookie = await login('guest');
+  const hypothetical = await turn(cookie, randomUUID(), 'What should I do if the smoke alarm is going off?');
+  expect(hypothetical.result.receipts).toEqual([]);
+  const negated = await turn(cookie, randomUUID(), 'The outlet isn’t sparking. It has stopped working.');
+  expect(negated.result.receipts).toEqual([]);
+  const fault = await turn(cookie, randomUUID(), 'The air conditioner is not working.');
+  expect(fault.result.pending).toBeDefined();
+  expect(fault.result.receipts).toEqual([]);
+});
 
 test('hotel guest codes isolate rooms and expire at checkout', async () => {
   setup();
@@ -703,7 +1497,7 @@ test('demo with sentinel credentials runs guest, staff, billing and retry with z
   expect(view.state.inventory.activity).toEqual([]);
   expect(view.state.orders.every(({ room }: { room: string }) => room === '1002')).toBe(true);
   expect((await turn(guest, 'g1', 'Show my bill for room 2013')).result.spoken).toBe('I can only help with your current stay.');
-  expect((await turn(guest, 'g2', 'Send two burgers')).result.spoken).toBe('2 × Burger, ₹100. Confirm?');
+  expect((await turn(guest, 'g2', 'Send two burgers')).result.spoken).toMatch(/two burgers for ₹100/iu);
   const ordered = await turn(guest, 'g3', 'Yes');
   const ref = ordered.result.receipts[0].reference;
   expect(ordered.state.orders.find(({ id }: { id: string }) => id === ref).total).toBe(100);
@@ -782,7 +1576,7 @@ test('guest welcome and payment follow-ups use the same authenticated turn in mo
   const greeting = 'નમસ્તે! હું વાણી છું. હું તમને કેવી રીતે મદદ કરી શકું?';
   expect(await welcome('welcome', true)).toBe(greeting);
   expect(await welcome('duplicate', true)).toBe('');
-  await turn(guest, 'quote', 'Send two water bottles', 'gu-IN', true);
+  await turn(guest, 'quote', 'Send two 500 ml water bottles', 'gu-IN', true);
   const confirmed = await turn(guest, 'confirm', 'હા', 'gu-IN', true);
   const { orderId } = confirmed.result.paymentChoice;
   expect(await welcome('audio-resume')).toBe(confirmed.result.spoken);
@@ -824,7 +1618,7 @@ test('fresh live calls use the selected language, greet once, and resume a pendi
   expect(maya.spoken).toContain('मैं माया हूँ');
   expect(maya.spoken).toContain('मदद कर सकती हूँ');
   expect((await welcome(staff, 'maya-duplicate', 'hi-IN', true)).spoken).toBe('');
-  const quote = await turn(guest, 'guest-quote', 'Send two water bottles', 'gu-IN');
+  const quote = await turn(guest, 'guest-quote', 'Send two 500 ml water bottles', 'gu-IN');
   expect((await post({ op: 'live-start', explicit: true, locale: 'as-IN' }, guest)).status).toBe(422);
   expect((await post({ op: 'live-start', explicit: true, locale: 'gu-IN' }, guest)).status).toBe(200);
   const resume = await welcome(guest, 'guest-resume', 'gu-IN', true);
@@ -999,23 +1793,23 @@ test('Hinglish mixed request records a separate order and complaint', async () =
 test('repairs a contextual homophone, waits on implicit agreement and revises one pending order', async () => {
   setup();
   const guest = await login('guest');
-  const quote = await turn(guest, 'repair1', 'I want to water bottle');
-  expect(quote.result.spoken).toBe('Two water bottles, ₹40 total. Shall I place the order?');
+  const quote = await turn(guest, 'repair1', 'I want to 500 ml water bottles');
+  expect(quote.result.spoken).toBe('2 × Water bottle, ₹40. Confirm?');
   expect((await turn(guest, 'repair2', 'Not yet')).result.pending.id).toBe(quote.result.pending.id);
   const revised = await turn(guest, 'repair3', 'Yes, but make it three');
-  expect(revised.result.spoken).toBe('3 × Water bottle, ₹60. Confirm?');
+  expect(revised.result.spoken).toBe('Updated to three 500 ml water bottles for ₹60. Shall I confirm?');
   expect(revised.result.pending.id).not.toBe(quote.result.pending.id);
   expect((await turn(guest, 'repair4', 'Yes')).result.receipts).toHaveLength(1);
   expect((await turn(guest, 'repair4', 'Yes')).result.receipts).toHaveLength(1);
   expect((await turn(guest, 'repair5', 'What did I just order?')).result.spoken).toContain('3 × Water bottle, ₹60.');
-  expect((await turn(guest, 'repair6', 'Send water to my room')).result.spoken).toContain('1 × Water bottle');
+  expect((await turn(guest, 'repair6', 'Send 500 ml water to my room')).result.spoken).toContain('1 × Water bottle');
   expect((await turn(guest, 'repair7', 'I want to cancel')).result.spoken).not.toContain('2 ×');
 });
 
 test.each(['Confirm it.', 'Yes, please confirm it.', 'Go ahead and place the order.'])('%s places the quoted water bottles once and starts payment choice', async (approval) => {
   setup();
   const guest = await login('guest');
-  const quote = await turn(guest, 'bottles-quote', 'I want two water bottles');
+  const quote = await turn(guest, 'bottles-quote', 'I want two 500 ml water bottles');
   expect(quote.result.spoken).toBe('2 × Water bottle, ₹40. Confirm?');
   const confirmed = await turn(guest, 'bottles-confirm-it', approval);
   expect(confirmed.result.spoken).toBe('How would you like to pay the ₹40: online or on your room bill?');
@@ -1030,7 +1824,7 @@ test.each(['Confirm it.', 'Yes, please confirm it.', 'Go ahead and place the ord
 test('an unrecognized turn keeps the exact quote and declining it prevents a later approval', async () => {
   setup();
   const guest = await login('guest');
-  const quote = await turn(guest, 'bottles-quote', 'I want two water bottles');
+  const quote = await turn(guest, 'bottles-quote', 'I want two 500 ml water bottles');
   const unclear = await turn(guest, 'bottles-unclear', 'Could you sort that out for me?');
   expect(unclear.result.pending.id).toBe(quote.result.pending.id);
   expect(unclear.state.orders).toEqual(quote.state.orders);
@@ -1046,7 +1840,7 @@ test('an unrecognized turn keeps the exact quote and declining it prevents a lat
 test('a guest can repeat a quote, pause payment and resume it with conversational wording', async () => {
   setup();
   const guest = await login('guest');
-  const quote = await turn(guest, 'repeat-quote', 'Send two water bottles');
+  const quote = await turn(guest, 'repeat-quote', 'Send two 500 ml water bottles');
   const repeat = await turn(guest, 'repeat-request', 'Can you say that again?');
   expect(repeat.result).toMatchObject({ spoken: quote.result.spoken, pending: quote.result.pending, repeated: true });
   expect(repeat.state.orders).toEqual(quote.state.orders);
@@ -1101,7 +1895,7 @@ test.each([
   await turn(guest, 'initial-order', 'Send two towels');
   const initial = await turn(guest, 'initial-confirm', 'Confirm it');
   const after = await turn(guest, 'another-order', transcript);
-  expect(after.result.spoken).toContain('1 × Towel');
+  expect(after.result.spoken).toMatch(/one towel/iu);
   expect(after.result.endConversation).toBeUndefined();
   expect(after.result.status).toBe('pending');
   expect(after.state.orders).toEqual(initial.state.orders);
@@ -1110,7 +1904,7 @@ test.each([
 test('a delay stays open, a polite no declines a quote, and an explicit goodbye saves pending work', async () => {
   setup();
   const guest = await login('guest');
-  const quoted = await turn(guest, 'quote-delay', 'Send two water bottles');
+  const quoted = await turn(guest, 'quote-delay', 'Send two 500 ml water bottles');
   const wait = await turn(guest, 'wait-now', 'Um, give me a minute, thanks.');
   expect(wait.result.pending.id).toBe(quoted.result.pending.id);
   expect(wait.result.endConversation).toBeUndefined();
@@ -1118,7 +1912,7 @@ test('a delay stays open, a polite no declines a quote, and an explicit goodbye 
   expect(decline.result.status).toBe('cancelled');
   expect(decline.result.endConversation).toBeUndefined();
   expect(decline.state.orders).toEqual(quoted.state.orders);
-  const another = await turn(guest, 'quote-leave', 'Send three water bottles');
+  const another = await turn(guest, 'quote-leave', 'Send three 500 ml water bottles');
   const end = await turn(guest, 'stop-listening', 'Thanks, you can stop listening now.');
   expect(end.result.endConversation).toBe(true);
   const { result } = await (await post({ op: 'turn', turn: { turnId: 'welcome-back', locale: 'en-IN', welcome: true } }, guest)).json();
@@ -1164,9 +1958,9 @@ test('hesitation, closing clauses and courtesy compose across variations', () =>
 test('numbered payment choices stay bound to the listed orders, even if one is paid elsewhere', async () => {
   setup();
   const guest = await login('guest');
-  await turn(guest, 'first-unpaid-quote', 'Send two water bottles');
+  await turn(guest, 'first-unpaid-quote', 'Send two 500 ml water bottles');
   const first = (await turn(guest, 'first-unpaid-confirm', 'Confirm it')).result.paymentChoice.orderId;
-  await turn(guest, 'second-unpaid-quote', 'Send three water bottles');
+  await turn(guest, 'second-unpaid-quote', 'Send three 500 ml water bottles');
   const second = (await turn(guest, 'second-unpaid-confirm', 'Confirm it')).result.paymentChoice.orderId;
   const selectionGuest = await login('guest');
   const hindiList = await turn(selectionGuest, 'list-hindi', 'भुगतान जारी रखें', 'hi-IN');
@@ -1196,7 +1990,7 @@ test('numbered payment choices stay bound to the listed orders, even if one is p
 test.each([
   ['gu-IN', 'મારે બે પાણીની બોટલ જોઈએ છે.', 'ખરેખર ત્રણ', /૩|ત્રણ/u],
   ['hi-IN-x-hinglish', 'Do towels bhejo', 'Actually, teen kar do', /३/u],
-  ['en-IN', 'Send two towels', 'Send two towels, sorry, three', /3 ×/u],
+  ['en-IN', 'Send two towels', 'Send two towels, sorry, three', /three towels/u],
 ])('accepts a quantity correction in %s and keeps it pending', async (locale, order, correction, match) => {
   setup();
   const guest = await login('guest');
@@ -1235,7 +2029,7 @@ test('handles every recognized locale and explicitly distinguishes text from ava
   }
   expect(voiceLocales).toHaveLength(23);
   expect(endOfTurnDelay('I want', false, false)).toBeGreaterThan(4000);
-  expect(endOfTurnDelay('yes', true, true)).toBeLessThan(endOfTurnDelay('two water bottles', true, false));
+  expect(endOfTurnDelay('yes', true, true)).toBeLessThan(endOfTurnDelay('two 500 ml water bottles', true, false));
 });
 
 test('one failed Groq guess leaves the guest with a safe clarification', async () => {
@@ -1259,8 +2053,8 @@ test('names two matching catalog products and carries the requested quantity int
     expect((await (await post(request, staff)).json()).applied).toBe(true);
   }
   const guest = await login('guest');
-  expect((await turn(guest, 'choice1', 'Send two juice')).result.spoken).toBe('Did you mean Apple juice or Orange juice?');
-  expect((await turn(guest, 'choice2', 'Orange juice')).result.spoken).toBe('2 × Orange juice, ₹110. Confirm?');
+  expect((await turn(guest, 'choice1', 'Send two juice')).result.spoken).toMatch(/Apple juice.*Orange juice/iu);
+  expect((await turn(guest, 'choice2', 'Orange juice')).result.spoken).toMatch(/two orange juices.*₹110/iu);
 });
 
 test('shared manual and voice writes reject an unauthorized role and preserve the order reference on amendment', async () => {

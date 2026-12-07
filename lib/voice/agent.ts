@@ -179,7 +179,8 @@ export function quoteOrder(items: ParsedRequest['items'], stock: Stock, inventor
   if (!items.length) return { error: 'item' };
   const quantities = new Map<string, number>();
   for (const { id, qty } of items) {
-    if (inventory.items[id]?.availability !== 'active' || !Number.isSafeInteger(qty) || qty <= 0) return { error: 'item' };
+    const item = inventory.items[id];
+    if (item?.availability !== 'active' || item.pricePending || !Number.isSafeInteger(qty) || qty <= 0) return { error: 'item' };
     quantities.set(id, (quantities.get(id) ?? 0) + qty);
   }
   const remainingStock: Stock = {};

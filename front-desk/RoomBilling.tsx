@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  currentStay, formatINR, outstanding, stayCharges,
+  checkoutRequirements, currentStay, formatINR, outstanding, stayCharges,
   type Billing, type Charge, type PaymentAttempt, type PaymentMethod,
 } from '../lib/billing';
 import { demoPaymentProvider } from '../lib/payment-provider';
@@ -94,9 +94,8 @@ function OnlinePayment({ attempt, onBack, onClose, onCheckout }: {
   }
 
   if (attempt.status === 'paid') {
-    const charges = stayCharges(state.billing, attempt.stayId);
-    const balance = outstanding(charges);
-    const canCheckout = onCheckout && !balance && !charges.some(({ status }) => status === 'choice');
+    const { balancePaise: balance, ready } = checkoutRequirements(state.billing, attempt.stayId);
+    const canCheckout = onCheckout && ready;
     return <div className="folio-flow">
       <h2>Payment recorded</h2><Receipt attempt={attempt} />
       <p role="status">{attempt.purpose === 'folio' ? `Outstanding balance ${money(balance)}` : 'Your order is ready for staff assignment.'}</p>
@@ -243,9 +242,7 @@ export function Checkout({ room, onChoice, onBill }: {
 }) {
   const { state, dispatch } = useStore();
   const stay = currentStay(state.billing, room);
-  const charges = stayCharges(state.billing, stay.id);
-  const choices = charges.filter(({ status }) => status === 'choice');
-  const balance = outstanding(charges);
+  const { choices, balancePaise: balance, ready } = checkoutRequirements(state.billing, stay.id);
   return <section className="folio folio-card folio-flow">
     <span className="folio-room">Room {room}</span>
     <h2>{stay.checkedOutAt ? 'Checked out' : 'Checkout summary'}</h2>
@@ -256,7 +253,7 @@ export function Checkout({ room, onChoice, onBill }: {
       <button className="folio-link" type="button" onClick={() => onChoice(charge.orderId)}>Finish payment choice</button>
     </li>)}</ul>}
     {stay.checkedOutAt ? <p>Reception can open your next stay.</p> : <button className="btn folio-primary folio-gradient" type="button"
-      disabled={balance > 0 || choices.length > 0} onClick={() => dispatch({
+      disabled={!ready} onClick={() => dispatch({
         type: 'BILLING', action: { kind: 'checkout', room, stayId: stay.id, now: now() },
       })}>Complete checkout</button>}
   </section>;

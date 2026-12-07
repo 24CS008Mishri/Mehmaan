@@ -11,6 +11,7 @@ import { workerAccounts } from '../../../lib/pal/worker-accounts';
 import { projectHotelFleet, runWorkerDelivery, syncWorkerFleet, workerFleetOwner } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
 import { applyTurn } from '../../../lib/pal/conversation';
+import { guestEmergency } from '../../../lib/pal/guest-emergency';
 import { noStore, type AssistantActor, type LiveDiagnostic } from '../../../lib/pal/contracts';
 import { inDemo, withDatabase, type RecordState, type Session } from '../../../lib/pal/database';
 import { createTavusClient, liveAvailable, TavusRequestError, TavusStartError } from '../../../lib/pal/provider';
@@ -269,10 +270,11 @@ export async function POST(request: Request) {
         }
       }
       const started = performance.now();
-      const interpretation = command.op === 'turn' ? await interpretLanguage(key, command.turn, request) : undefined;
+      const emergency = command.op === 'turn' && command.turn.transcript && guestEmergency(command.turn.transcript);
+      const interpretation = command.op === 'turn' && !emergency ? await interpretLanguage(key, command.turn, request) : undefined;
       const dispatchText = command.op === 'turn' ? interpretation ?? command.turn.transcript : undefined;
       const dispatch = dispatchText ? dispatchSpeech(dispatchText) : undefined;
-      const [hint, guestHint, dispatchHint, wrapUp] = command.op === 'turn' && command.turn.transcript ? await Promise.all([
+      const [hint, guestHint, dispatchHint, wrapUp] = command.op === 'turn' && command.turn.transcript && !emergency ? await Promise.all([
         dispatchText && !dispatch?.assign && !dispatch?.query && !dispatch?.inferIntent
           ? understandInventory(key, dispatchText, request) : undefined,
         understandGuestOrder(key, command.turn, request, interpretation),

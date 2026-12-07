@@ -56,30 +56,30 @@ test('immediate payment, partial cash and final online settlement unlock checkou
   bill.place('b', ['paneer-sandwich', 'coffee']);
   bill.post('b');
   bill.post('b');
-  expect(bill.balance).toBe(15000);
+  expect(bill.balance).toBe(20000);
   bill.start('cash-b', 'cash');
   bill.start('duplicate', 'cash');
   expect(bill.ledger.attempts.duplicate).toBeUndefined();
   bill.place('c', ['coffee']);
   bill.post('c');
   bill.reload();
-  expect(bill.balance).toBe(19000);
+  expect(bill.balance).toBe(29000);
   const pending = accountingStays(bill.state)[0];
-  expect(pending).toMatchObject({ totalCharges: 28000, paidOnline: 9000, confirmedCash: 0, due: 19000 });
-  expect(paymentTotal(pending.pendingCash)).toBe(15000);
-  expect(remainingAfterCash(pending, pending.pendingCash[0])).toBe(4000);
+  expect(pending).toMatchObject({ totalCharges: 38000, paidOnline: 9000, confirmedCash: 0, due: 29000 });
+  expect(paymentTotal(pending.pendingCash)).toBe(20000);
+  expect(remainingAfterCash(pending, pending.pendingCash[0])).toBe(9000);
   expect(accountingStatus(pending)).toBe('Awaiting cash confirmation');
   bill.settleCash('cash-b');
   bill.settleCash('cash-b');
-  expect(bill.ledger.attempts['cash-b']).toMatchObject({ amountPaise: 15000, status: 'paid' });
-  expect(bill.balance).toBe(4000);
-  expect(accountingStays(bill.state)[0].due).toBe(4000);
+  expect(bill.ledger.attempts['cash-b']).toMatchObject({ amountPaise: 20000, status: 'paid' });
+  expect(bill.balance).toBe(9000);
+  expect(accountingStays(bill.state)[0].due).toBe(9000);
   bill.start('online-c', 'online');
   await bill.payOnline('online-c');
   bill.reload();
   expect(bill.balance).toBe(0);
   const settled = accountingStays(bill.state)[0];
-  expect(settled).toMatchObject({ totalCharges: 28000, paidOnline: 13000, confirmedCash: 15000, due: 0 });
+  expect(settled).toMatchObject({ totalCharges: 38000, paidOnline: 18000, confirmedCash: 20000, due: 0 });
   expect(accountingStatus(settled)).toBe('Settled');
   expect(settled.payments.find(({ method }) => method === 'cash')?.chargeIds).toEqual(['charge-b']);
   expect(Object.values(bill.ledger.attempts).filter(({ status }) => status === 'paid')).toHaveLength(3);
@@ -93,10 +93,10 @@ test('immediate payment, partial cash and final online settlement unlock checkou
   const stored = JSON.stringify(bill.state);
   const rows = accountingStays(bill.state);
   expect(rows.filter(({ current }) => current).map(({ stay, due }) => [stay.id, due])).toEqual([
-    ['initial-2013', 8000], ['new-guest', 0],
+    ['initial-2013', 18000], ['new-guest', 0],
   ]);
   expect(rows.find(({ stay }) => stay.id === initial)).toMatchObject({
-    stay: { room, checkedOutAt: now }, current: false, totalCharges: 28000, due: 0,
+    stay: { room, checkedOutAt: now }, current: false, totalCharges: 38000, due: 0,
   });
   expect(JSON.stringify(bill.state)).toBe(stored);
 });
@@ -109,11 +109,11 @@ test('cancelled online attempt is retryable and settled online coverage deactiva
   bill.apply({ kind: 'cancel-attempt', id: 'incorrect-cash', method: 'cash' });
   bill.settleCash('incorrect-cash');
   expect(bill.ledger.attempts['incorrect-cash'].status).toBe('cancelled');
-  expect(bill.balance).toBe(4000);
+  expect(bill.balance).toBe(9000);
   bill.start('cash', 'cash');
   bill.start('first', 'online');
   bill.apply({ kind: 'cancel-attempt', id: 'first', method: 'online' });
-  expect(bill.balance).toBe(4000);
+  expect(bill.balance).toBe(9000);
   expect(bill.ledger.attempts.first.status).toBe('cancelled');
   bill.start('retry', 'online');
   bill.place('b', ['chai']);

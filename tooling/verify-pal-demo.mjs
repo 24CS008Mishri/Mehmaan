@@ -131,7 +131,7 @@ try {
   await say(s, 'Burger added.');
 
   await send(g, 'Send two burgers');
-  await say(g, '2 × Burger, ₹100. Confirm?');
+  await say(g, 'That’s two burgers for ₹100. Would you like me to place the order?');
   await button(g, 'Confirm').click();
   await g.getByRole('button', { name: 'Track order' }).waitFor();
   await s.getByRole('link', { name: /^Stock/ }).click();

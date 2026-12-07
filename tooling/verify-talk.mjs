@@ -250,7 +250,7 @@ try {
     try { return JSON.parse(db.prepare('SELECT payload FROM mehmaan_demo WHERE id=?').get(key).payload).state; }
     finally { db.close(); }
   }
-  const finalWords = ['I want two water bottles', null, 'Yes, confirm.', 'What did I just order?'];
+  const finalWords = ['I want two 500 ml water bottles', null, 'Yes, confirm.', 'What did I just order?'];
   let autoUploads = 0;
   const autoSpoken = [];
   const serverTiming = [];
@@ -288,7 +288,7 @@ try {
   await utterance('I want', false);
   await automatic.waitForTimeout(4100);
   assert.equal(autoUploads, 0);
-  await utterance('I want two water bottles');
+  await utterance('I want two 500 ml water bottles');
   await automatic.evaluate(() => { window.talkAudio.staleCaptionEngine = window.talkAudio.captionEngine; });
   await autoActions.getByText('2 × Water bottle, ₹40. Confirm?', { exact: true }).waitFor();
   await automatic.waitForFunction(() => window.talkAudio.captures >= 2);
@@ -296,7 +296,7 @@ try {
     window.talkAudio.staleCaptionEngine?.onresult({ results: [Object.assign([{ transcript: 'Yes' }], { isFinal: true })] });
   });
   await utterance('Yes, but make it three');
-  await autoActions.getByText('3 × Water bottle, ₹60. Confirm?', { exact: true }).waitFor();
+  await autoActions.getByText('Updated to three 500 ml water bottles for ₹60. Shall I confirm?', { exact: true }).waitFor();
   await automatic.waitForFunction(() => window.talkAudio.captures >= 3);
   await utterance('Yes confirm', false);
   const ordered = autoActions.locator('.folio-receipt').filter({ hasText: 'Order confirmed' });
@@ -364,7 +364,7 @@ try {
     const replies = [];
     const approval = online ? 'Yes, confirm.' : 'Confirm it.';
     const interim = online ? 'yes confirm' : 'confirm it';
-    const finals = ['I want two water bottles', approval, method,
+    const finals = ['I want two 500 ml water bottles', approval, method,
       ...(!online ? ['Repeat that.', 'Yes, send two towels.', 'Confirm it.', 'Uh, no, thank you.'] : [])];
     await flow.route('**/api/stt', (route) => route.fulfill({ json: { transcript: finals.shift() } }));
     await flow.route('**/api/tts', (route) => {
@@ -384,7 +384,7 @@ try {
       const request = async (fields) => (await (await flow.request.post(base + '/api/pal', { data: {
         op: 'turn', turn: { turnId: crypto.randomUUID(), locale: 'en-IN', ...fields },
       } })).json()).result;
-      const seed = await request({ transcript: 'Send five water bottles' });
+      const seed = await request({ transcript: 'Send five 500 ml water bottles' });
       const orderedSeed = await request({ confirm: seed.pending.id });
       await request({ payment: { orderId: orderedSeed.paymentChoice.orderId, method: 'room' } });
       await guest.reload();
@@ -408,7 +408,7 @@ try {
     await guest.waitForFunction(() => window.talkAudio.played === 1);
     const stopped = await guest.evaluate(() => window.talkAudio.paused);
     if (!online) await button(guest, 'Stop speaking').waitFor({ state: 'hidden' });
-    await speak('I want two water bottles', 1);
+    await speak('I want two 500 ml water bottles', 1);
     if (online) await guest.waitForFunction((before) => window.talkAudio.paused > before, stopped);
     await panel.getByText('2 × Water bottle, ₹40. Confirm?', { exact: true }).waitFor();
     await speak(interim, 2, false);

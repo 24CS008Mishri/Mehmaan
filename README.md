@@ -63,7 +63,7 @@ docker compose up --build
 
 Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **1002**. It requires no login, API keys, or `.env` file.
 
-1. In **Guest**, choose **Type instead** and send `Two water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
+1. In **Guest**, choose **Type instead** and send `Two 500 ml water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
 2. In **Staff → Order Queue**, select the order, assign a robot, and choose **Confirm bin loaded** once the bin opens.
 3. In **Guest → My Fleet**, choose the order and select **Confirm items collected** when the robot arrives.
 4. In **Guest → Room bill**, choose **Pay cash at reception**. In **Staff → Cash confirmations**, choose **Confirm cash received**.

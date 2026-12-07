@@ -1,9 +1,14 @@
 import { normalize, spokenNumber } from '../voice/parse';
 import type { CatalogName } from '../inventory';
 
-export function guestWording(text: string) {
-  // A single known misrecognition at the request boundary. Leave prepositions elsewhere intact.
-  return text.replace(/^\s*((?:i\s+)?want|i(?:'d| would)\s+like)\s+to\s+(water bottles?)\s*[.!?]*$/iu, '$1 two $2');
+export function guestWording(text: string, catalog: readonly CatalogName[]) {
+  // Repair a quantity homophone only where the entire remainder is a catalog name.
+  const match = /^\s*((?:i\s+)?want|i(?:['’]d| would)\s+like)\s+to\s+(.+?)\s*[.!?]*$/iu.exec(text);
+  if (!match) return text;
+  const name = normalize(match[2]).replace(/s$/u, '');
+  const found = catalog.some((item) => [item.englishName, item.hindiName ?? '', ...item.aliases]
+    .some((alias) => normalize(alias).replace(/s$/u, '') === name));
+  return found ? `${match[1]} two ${match[2]}` : text;
 }
 
 export function quantityCorrection(text: string) {

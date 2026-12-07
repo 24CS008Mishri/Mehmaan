@@ -163,6 +163,8 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
     order.id === search.get('payment') && belongsToStay(state.billing, order, room));
   const paymentCharge = paymentOrder ? chargeForOrder(state.billing, paymentOrder.id) : undefined;
   const voiceCall = tab === 'voice' && liveCall;
+  const emergencyReports = staff && hotel ? state.escalations.filter(({ urgency, status }) =>
+    urgency === 'emergency' && status !== 'Resolved') : [];
   const paymentPanel = paymentCharge && <OrderPayment key={paymentCharge.id} charge={paymentCharge} room={room}
     inline={voiceCall} initialAttemptId={voicePayment?.orderId === paymentCharge.orderId ? voicePayment.attemptId : undefined}
     onClose={() => { setVoicePayment(undefined); setGuestContext('payment', ''); }} onBill={() => goGuest('bill')} />;
@@ -208,6 +210,11 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
           </header>
           {tab === 'voice' ? <h1 className="talk-sr">Talk to {assistant}</h1> : <div className="ops-section-head"><h1>{title}</h1></div>}
           {storageIssue && <p role="status">{storageIssue}</p>}
+          {emergencyReports.length > 0 && <section className="ops-panel" role="alert" aria-label="Open emergency reports">
+            <h2>Open emergency reports</h2>
+            <ul>{emergencyReports.map(({ id, room, englishTranslation, originalText }) =>
+              <li key={id}><strong>Room {room}</strong> · {englishTranslation || originalText}</li>)}</ul>
+          </section>}
           {!staff && draft && <OrderReview draft={draft} onCancel={() => setDraft(undefined)} onConfirm={confirmOrder} />}
           {notice && <p role="status">{notice}</p>}
           {!staff && tab === 'menu' && <GuestMenu room={room} onReview={reviewMenuOrder} />}
@@ -252,7 +259,9 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
           {tab === 'escalations' && <section className="ops-panel ops-table" aria-label="Escalations" tabIndex={0}>
             {state.escalations.length ? <table className="table">
               <thead><tr><th>Room</th><th>Guest request</th><th>Urgency</th><th>Status</th></tr></thead>
-              <tbody>{[...state.escalations.entries()].reverse().map(([index, row]) => <tr key={index}>
+              <tbody>{[...state.escalations.entries()].reverse().sort(([, a], [, b]) =>
+                Number(b.urgency === 'emergency' && b.status !== 'Resolved') - Number(a.urgency === 'emergency' && a.status !== 'Resolved'))
+                .map(([index, row]) => <tr key={index}>
                 <td>{row.room || 'Unknown'}{row.id && <small className="ops-order-id"> {row.id}</small>}</td>
                 <td style={{ overflowWrap: 'anywhere' }}>
                   <div>{row.originalText}</div>
@@ -260,8 +269,8 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
                     {row.englishTranslation || 'English translation unavailable'}
                   </small>}
                 </td>
-                <td><span className={row.urgency.toLowerCase() === 'high' ? 'tag tag-accent-2' : 'tag tag-neutral'}>
-                  {row.urgency.toLowerCase() === 'high' ? 'High' : 'Normal'}
+                <td><span className={['high', 'emergency'].includes(row.urgency.toLowerCase()) ? 'tag tag-accent-2' : 'tag tag-neutral'}>
+                  {row.urgency === 'emergency' ? 'Emergency' : row.urgency.toLowerCase() === 'high' ? 'High' : 'Normal'}
                 </span></td><td>
                   {row.status === 'Resolved' ? <span className="tag tag-neutral">Resolved</span> :
                     staff ? <button className="btn btn-secondary" onClick={() => apply({

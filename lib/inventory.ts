@@ -1,9 +1,14 @@
 import { menu } from '../workflows/guest-data/room-service-menu';
 import type { BillLine } from './billing';
+import { foodFactsSchema, type FoodFacts } from './food-facts';
 
 export type CatalogName = { id: string; englishName: string; hindiName?: string; aliases: readonly string[]; unit?: string };
-export type ItemDetails = CatalogName & { category: string; unit: string; pricePaise: number; lowStock: number };
+export type ItemDetails = CatalogName & { category: string; unit: string; pricePaise: number; lowStock: number; foodFacts?: FoodFacts | null };
 export type InventoryItem = ItemDetails & {
+  volumeMl?: number;
+  temperature?: 'hot' | 'cold';
+  recommendationRank?: number;
+  pricePending?: true;
   quantity: number; availability: 'active' | 'paused' | 'archived'; revision: number;
 };
 export type Activity = {
@@ -44,8 +49,12 @@ export function seedInventory(stock: Readonly<Record<string, number>> = {}): Inv
   return { items: Object.fromEntries(menu.map((item) => [item.id, {
     id: item.id, englishName: item.englishName, hindiName: item.hindiName,
     aliases: [...item.aliases, ...(extraAliases[item.id] ?? [])], category: item.category,
-    unit: item.id === 'water-bottle' ? 'bottle' : item.category === 'Beverage' ? 'cup' : item.category === 'Meal' ? 'plate' : 'piece',
-    pricePaise: parsePrice(item.price.slice(1))!, quantity: stock[item.id] ?? item.stock, lowStock: 5,
+    unit: item.unit ?? (item.category === 'Beverage' ? 'cup' : item.category === 'Meal' ? 'plate' : 'piece'),
+    ...(item.volumeMl && { volumeMl: item.volumeMl }),
+    ...(item.temperature && { temperature: item.temperature }),
+    ...(item.recommendationRank !== undefined && { recommendationRank: item.recommendationRank }),
+    pricePaise: item.price === null ? 0 : parsePrice(item.price.slice(1))!,
+    ...(item.price === null && { pricePending: true }), quantity: stock[item.id] ?? item.stock, lowStock: 5,
     availability: 'active', revision: 0,
   }])), activity: [] };
 }
@@ -58,9 +67,12 @@ export function inventoryFor(state: { inventory?: Inventory; stock?: Readonly<Re
 
 export function orderCatalog(inventory: Inventory) {
   // Keep unavailable names recognizable so they cannot fall through to a similar item.
-  return Object.values(inventory.items).map((item) => item.id === 'water-bottle'
-    ? { ...item, aliases: [...new Set([...item.aliases, 'પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें'])] }
-    : item);
+  return Object.values(inventory.items).map((item) => {
+    const configured = defaults.items[item.id];
+    const aliases = item.id === 'water-bottle' ? [...new Set([...item.aliases, 'પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें'])] : item.aliases;
+    return { ...item, aliases, temperature: item.temperature ?? configured?.temperature,
+      recommendationRank: item.recommendationRank ?? configured?.recommendationRank, volumeMl: item.volumeMl ?? configured?.volumeMl };
+  });
 }
 
 export function adjustedQuantity(quantity: number, movement?: Movement) {
@@ -73,7 +85,8 @@ function validDetails(item: ItemDetails) {
   return /^[a-z0-9-]{1,80}$/u.test(item.id) && !['constructor', 'prototype'].includes(item.id) &&
     [item.englishName, item.category, item.unit].every((value) => value.trim().length > 0 && value.length <= 80) &&
     isWhole(item.pricePaise) && isWhole(item.lowStock) && item.aliases.length <= 20 &&
-    item.aliases.every((alias) => alias.trim().length > 0 && alias.length <= 80);
+    item.aliases.every((alias) => alias.trim().length > 0 && alias.length <= 80) &&
+    (item.foodFacts == null || foodFactsSchema.safeParse(item.foodFacts).success);
 }
 
 export function canDeleteItem(inventory: Inventory, id: string, orderedIds: ReadonlySet<string>) {
@@ -120,12 +133,14 @@ export function updateInventory(inventory: Inventory, action: InventoryAction, o
   const entry = { itemId: id, before: item.quantity, after: quantity, change: quantity - item.quantity, source, at: action.at };
   const activity = [...inventory.activity];
   if (movement) activity.push({ ...entry, id: `${id}:${revision}:stock`, kind: movement.kind, reason });
-  if (price !== item.pricePaise) activity.push({
+  const priceConfigured = action.kind === 'edit' ? price !== item.pricePaise : action.pricePaise !== undefined;
+  if (price !== item.pricePaise || (priceConfigured && item.pricePending)) activity.push({
     ...entry, before: quantity, change: 0, id: `${id}:${revision}:price`, kind: 'price', oldPrice: item.pricePaise, newPrice: price,
   });
-  if (action.kind === 'adjust' && !movement && price === item.pricePaise) return inventory;
+  if (action.kind === 'adjust' && !movement && price === item.pricePaise && !(priceConfigured && item.pricePending)) return inventory;
   const updated: InventoryItem = {
     ...item, ...(action.kind === 'edit' ? action.item : {}), quantity, pricePaise: price, revision,
+    ...(priceConfigured && { pricePending: undefined }),
   };
   return { items: { ...inventory.items, [id]: updated }, activity };
 }
@@ -137,7 +152,7 @@ export function orderLines(inventory: Inventory, items: readonly string[]): Bill
   const lines: BillLine[] = [];
   for (const [id, quantity] of counts) {
     const item = inventory.items[id];
-    if (item?.availability !== 'active' || item.quantity < quantity) return;
+    if (item?.availability !== 'active' || item.pricePending || item.quantity < quantity) return;
     lines.push({ itemId: id, name: item.englishName, quantity, unitPaise: item.pricePaise });
   }
   return lines;

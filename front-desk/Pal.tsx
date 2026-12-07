@@ -12,6 +12,7 @@ import TavusVideo from './TavusVideo';
 import LiveCall from './LiveCall';
 import { isVoiceLocale, languageNames, speechVoice, tavusLanguage, voiceLocales } from '../lib/voice/languages';
 import type { VoiceEvidence } from './turn-end';
+import { emergencyGuidance, guestEmergency } from '../lib/pal/guest-emergency';
 
 export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, stock = false }: {
   stock?: boolean;
@@ -232,7 +233,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     }
     suppressResume.current = false;
     setBusy(true);
-    setNotice('');
+    const text = original?.transcript ?? input.transcript;
+    const emergency = actor?.role === 'guest' && text && guestEmergency(text);
+    const safetyGuidance = emergency ? emergencyGuidance[emergency] : '';
+    setNotice(safetyGuidance);
     setAudioIssue('');
     const requestStarted = performance.now();
     if (evidence?.speechEndedAt !== undefined && evidence.submittedAt !== undefined) {
@@ -255,10 +259,12 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       const reply = await request({ op: 'turn', turn: command, ...(video && { video: true }) }, actor?.id, controller.signal);
       if (!mounted.current || controller.signal.aborted) return;
       if (!reply.result) {
-        setNotice(reply.error ?? 'The reply could not be loaded. Retry to check the original instruction.');
-        if (!welcomeCapture.current) resumeListening();
+        setNotice(safetyGuidance ? `${safetyGuidance} The app could not verify that an urgent report was saved.` :
+          reply.error ?? 'The reply could not be loaded. Retry to check the original instruction.');
+        if (!emergency && !welcomeCapture.current) resumeListening();
         return;
       }
+      if (emergency) setNotice('');
       setRetry(undefined);
       const result = reply.result;
       const readyAt = performance.now();
@@ -400,6 +406,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
           Pay {formatINR(payment.amountPaise)} online
         </button>
         <button disabled={busy || remoteSpeaking} onClick={() => callAction({ payment: { orderId: payment.orderId, method: 'room' } })}>Add to room bill</button>
+        {payment.cash && <button disabled={busy || remoteSpeaking} onClick={() => callAction({ payment: { orderId: payment.orderId, method: 'cash' } })}>Cash at reception</button>}
       </div>
     </>;
     else if (answer && (summary || receipt || answer.status === 'missing' || answer.status === 'failed' || answer.status === 'cancelled')) card = <>
@@ -527,6 +534,20 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         (!answer.speechLocale || Boolean(speechVoice(answer.speechLocale)) || englishAudio) && <button className="talk-quiet" type="button"
           disabled={listening} onClick={() => playReply(answer)}>Replay reply</button>}
       {answer?.detail && <p className="talk-transcript">{answer.detail}</p>}
+      {!isStaff && !worker && !busy && answer?.pending && answer.actionSummary && <section className="folio-receipt" aria-label="Order preview">
+        <h3>{answer.actionSummary.title}</h3>
+        <dl>{answer.actionSummary.fields.map(({ label, value }, index) => <div key={label + index}>
+          <dt>{label}</dt><dd>{value}</dd>
+        </div>)}</dl>
+      </section>}
+      {!isStaff && !worker && !busy && answer?.status === 'completed' && answer.actionSummary?.title === 'Room bill updated' &&
+        <section className="folio-receipt" aria-label="Room bill updated">
+          <small>Mehmaan · Room {actor?.room}</small>
+          <h3>{answer.actionSummary.title}</h3>
+          <dl>{answer.actionSummary.fields.map(({ label, value }) => <div key={label}>
+            <dt>{label}</dt><dd>{value}</dd>
+          </div>)}</dl>
+        </section>}
       {answer?.pending && <div className="folio-choices">
         <button type="button" className="btn folio-primary" disabled={busy}
           onClick={() => void send({ confirm: answer.pending!.id })}>Confirm</button>
@@ -541,6 +562,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
           onClick={() => { endConversation(); void send({ payment: { orderId: payment.orderId, method: 'room' } }); }}>
           Add to room bill
         </button>
+        {payment.cash && <button type="button" className="btn folio-secondary" disabled={busy}
+          onClick={() => { endConversation(); void send({ payment: { orderId: payment.orderId, method: 'cash' } }); }}>
+          Cash at reception
+        </button>}
       </div>}
       {answer?.link && <button className="folio-link" type="button"
         onClick={() => onNavigate(answer.link!.tab, answer.link)}>{answer.link.label}</button>}

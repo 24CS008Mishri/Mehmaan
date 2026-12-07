@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { replyLocales } from '../voice/languages';
 import { workerUsername } from './worker-accounts';
+import { foodFactsSchema } from '../food-facts';
 
 export const key = z.string().regex(/^[a-zA-Z0-9-]{1,100}$/);
 const text = z.string().trim().min(1).max(500);
@@ -27,6 +28,7 @@ const line = z.object({ itemId: key, name: short, quantity: whole, unitPaise: wh
 const item = z.object({
   id: key, englishName: short, hindiName: short.optional(), aliases: z.array(short).max(20),
   category: short, unit: short, pricePaise: whole, lowStock: whole,
+  foodFacts: foodFactsSchema.nullable().optional(),
 });
 const inventory = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), item, quantity: whole, at: time, source: z.literal('Staff voice').optional() }),
@@ -60,7 +62,7 @@ export const storeAction = z.discriminatedUnion('type', [
     items: z.array(key).min(1).max(250), total: z.number(), phase: z.string(), eta: z.string(), createdAt: time }), expectedLines: z.array(line).max(100).optional() }),
   z.object({ type: z.literal('ADD_ESCALATION'), escalation: z.object({
     room: z.union([room, z.literal('')]), originalText: text, englishTranslation: z.string().max(1000),
-    urgency: z.string().max(20), status: z.literal('Open'), createdAt: time,
+    urgency: z.string().max(20).refine((value) => value.trim().toLowerCase() !== 'emergency'), status: z.literal('Open'), createdAt: time,
   }) }),
   z.object({ type: z.literal('UPDATE_ESCALATION'), index: whole, changes: z.object({
     status: z.literal('Resolved').optional(), englishTranslation: z.string().max(1000).optional(),
@@ -78,7 +80,7 @@ const turn = z.object({
   turnId: key, locale: z.enum(replyLocales),
   transcript: text.optional(), alternativeTranscript: text.optional(), confirm: key.optional(), cancel: z.literal(true).optional(), recap: z.literal(true).optional(),
   welcome: z.literal(true).optional(), newConversation: z.literal(true).optional(),
-  payment: z.object({ orderId: key, method: z.enum(['online', 'room']) }).optional(), paymentComplete: key.optional(),
+  payment: z.object({ orderId: key, method: z.enum(['online', 'room', 'cash']) }).optional(), paymentComplete: key.optional(),
 }).refine((body) => (!body.newConversation || body.welcome) &&
   [body.transcript, body.confirm, body.cancel, body.recap, body.welcome, body.payment, body.paymentComplete].filter(Boolean).length === 1);
 export const requestBody = z.discriminatedUnion('op', [

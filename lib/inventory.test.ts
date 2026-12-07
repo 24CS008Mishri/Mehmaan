@@ -112,6 +112,6 @@ test('voice distinguishes receipts, corrections and damage and asks about duplic
   expect(inventoryCommand('Set coffee stock to 12', inventory))
     .toMatchObject({ ids: ['coffee'], plan: { movement: { kind: 'correct', quantity: 12 } } });
   expect(inventoryCommand('Record two damaged water bottles', inventory))
-    .toMatchObject({ ids: ['water-bottle'], plan: { movement: { kind: 'wastage', quantity: 2 }, reason: 'Damaged stock' } });
+    .toMatchObject({ ids: ['water-bottle', 'water-bottle-1l'], plan: { movement: { kind: 'wastage', quantity: 2 }, reason: 'Damaged stock' } });
   expect(inventoryCommand('Which items are running low?', inventory)?.kind).toBe('read');
 });

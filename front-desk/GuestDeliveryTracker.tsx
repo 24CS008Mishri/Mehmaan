@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { acceptsGuestFrame, deliveryScope, guestOrders, guestOrderStatus } from '../lib/guest-tracking';
 import { displayOrderItems } from '../lib/order-details';
+import { guestCollectionRecorded } from '../lib/guest-order-policy';
 import { needsRecovery, orderPhase, useStore, type Order } from '../lib/store';
 import routes from '../public/hotel-world/room-routes.json';
 import LiveRobotViewport from './LiveRobotViewport';
@@ -14,8 +15,8 @@ const deliverySteps = ['Order received', 'Preparing', 'In transit', 'At room', '
 function DeliveryJourney({ order }: { order: Order }) {
   const phase = orderPhase(order.phase);
   if (phase === 'CANCELLED' || needsRecovery(order)) return null;
-  const step = order.collected || ['DONE', 'RETURNING', 'PARKING'].includes(phase) ? 4 :
-    phase === 'ARRIVED' ? 3 : phase === 'EN_ROUTE' ? 2 : phase === 'COLLECTING' ? 1 : 0;
+  const step = guestCollectionRecorded(order) ? 4 :
+    ['ARRIVED', 'DONE', 'RETURNING', 'PARKING'].includes(phase) ? 3 : phase === 'EN_ROUTE' ? 2 : phase === 'COLLECTING' ? 1 : 0;
   return <ol className="guest-delivery-steps" aria-label="Delivery progress">
     {deliverySteps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
       className={index < step ? 'guest-step-complete' : undefined}>{label}</li>)}

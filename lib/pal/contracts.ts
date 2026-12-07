@@ -6,11 +6,12 @@ import type { GuestEmailStatus } from './guest-mail-outbox';
 export type AssistantActor = { id: string; role: 'guest' | 'staff'; room?: string; stayId?: string };
 export type Actor = AssistantActor | { id: string; role: 'worker'; workerId: string };
 export const assistantName = (role?: Actor['role']) => role === 'worker' ? 'Worker Assistant' : role === 'staff' ? 'MAYA' : 'VAANI';
+export type GuestPaymentMethod = 'online' | 'room' | 'cash';
 export type Turn = {
   turnId: string; locale: ReplyLocale;
   transcript?: string; alternativeTranscript?: string; confirm?: string; cancel?: boolean; recap?: boolean; welcome?: true;
   newConversation?: true;
-  payment?: { orderId: string; method: 'online' | 'room' };
+  payment?: { orderId: string; method: GuestPaymentMethod };
   paymentComplete?: string;
 };
 export type ActionReceipt = { reference: string; title: string; detail: string; tab: string; itemId?: string };
@@ -21,7 +22,7 @@ export type TurnResult = {
   englishSpeech?: string;
   detail?: string;
   actionSummary?: ActionSummary;
-  paymentChoice?: { orderId: string; amountPaise: number };
+  paymentChoice?: { orderId: string; amountPaise: number; cash?: true };
   onlinePayment?: { orderId: string; attemptId: string };
   endConversation?: true;
   repeated?: true;

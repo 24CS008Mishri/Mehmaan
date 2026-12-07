@@ -1,5 +1,7 @@
 'use client';
 
+import FoodFactsFields, { readFoodFacts } from './FoodFactsFields';
+
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatINR } from '../lib/billing';
@@ -47,10 +49,16 @@ function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: strin
       setError('Enter a valid price and whole-unit quantities.');
       return;
     }
+    const foodFacts = readFoodFacts(data);
+    if (foodFacts === undefined) {
+      setError('Enter a verified source and review date for the food information.');
+      return;
+    }
     const details: ItemDetails = {
       id, englishName: text('name'), category: text('category'),
       hindiName: item?.hindiName, unit: text('unit'), pricePaise, lowStock,
       aliases: text('aliases').split(',').map((entry) => entry.trim()).filter(Boolean),
+      foodFacts,
     };
     const action = item ? { kind: 'edit' as const, item: details, revision: item.revision, at: now() } :
       { kind: 'create' as const, item: details, quantity, at: now() };
@@ -71,6 +79,7 @@ function ItemForm({ item, onSaved }: { item?: InventoryItem; onSaved: (id: strin
     <label className="field">Spoken aliases <small>Separate aliases with commas.</small>
       <input className="input" name="aliases" defaultValue={item?.aliases.join(', ')} />
     </label>
+    <FoodFactsFields facts={item?.foodFacts} />
     {error && <p role="alert">{error}</p>}
     <button type="submit" className="btn folio-primary">{item ? 'Save details' : 'Create item'}</button>
   </form>;
@@ -141,7 +150,7 @@ function ItemDrawer({ item, receiving, onClose }: { item: InventoryItem; receivi
     }
   }
   return <div className="folio-flow">
-    <header><h2>{item.englishName}</h2><p>{item.category} · {item.unit} · {formatINR(item.pricePaise)}</p></header>
+    <header><h2>{item.englishName}</h2><p>{item.category} · {item.unit} · {item.pricePending ? 'Price not set' : formatINR(item.pricePaise)}</p></header>
     <div className="inventory-drawer-summary">
       <strong key={item.quantity} className="inventory-number">{qty(item.quantity, item.unit)} on hand</strong><Availability item={item} />
     </div>
@@ -350,7 +359,7 @@ export default function InventoryOperations({ voice, openItem }: { voice: ReactN
       {notice && <p role="status">{notice}</p>}
       {visible.length ? <ul className="folio-ledger inventory-list">{visible.map((entry) => <li key={entry.id}>
         <div className="inventory-name"><strong>{entry.englishName}</strong><small>{entry.category}</small></div>
-        <span className="inventory-price">{formatINR(entry.pricePaise)}</span>
+        <span className="inventory-price">{entry.pricePending ? 'Price not set' : formatINR(entry.pricePaise)}</span>
         <span className="inventory-number">{qty(entry.quantity, entry.unit)}</span>
         <Availability item={entry} />
         <button type="button" className="btn folio-secondary" aria-label={`Manage ${entry.englishName}`}

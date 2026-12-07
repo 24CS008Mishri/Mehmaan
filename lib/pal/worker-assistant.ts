@@ -52,7 +52,8 @@ function answer({ workerId, requests, fleet: robots }: Context, text: string): T
   if (/\b(?:need(?:s)? attention|issues?|problems?|interrupted|recovery|missing items|stuck|urgent)\b|दिक्कत|समस्या|તકલીફ|અટક/u.test(clean)) {
     const flagged = scope.filter(workerRequestNeedsAttention);
     if (!flagged.length) return reply('No matching requests need attention.', fleet);
-    const details = flagged.slice(0, 4).map((row) => `Room ${row.room}: ${row.type === 'service' ? 'urgent service request' :
+    const details = flagged.slice(0, 4).map((row) => `Room ${row.room}: ${row.type === 'service' ?
+      row.urgency === 'emergency' ? 'emergency report' : 'urgent service request' :
       row.delivery?.interrupted ? 'interrupted delivery' : row.issue ? 'missing items' : 'robot route needed'}.`);
     return reply(`${flagged.length} ${flagged.length === 1 ? 'request needs' : 'requests need'} attention. ${details.join(' ')}`,
       flagged.some((row) => row.type === 'order' && row.delivery?.interrupted) ? fleet : queue);

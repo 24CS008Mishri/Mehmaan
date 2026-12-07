@@ -26,7 +26,9 @@ function timeWaiting(createdAt: string, now: number) {
 }
 
 function description(row: WorkerRequest) {
-  return row.type === 'order' ? row.items.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ') : row.description;
+  if (row.type === 'service') return row.relatedOrderId ? `${row.description} · Order ${row.relatedOrderId.slice(0, 8)}` : row.description;
+  const items = row.items.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ');
+  return row.preferences?.length ? `${items} · Preferences: ${row.preferences.map(({ text }) => text).join(', ')}` : items;
 }
 
 export default function WorkerDashboard({ workerId, fleet }: { workerId: string; fleet: ReturnType<typeof useFleet> }) {
@@ -158,7 +160,7 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
               {tab === 'queue' && <th>Action</th>}</tr></thead>
             <tbody>{rows.map((row) => <tr key={`${row.type}:${row.id}`} id={requestAnchor(row.id)} tabIndex={-1}>
               <td>{row.room}</td><td>{description(row)}{row.type === 'service' && workerRequestNeedsAttention(row) &&
-                <> <span className="tag tag-accent-2">High urgency</span></>}
+                <> <span className="tag tag-accent-2">{row.urgency === 'emergency' ? 'Emergency' : 'High urgency'}</span></>}
                 <small className="ops-order-id text-muted ops-record-meta">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></td>
               {tab === 'queue' && <td>{timeWaiting(row.createdAt, now)}</td>}
               <td><span className={`tag ${workerRequestNeedsAttention(row) && row.status !== 'Completed' ? 'tag-accent-2' :

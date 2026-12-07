@@ -8,18 +8,32 @@ import { createDemoState, restoreOrders, type StoreAction, type StoreState } fro
 import type { CreationQuestion } from '../voice/inventory-command';
 import type { ActionReceipt, Actor, TurnResult } from './contracts';
 import type { GuestEmailJob } from './guest-mail-outbox';
+import type { CheckoutInquiry } from './guest-information';
+import type { DraftOrderLine } from './guest-order';
+import type { GuestBudget, GuestOffer } from './guest-recommendations';
+import type { OrderCondition } from './guest-dietary';
+import type { FoodAllergen } from '../food-facts';
+import type { GuestLifecycleFocus } from './guest-order-lifecycle';
+import type { PaymentOptions } from './guest-payment';
 
 export type Pending = {
   id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
-  fingerprint?: string; expiresAt: number; clarification?: CreationQuestion; intent?: string; cashSnapshot?: string[];
+  fingerprint?: string; expiresAt: number; clarification?: CreationQuestion; intent?: string; cashSnapshot?: string[]; blocked?: string;
+  budget?: GuestBudget;
+  orderCondition?: OrderCondition;
+  guestOrderVersions?: Record<string, string>;
 };
 export type Conversation = {
   pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
-  paymentOrderId?: string; greeted?: boolean; offeredHelp?: boolean;
-  paymentOptions?: { choices: { orderId: string; amountPaise: number }[]; method?: 'online' | 'room'; expiresAt: number };
+  paymentOrderId?: string; lastOrderPaymentId?: string; greeted?: boolean; offeredHelp?: boolean;
+  checkoutInquiry?: CheckoutInquiry;
+  paymentOptions?: PaymentOptions;
   dispatchDraft?: { room?: string; robot?: number; orderId?: string; choices?: string[]; expiresAt: number };
   queueFocus?: { room?: string; choices: string[]; expiresAt: number };
-  orderChoice?: { ids: string[]; quantity: number; expiresAt: number };
+  orderChoice?: { ids: string[]; quantity: number; expiresAt: number; draft?: DraftOrderLine[]; index?: number; condition?: OrderCondition };
+  guestOffer?: GuestOffer & { expiresAt: number };
+  allergyContext?: { allergens: FoodAllergen[]; expiresAt: number };
+  guestOrderFocus?: GuestLifecycleFocus;
   lastConfirmed?: { id: string; result: TurnResult }; turns: Record<string, TurnResult>;
 };
 export type PalSession = { id: string; expiresAt: number; echoed: string[]; welcomeTurnId?: string };

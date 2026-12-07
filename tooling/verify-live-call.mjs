@@ -149,8 +149,8 @@ try {
   browser = await chromium.launch({ executablePath: chrome, headless: true });
   for (const mobile of [false, true]) {
     const screen = mobile ? 'mobile' : 'desktop';
-    const guest = await open('guest', mobile, ['Two water bottles.', 'Yes, confirm.',
-      ...(!mobile ? ['Add it to my room bill.', 'Two water bottles.', 'Yes, confirm.'] : []), 'Pay online.']);
+    const guest = await open('guest', mobile, ['Two 500 ml water bottles.', 'Yes, confirm.',
+      ...(!mobile ? ['Add it to my room bill.', 'Two 500 ml water bottles.', 'Yes, confirm.'] : []), 'Pay online.']);
     const count = async () => (await (await guest.ctx.request.get(base + '/api/pal')).json()).state.orders.length;
     const initial = await count();
     if (!mobile) {
@@ -159,7 +159,7 @@ try {
       assert.equal(await count(), initial);
       assert.equal(await guest.card.count(), 0);
     }
-    await guest.speak('Two water bottles.', 1);
+    await guest.speak('Two 500 ml water bottles.', 1);
     await guest.card.getByRole('heading', { name: 'Review your order' }).waitFor();
     await guest.card.getByText('2 × ₹20', { exact: true }).waitFor();
     await guest.speak('Yes, confirm', 2, false);
@@ -173,7 +173,7 @@ try {
       const { state } = await (await guest.ctx.request.get(base + '/api/pal')).json();
       assert.equal(Object.values(state.billing.charges).filter(({ status, amountPaise }) => status === 'room' && amountPaise === 4000).length, 1);
       await guest.card.getByText('Outstanding balance', { exact: true }).waitFor();
-      await guest.speak('Two water bottles.', 4);
+      await guest.speak('Two 500 ml water bottles.', 4);
       await guest.card.getByRole('heading', { name: 'Review your order' }).waitFor();
       await guest.speak('Yes, confirm.', 5);
       await guest.card.getByRole('heading', { name: 'Choose how to pay' }).waitFor();

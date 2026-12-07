@@ -37,6 +37,7 @@ export interface Order {
   stayId?: string;
   stayRoom?: string;
   lines?: BillLine[];
+  preferences?: { itemId: string; text: string }[];
   loadedBy?: string;
   handedOverBy?: string;
   claimedBy?: string;
@@ -44,6 +45,8 @@ export interface Order {
 }
 
 export interface Escalation {
+  emergency?: import('./pal/guest-emergency').EmergencyKind;
+  fulfillment?: FulfillmentReport;
   id?: string;
   stayId?: string;
   originalText: string;
@@ -54,6 +57,9 @@ export interface Escalation {
   createdAt: string;
   claimedBy?: string;
 }
+
+export type FulfillmentReport = { kind: 'missing-items' | 'wrong-items' | 'damaged-items' | 'incomplete-delivery' | 'delivery-delay';
+  orderId: string; itemId?: string; expected?: number; received?: number };
 
 export type Stock = Record<string, number>;
 
@@ -236,7 +242,8 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       const revised = amendOrderStock(inventoryFor(state), order.id, action.at, order.items, action.items);
       if (!revised || !sameLines(revised.lines, action.expectedLines) || !isWhole(lineTotal(revised.lines)) ||
           order.lines && sameLines(revised.lines, order.lines)) return state;
-      const updated = { ...order, items: action.items, lines: revised.lines, total: lineTotal(revised.lines) / 100 };
+      const updated = { ...order, items: action.items, lines: revised.lines, total: lineTotal(revised.lines) / 100,
+        ...(order.preferences && { preferences: order.preferences.filter(({ itemId }) => action.items.includes(itemId)) }) };
       const billing = voidUnpaidCharge(state.billing, order.id)!;
       if (!updated.total) delete billing.charges[charge.id];
       return {

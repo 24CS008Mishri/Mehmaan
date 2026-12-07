@@ -6,6 +6,7 @@ import type { Actor } from './contracts';
 import type { Session, RecordState } from './database';
 import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
 import { workerAccounts } from './worker-accounts';
+import { guestAmendmentBlock, guestCancellationBlock } from '../guest-order-policy';
 
 export const mode = () => process.env.PAL_MODE?.trim() === 'live' ? 'live' : 'demo';
 export const SESSION_COOKIE = 'mehmaan_pal';
@@ -47,7 +48,7 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
     stock: {},
     inventory: { activity: [], items: Object.fromEntries(Object.values(inventoryFor(state).items)
       .filter(({ availability }) => availability === 'active')
-      .map((item) => [item.id, { ...item, quantity: item.quantity > 0 ? 99 : 0, revision: 0 }])) },
+      .map((item) => [item.id, { ...item, foodFacts: undefined, quantity: item.quantity > 0 ? 99 : 0, revision: 0 }])) },
     orders: state.orders.filter((order) => belongsToStay(billing, order, room)).map((order) => ({
       ...order, claimedBy: undefined, fulfillmentIssue: undefined, loadedBy: undefined, handedOverBy: undefined,
       assignment: order.assignment && { ...order.assignment, owner: undefined, loadedBy: undefined, scene: undefined,
@@ -67,6 +68,8 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
   if (actor.role === 'worker') return state;
   if (isReception(actor) && action.type !== 'BILLING' && action.type !== 'INVENTORY') return state;
   const guest = actor.role === 'guest';
+  if (guest && (!actor.room || currentStay(state.billing, actor.room).id !== actor.stayId ||
+      currentStay(state.billing, actor.room).checkedOutAt)) return state;
   const order = 'id' in action ? state.orders.find((order) => order.id === action.id) : undefined;
   const owns = Boolean(order && actor.room && belongsToStay(state.billing, order, actor.room));
   switch (action.type) {
@@ -74,12 +77,20 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       if (guest && (action.order.room !== actor.room ||
           (action.order.stayId && action.order.stayId !== actor.stayId))) return state;
       return storeReducer(state, { ...action, order: { ...action.order, createdAt: now } });
-    case 'ADD_ESCALATION':
+    case 'ADD_ESCALATION': {
       if (guest && action.escalation.room !== actor.room) return state;
+      const report = action.escalation.fulfillment;
+      if (report) {
+        const related = state.orders.find(({ id }) => id === report.orderId);
+        if (!related || guest && (!actor.room || !belongsToStay(state.billing, related, actor.room)) ||
+            state.escalations.some(({ status, fulfillment }) => status !== 'Resolved' && fulfillment?.orderId === report.orderId &&
+              fulfillment.kind === report.kind && fulfillment.itemId === report.itemId)) return state;
+      }
       return storeReducer(state, { ...action, escalation: {
         ...action.escalation, createdAt: now, id: id(),
         stayId: guest ? actor.stayId : undefined,
       } });
+    }
     case 'BILLING': {
       const bill = action.action;
       const attempt = 'id' in bill ? state.billing?.attempts[bill.id] : undefined;
@@ -97,10 +108,10 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       return hotelAccess() && bill.kind === 'checkout' && updated !== state ? holdStayDeliveries(updated, bill.stayId) : updated;
     }
     case 'CANCEL_ORDER':
-      return guest && (!owns || hotelAccess() && order?.assignment?.handedOverBy) ? state :
+      return guest && (!order || !owns || guestCancellationBlock(order, state.billing)) ? state :
         storeReducer(state, { ...action, at: now });
     case 'AMEND_ORDER':
-      return guest && !owns ? state : storeReducer(state, { ...action, at: now });
+      return guest && (!order || !owns || guestAmendmentBlock(order, state.billing)) ? state : storeReducer(state, { ...action, at: now });
     case 'CHANGE_ROOM':
       return guest ? state : storeReducer(state, action);
     case 'CONFIRM_HANDOVER':

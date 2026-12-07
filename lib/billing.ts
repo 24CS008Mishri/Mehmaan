@@ -57,6 +57,13 @@ export function stayCharges(billing: Billing | undefined, stayId: string) {
 export const chargeTotal = (charges: readonly Charge[]) => charges.reduce((sum, charge) => sum + charge.amountPaise, 0);
 export const outstanding = (charges: readonly Charge[]) => chargeTotal(charges.filter(({ status }) => status === 'room'));
 
+export function checkoutRequirements(billing: Billing | undefined, stayId: string) {
+  const charges = stayCharges(billing, stayId);
+  const choices = charges.filter(({ status }) => status === 'choice');
+  const roomCharges = charges.filter(({ status }) => status === 'room');
+  return { choices, roomCharges, balancePaise: chargeTotal(roomCharges), ready: !choices.length && !roomCharges.length };
+}
+
 export function addOrderCharge(billing: Billing | undefined, order: { id: string; stayId: string; createdAt: string }, lines: BillLine[]) {
   const amountPaise = lines.reduce((sum, line) => sum + line.unitPaise * line.quantity, 0);
   if (!amountPaise) return billing;
@@ -96,7 +103,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
     case 'start-attempt': {
       const stay = currentStay(ledger, action.room);
       if ((!validRoom(action.room) && !Object.hasOwn(ledger.stays, action.room)) || stay.id !== action.stayId || stay.checkedOutAt || Object.hasOwn(ledger.attempts, action.id) ||
-          (action.orderId && action.method !== 'online')) return previous;
+          (action.orderId !== undefined && !action.orderId)) return previous;
       const purpose = action.orderId ? 'order' : 'folio';
       const eligible = stayCharges(ledger, stay.id).filter((charge) => purpose === 'order'
         ? charge.status === 'choice' && charge.orderId === action.orderId : charge.status === 'room');
@@ -146,7 +153,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
           stays: { ...ledger.stays, [stay.room]: { id: action.id, room: stay.room, openedAt: action.now, guestEmail: action.guestEmail } },
         };
       }
-      if (stay.checkedOutAt || stayCharges(ledger, stay.id).some(({ status }) => status === 'choice' || status === 'room')) return previous;
+      if (stay.checkedOutAt || !checkoutRequirements(ledger, stay.id).ready) return previous;
       return { ...ledger, stays: { ...ledger.stays, [stay.room]: { ...stay, checkedOutAt: action.now } } };
     }
   }

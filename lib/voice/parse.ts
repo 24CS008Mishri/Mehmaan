@@ -221,6 +221,13 @@ export function interpretUtterance(text: string, catalog: readonly CatalogName[]
   for (let index = 0; index < tokens.length; index++) {
     const match = roomAt(tokens, index);
     if (!match) continue;
+    const labeledRoom = roomLabel.test(tokens[index - 1]) ||
+      numberLabel.test(tokens[index - 1]) && roomLabel.test(tokens[index - 2]);
+    const next = tokens[match.end] ?? '';
+    if (!labeledRoom && /^(?:ml|millilit(?:er|re)s?|l|lit(?:er|re)s?|am|pm|kg|grams?)$/u.test(next)) {
+      index = match.end - 1;
+      continue;
+    }
     rooms.push(match);
     words.fill('', match.start, match.end);
     if (roomLabel.test(tokens[match.start - 1])) words[match.start - 1] = '';

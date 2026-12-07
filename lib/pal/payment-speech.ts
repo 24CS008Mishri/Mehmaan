@@ -13,7 +13,7 @@ export const resumePayment = /^(?:please )?(?:resume (?:my |the )?payment|contin
 export const pausePayment = /^(?:please )?(?:(?:pause|cancel|stop) (?:my |the )?payment|(?:dont|do not) pay(?: yet)?)$/u;
 
 export function paymentOption(text: string) {
-  const token = /^(?:(?:the|option|order|number|विकल्प|क्रमांक|વિકલ્પ|નંબર) )?([^ ]+)(?: one| वाला| વાળો)?(?: please)?$/u.exec(normalize(text))?.[1];
+  const token = /^(?:(?:the|option|order|number|विकल्प|क्रमांक|વિકલ્પ|નંબર) )?([^ ]+)(?: one| option| order| वाला| વાળો)?(?: please)?$/u.exec(normalize(text))?.[1];
   if (!token) return;
   const ordinals: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5,
     pehla: 1, dusra: 2, पहला: 1, दूसरा: 2, પહેલો: 1, બીજો: 2 };
