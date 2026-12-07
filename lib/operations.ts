@@ -56,6 +56,7 @@ export interface Escalation {
   status: string;
   createdAt: string;
   claimedBy?: string;
+  resolution?: { note: string; resolvedBy: string; resolvedAt: string };
 }
 
 export type FulfillmentReport = { kind: 'missing-items' | 'wrong-items' | 'damaged-items' | 'incomplete-delivery' | 'delivery-delay';
@@ -80,7 +81,7 @@ export type StoreAction =
   | { type: 'CONFIRM_LOAD' | 'RELEASE_ORDER' | 'INTERRUPT_MISSION' | 'CONFIRM_HANDOVER'; id: string; missionId: string; actor?: string }
   | { type: 'SYNC_MISSION'; id: string; missionId: string; robotId: string; phase: Phase; progress: number; atDesk: boolean; binOpen: boolean; collected?: boolean;
     position?: Assignment['position']; scene?: SimulatorPose }
-  | { type: 'RECOVER_ORDER'; id: string; delivered?: boolean }
+  | { type: 'RECOVER_ORDER'; id: string; missionId?: string; delivered?: boolean }
   | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }

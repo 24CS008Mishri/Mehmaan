@@ -23,7 +23,7 @@ const tens: Record<string, number> = {
 };
 const numeral = (word: string) => spokenNumber(word) ?? tens[word];
 
-function numberFrom(text: string): number | undefined {
+export function numberFrom(text: string): number | undefined {
   const raw = text.normalize('NFKC').toLowerCase().replace(/[०-९૦-૯]/gu,
     (digit) => String(digit.charCodeAt(0) - (digit < '૦' ? 0x0966 : 0x0ae6)));
   if (/[-−]\s*\d|\bminus\b/u.test(raw)) return;

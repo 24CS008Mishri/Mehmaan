@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useStore } from '../lib/store';
 import { workerRequestNeedsAttention, type WorkerRequest, type WorkerUpdate } from '../lib/worker-requests';
+import { resolutionNoteLimit, serviceCompletionError, serviceWorkOutstanding, type ServiceCompletion } from '../lib/service-resolution';
 import { FleetOverview } from './DeliveryOperations';
 import Pal from './Pal';
 import { SignOut } from './StayAccess';
@@ -29,6 +30,27 @@ function description(row: WorkerRequest) {
   if (row.type === 'service') return row.relatedOrderId ? `${row.description} · Order ${row.relatedOrderId.slice(0, 8)}` : row.description;
   const items = row.items.map(({ name, quantity }) => `${quantity} × ${name}`).join(', ');
   return row.preferences?.length ? `${items} · Preferences: ${row.preferences.map(({ text }) => text).join(', ')}` : items;
+}
+
+function ServiceResolution({ id, busy, onComplete }: { id: string; busy: boolean; onComplete: (completion: ServiceCompletion) => void }) {
+  const [note, setNote] = useState('');
+  const [completed, setCompleted] = useState(false);
+  const outstanding = serviceWorkOutstanding(note);
+  const completion = { note, completed };
+  return <form className="field" onSubmit={(event) => {
+    event.preventDefault();
+    if (!busy && !serviceCompletionError(completion)) onComplete(completion);
+  }}>
+    <label htmlFor={`resolution-${id}`}>Resolution note</label>
+    <textarea className="input" id={`resolution-${id}`} value={note} maxLength={resolutionNoteLimit}
+      placeholder="Describe the completed work" required onChange={(event) => setNote(event.target.value)} />
+    <label>
+      <input type="checkbox" checked={completed} required onChange={(event) => setCompleted(event.target.checked)} />
+      {' '}I confirm the issue is resolved.
+    </label>
+    {outstanding && <p role="status">Leave the request open until the work is complete.</p>}
+    <button type="submit" className="btn btn-primary" disabled={busy || Boolean(serviceCompletionError(completion))}>Mark complete</button>
+  </form>;
 }
 
 export default function WorkerDashboard({ workerId, fleet }: { workerId: string; fleet: ReturnType<typeof useFleet> }) {
@@ -65,11 +87,12 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
     setIssue('');
   }
 
-  async function update(kind: WorkerUpdate['kind'], { type, id }: WorkerRequest) {
+  async function update(kind: WorkerUpdate['kind'], { type, id }: WorkerRequest, completion?: ServiceCompletion) {
     setBusy(true);
     setIssue('');
-    const result = await request({ op: 'worker-request', requestId: crypto.randomUUID(), action: { kind, type, id } });
+    const result = await request({ op: 'worker-request', requestId: crypto.randomUUID(), action: { kind, type, id, completion } });
     if (result.applied && kind === 'claim') navigate('prepare', id);
+    if (result.applied && kind === 'complete') navigate('completed', id);
     if (!result.applied) setIssue(result.error ?? 'The request has changed. Check its current status and try again.');
     setBusy(false);
   }
@@ -118,9 +141,12 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
             <h2 className="card-title">Room {row.room} · {row.type === 'order' ? 'Delivery order' : 'Service request'}</h2>
             <div className="ops-delivery-actions"><span className="tag tag-neutral">{row.status}</span>
               <small className="ops-order-id text-muted">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></div>
-            {row.type === 'order' ? <ul>{row.items.map(({ name, quantity }, index) => <li key={`${name}:${index}`}>
-              {quantity} × {name}
-            </li>)}</ul> : <p>{row.description}</p>}
+            {row.type === 'order' ? <>
+              <ul>{row.items.map(({ name, quantity }, index) => <li key={`${name}:${index}`}>
+                {quantity} × {name}
+              </li>)}</ul>
+              {row.preferences?.length ? <p>Preferences: {row.preferences.map(({ text }) => text).join(', ')}</p> : null}
+            </> : <p>{description(row)}</p>}
             {row.type === 'order' && <>
               {row.issue && <p role="status">Missing items reported.</p>}
               {(row.status === 'Claimed' || row.delivery?.phase === 'COLLECTING' && !row.delivery.loadConfirmed && !row.delivery.interrupted) &&
@@ -129,12 +155,11 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
                 </button>}
               <WorkerDeliveryControls order={row} fleet={fleet} />
             </>}
-            {row.status === 'Claimed' && <div className="ops-delivery-actions">
-              {row.type === 'service' && <button type="button" className="btn btn-primary" disabled={busy}
-                onClick={() => void update('complete', row)}>Mark complete</button>}
-              <button type="button" className="btn btn-secondary" disabled={busy}
-                onClick={() => void update('release', row)}>Return to queue</button>
-            </div>}
+            {row.status === 'Claimed' && <>
+              {row.type === 'service' && <ServiceResolution id={row.id} busy={busy} onComplete={(completion) => void update('complete', row, completion)} />}
+              <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
+                onClick={() => void update('release', row)}>Return to queue</button></div>
+            </>}
           </article>) : <div className="ops-empty">Claim a request from the queue to see it here.</div>}
         </section> : <div className="ops-delivery-sections">
           {tab === 'queue' && <>
@@ -161,6 +186,7 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
             <tbody>{rows.map((row) => <tr key={`${row.type}:${row.id}`} id={requestAnchor(row.id)} tabIndex={-1}>
               <td>{row.room}</td><td>{description(row)}{row.type === 'service' && workerRequestNeedsAttention(row) &&
                 <> <span className="tag tag-accent-2">{row.urgency === 'emergency' ? 'Emergency' : 'High urgency'}</span></>}
+                {row.type === 'service' && row.resolution && <p>{row.resolution.note}</p>}
                 <small className="ops-order-id text-muted ops-record-meta">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></td>
               {tab === 'queue' && <td>{timeWaiting(row.createdAt, now)}</td>}
               <td><span className={`tag ${workerRequestNeedsAttention(row) && row.status !== 'Completed' ? 'tag-accent-2' :

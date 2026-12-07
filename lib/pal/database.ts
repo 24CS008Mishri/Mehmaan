@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
-import type { ActionReceipt, Actor, TurnResult } from './contracts';
+import type { ActionReceipt, ActionSummary, Actor, TurnResult } from './contracts';
 import type { GuestEmailJob } from './guest-mail-outbox';
 import type { CheckoutInquiry } from './guest-information';
 import type { DraftOrderLine } from './guest-order';
@@ -15,6 +15,8 @@ import type { OrderCondition } from './guest-dietary';
 import type { FoodAllergen } from '../food-facts';
 import type { GuestLifecycleFocus } from './guest-order-lifecycle';
 import type { PaymentOptions } from './guest-payment';
+import type { MayaInventoryDraft } from './maya-inventory';
+import type { CashChoice, WastageDraft } from './maya-operations';
 
 export type Pending = {
   id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
@@ -22,12 +24,18 @@ export type Pending = {
   budget?: GuestBudget;
   orderCondition?: OrderCondition;
   guestOrderVersions?: Record<string, string>;
+  mayaInventorySummary?: ActionSummary;
+  mayaCashVersion?: string;
 };
 export type Conversation = {
   pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
   paymentOrderId?: string; lastOrderPaymentId?: string; greeted?: boolean; offeredHelp?: boolean;
   checkoutInquiry?: CheckoutInquiry;
   paymentOptions?: PaymentOptions;
+  mayaInventoryDraft?: MayaInventoryDraft;
+  mayaWastage?: WastageDraft;
+  mayaCashChoice?: CashChoice;
+  workerPackingChoice?: { ids: string[]; expiresAt: number; discrepancy: boolean; transcript: string };
   dispatchDraft?: { room?: string; robot?: number; orderId?: string; choices?: string[]; expiresAt: number };
   queueFocus?: { room?: string; choices: string[]; expiresAt: number };
   orderChoice?: { ids: string[]; quantity: number; expiresAt: number; draft?: DraftOrderLine[]; index?: number; condition?: OrderCondition };

@@ -54,7 +54,7 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
       assignment: order.assignment && { ...order.assignment, owner: undefined, loadedBy: undefined, scene: undefined,
         handedOverBy: order.assignment.handedOverBy ? 'confirmed' : undefined },
     })),
-    escalations: state.escalations.filter((row) => row.stayId === stay.id).map((row) => ({ ...row, claimedBy: undefined })),
+    escalations: state.escalations.filter((row) => row.stayId === stay.id).map((row) => ({ ...row, claimedBy: undefined, resolution: undefined })),
     billing: billing && {
       stays: { [room]: { ...stay, guestEmail: undefined } },
       charges: Object.fromEntries(Object.entries(billing.charges).filter(([, charge]) => charge.stayId === stay.id)),
@@ -97,10 +97,14 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       if (hotelAccess() && bill.kind === 'new-stay') return state;
       if (bill.kind === 'settle' || bill.kind === 'cancel-attempt') {
         if (!attempt || (guest ? bill.method !== 'online' || attempt.stayId !== actor.stayId : bill.method !== 'cash')) return state;
-        if (bill.kind === 'settle') return storeReducer(state, { type: 'BILLING', action: {
-          ...bill, now, ...(bill.method === 'cash' ? { receipt: undefined, confirmedBy: actor.id } :
-            { receipt: `DEMO-ONLINE-${bill.id.replaceAll('-', '').toUpperCase()}` }),
-        } });
+        if (bill.kind === 'settle') {
+          const stay = currentStay(state.billing, attempt.room);
+          if (!guest && (stay.id !== attempt.stayId || stay.checkedOutAt)) return state;
+          return storeReducer(state, { type: 'BILLING', action: {
+            ...bill, now, ...(bill.method === 'cash' ? { receipt: `CASH-${attempt.id}`, confirmedBy: actor.id } :
+              { receipt: `DEMO-ONLINE-${bill.id.replaceAll('-', '').toUpperCase()}` }),
+          } });
+        }
       } else if (bill.kind === 'new-stay') {
         if (guest) return state;
       } else if (!guest || bill.stayId !== actor.stayId || ('room' in bill && bill.room !== actor.room)) return state;

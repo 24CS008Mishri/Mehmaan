@@ -89,13 +89,15 @@ export function runWorkerDelivery(doc: RecordState, session: Session, request: R
   if (!order) return state;
   const owner = workerFleetOwner(session, request);
   if (!owner) return state;
-  const { state: projected, leases } = projectHotelFleet(doc);
+  const { state: projected, fleet, leases } = projectHotelFleet(doc);
   const apply = (command: StoreAction) => {
     const updated = storeReducer(projected, command);
     return updated === projected ? state : updated;
   };
   if (action.type === 'RECOVER_ORDER') {
-    if (!projected.orders.find(({ id }) => id === order.id)?.assignment?.interrupted) return state;
+    const assignment = projected.orders.find(({ id }) => id === order.id)?.assignment;
+    if (!assignment?.interrupted || assignment.id !== action.missionId ||
+        action.delivered && assignment.phase !== 'ARRIVED') return state;
     return apply(action);
   }
   if (order.claimedBy !== session.actor.workerId || !leases[owner]) return state;
@@ -104,7 +106,8 @@ export function runWorkerDelivery(doc: RecordState, session: Session, request: R
   }
   if (!activeStay(state, order.stayRoom ?? order.room, order.stayId)) return state;
   if (action.type === 'ASSIGN_ORDER') {
-    return leases[owner].ready.includes(action.robotId) ? apply({ ...action, owner }) : state;
+    return leases[owner].ready.includes(action.robotId) && fleet.some(({ id, available }) => id === action.robotId && available)
+      ? apply({ ...action, owner }) : state;
   }
   if (order.assignment?.owner !== owner) return state;
   if (action.type === 'RELEASE_ORDER' && !order.assignment.loadConfirmed) return apply(action);
