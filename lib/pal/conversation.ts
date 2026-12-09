@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { accountingStays } from '../accounting';
 import { belongsToStay, chargeForOrder, checkoutRequirements, currentStay, formatINR, outstanding, stayCharges, type Charge } from '../billing';
 import { defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines } from '../inventory';
-import { displayOrderItems, robotRoster } from '../order-details';
+import { displayOrderItems, robotRoster as defaultRoster } from '../order-details';
 import { canDispatch, dispatchQueue, fleetStatus, type Order, type StoreAction, type StoreState } from '../operations';
 import { answerHotelQuestion } from '../voice/agent';
 import { inventoryCommand } from '../voice/inventory-command';
@@ -58,6 +58,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     now?: Date; id?: () => string; hint?: InventoryMeaning; fleetOwner?: string; interpretation?: string; guestHint?: GuestGuess;
     dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string }; hotelFleet?: RobotStatus[]; pendingCatalog?: ReadonlySet<string>;
   } = {}) {
+  const robotRoster = state.simulation ? defaultRoster.slice(0, 1) : defaultRoster;
   const previous = conversation.turns[turn.turnId];
   if (previous) return { state, result: previous };
   const original = state;
@@ -941,7 +942,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     const proposal = propose(context + ` → ${robot.name}`, [
       { type: 'ASSIGN_ORDER', id: selected.id, robotId: robot.id, missionId: id() },
     ], [reference('fleet', selected.id, 'Robot assigned', `${context} → ${robot.name}`)],
-    `Assigned to ${robot.name}. Ready for loading.`, { fingerprint: orderVersion(selected), intent: selected.id });
+    state.simulation ? 'Food robot assigned. It will open its bin at reception.' : `Assigned to ${robot.name}. Ready for loading.`, { fingerprint: orderVersion(selected), intent: selected.id });
     return { ...proposal, spoken: question, detail: proposal.pending?.description };
   }
 

@@ -1,0 +1,124 @@
+[Omitted 4286 repeated status or TF lines.]
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-21-07-20-844923-hp-victus-49547
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [49563]
+[INFO] [parameter_bridge-2]: process started with pid [49565]
+[INFO] [robot_io.py-3]: process started with pid [49567]
+[INFO] [mission_controller.py-4]: process started with pid [49569]
+[INFO] [map_server-5]: process started with pid [49571]
+[INFO] [amcl-6]: process started with pid [49573]
+[INFO] [controller_server-7]: process started with pid [49575]
+[INFO] [planner_server-8]: process started with pid [49577]
+[INFO] [behavior_server-9]: process started with pid [49579]
+[INFO] [bt_navigator-10]: process started with pid [49581]
+[INFO] [lifecycle_manager-11]: process started with pid [49583]
+[controller_server-7] [INFO] [1796571440.968344949] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-11] [INFO] [1796571440.973264510] [hotel_lifecycle]: Creating
+[controller_server-7] [INFO] [1796571440.977072739] [controller_server]: Creating controller server
+[amcl-6] [INFO] [1796571440.979594767] [amcl]: 
+[amcl-6] 	amcl lifecycle node launched. 
+[amcl-6] 	Waiting on external lifecycle transitions to activate
+[amcl-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-6] [INFO] [1796571440.980308159] [amcl]: Creating
+[lifecycle_manager-11] [INFO] [1796571440.980452888] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[planner_server-8] [INFO] [1796571441.008555278] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1796571441.009442864] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[planner_server-8] [INFO] [1796571441.012647993] [planner_server]: Creating
+[bt_navigator-10] [INFO] [1796571441.012650112] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796571441.012761141] [bt_navigator]: Creating
+[parameter_bridge-2] [INFO] [1796571441.015405629] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571441.020134482] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571441.026702368] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571441.030427363] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571441.033528340] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[map_server-5] [INFO] [1796571441.041446544] [map_server]: 
+[map_server-5] 	map_server lifecycle node launched. 
+[map_server-5] 	Waiting on external lifecycle transitions to activate
+[map_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-5] [INFO] [1796571441.041587399] [map_server]: Creating
+[behavior_server-9] [INFO] [1796571441.048036151] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1796571441.058183125] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[planner_server-8] [INFO] [1796571441.058479878] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1796571441.058718035] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[planner_server-8] [INFO] [1796571441.059901455] [global_costmap.global_costmap]: Creating Costmap
+[controller_server-7] [INFO] [1796571441.068003899] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571441.068553882] [local_costmap.local_costmap]: Creating Costmap
+[lifecycle_manager-11] [INFO] [1796571441.130294606] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796571441.130347208] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[map_server-5] [INFO] [1796571441.130718887] [map_server]: Configuring
+[map_server-5] [INFO] [1796571441.130773465] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-9wt6oyiv/hotel.yaml
+[lifecycle_manager-11] [ERROR] [1796571441.130978645] [hotel_lifecycle]: Failed to change state for node: map_server
+[lifecycle_manager-11] [ERROR] [1796571441.131043051] [hotel_lifecycle]: Failed to bring up all requested nodes. Aborting bringup.
+[map_server-5] [INFO] [1796571441.131009084] [map_io]: resolution: 0.05
+[map_server-5] [INFO] [1796571441.131018854] [map_io]: origin[0]: -2
+[map_server-5] [INFO] [1796571441.131022646] [map_io]: origin[1]: -1.6
+[map_server-5] [INFO] [1796571441.131025996] [map_io]: origin[2]: 0
+[map_server-5] [INFO] [1796571441.131044398] [map_io]: free_thresh: 0.25
+[map_server-5] [INFO] [1796571441.131048029] [map_io]: occupied_thresh: 0.65
+[map_server-5] [INFO] [1796571441.131052568] [map_io]: mode: trinary
+[map_server-5] [INFO] [1796571441.131056960] [map_io]: negate: 0
+[map_server-5] [INFO] [1796571441.131260550] [map_io]: Loading image_file: /tmp/mehmaan-hotel-9wt6oyiv/hotel.pgm
+[map_server-5] [INFO] [1796571441.134093764] [map_io]: Read map /tmp/mehmaan-hotel-9wt6oyiv/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[mission_controller.py-4] [INFO] [1796571441.469576617] [hotel_mission]: {"event": "initialized", "localization": "AMCL", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[ign-1] [1;33m[Wrn] [SimulationRunner.cc:662] [0m[1;33mFound additional publishers on /stats,[0m[1;33m using namespaced stats topic only[0m[1;33m[0m
+[ign-1] [1;33m[Wrn] [SimulationRunner.cc:695] [0m[1;33mFound additional publishers on /clock,[0m[1;33m using namespaced clock topic only[0m[1;33m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-9wt6oyiv/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing scene information on [[0m[1;32m/world/hotel_ground/scene/info[0m[1;32m][0m[1;32m[0m
+[mission_controller.py-4] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority default_authority
+[mission_controller.py-4] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[mission_controller.py-4]          at line 294 in ./src/buffer_core.cpp
+[mission_controller.py-4] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority default_authority
+[mission_controller.py-4] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[mission_controller.py-4]          at line 294 in ./src/buffer_core.cpp
+[mission_controller.py-4] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority default_authority
+[mission_controller.py-4] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[mission_controller.py-4]          at line 294 in ./src/buffer_core.cpp
+[mission_controller.py-4] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority default_authority

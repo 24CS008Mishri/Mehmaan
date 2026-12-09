@@ -1,0 +1,16 @@
+{"event": "recovery_required", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "pose_error": [1.092520022699806, 3.141592653589793], "reason": "Nav2 rejected the goal", "sim_s": 1.152, "step": "halted", "target": "loading"}
+SERVICE status 
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='3bb821ba586d4667831d5ce3c44bc364', phase='RECOVERY_REQUIRED', message='halted (ready)')
+SERVICE start 
+{"command": "start", "event": "command_rejected", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "reason": "start requires an idle dock and an empty mission_id", "requested_id": "", "sim_s": 21.112, "step": "halted"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='3bb821ba586d4667831d5ce3c44bc364', phase='RECOVERY_REQUIRED', message='start requires an idle dock and an empty mission_id')
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 214, in <module>
+    main()
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 207, in main
+    check.run(args.missions,args.obstacle,args.screenshots.resolve() if args.screenshots else None)
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 164, in run
+    mission_id = self.send("start").mission_id
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 93, in send
+    assert result.accepted == accepted, result
+AssertionError: mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='3bb821ba586d4667831d5ce3c44bc364', phase='RECOVERY_REQUIRED', message='start requires an idle dock and an empty mission_id')

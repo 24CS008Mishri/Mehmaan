@@ -1,0 +1,21 @@
+Private fixture /tmp/mehmaan-6a-ui-yrDbHA
+(node:101146) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Follow camera reacquired a fresh pose after a staff-feed interruption
+UI paid 108 Paneer sandwich 5d189d7a-bfd7-4a35-a35a-d8e8a0171573 ground DOCKED
+UI loaded 108 robot_1 1692ffc01e2a4c79af13f01d1d5ae830
+UI paid 206 Coffee 2d70ca9c-8d5f-44df-a0f2-bc4cc5ff3c1d ground NAVIGATING_TO_ROOM
+UI paid 308 Toothbrush 78d90d3c-f4a0-496e-b4b9-447aeb82e6aa ground NAVIGATING_TO_ROOM
+UI loaded 206 robot_2 9818fd8036054bc9b408e93e37677127
+Camera Robot 2 on its floor during departure
+UI loaded 308 robot_3 f13ec57574cf47ce8508748f5282abb1
+UI collected 206 9818fd8036054bc9b408e93e37677127
+UI collected 108 1692ffc01e2a4c79af13f01d1d5ae830
+Docked 206 9818fd8036054bc9b408e93e37677127
+UI collected 308 f13ec57574cf47ce8508748f5282abb1
+Docked 108 1692ffc01e2a4c79af13f01d1d5ae830
+Docked 308 f13ec57574cf47ce8508748f5282abb1
+Audit 108 one paid charge; one stock deduction; both other guests denied
+Audit 206 one paid charge; one stock deduction; both other guests denied
+Audit 308 one paid charge; one stock deduction; both other guests denied
+PASS exterior and independent Room 102 replay

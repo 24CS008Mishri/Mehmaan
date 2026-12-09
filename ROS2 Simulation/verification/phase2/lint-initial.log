@@ -1,0 +1,70 @@
+
+> mehmaan@0.1.0 lint
+> eslint . --max-warnings 0
+
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/ament_cmake_python_build_mehmaan_hotel_egg.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/ament_cmake_python_symlink_mehmaan_hotel.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__cpp.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_generator_c.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_generator_py.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_c.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_c__pyext.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_cpp.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_fastrtps_c.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_fastrtps_c__pyext.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_fastrtps_cpp.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_introspection_c.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_introspection_c__pyext.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel__rosidl_typesupport_introspection_cpp.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/mehmaan_hotel_uninstall.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/CMakeFiles/uninstall.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/mehmaan_hotel__py/CMakeFiles/mehmaan_hotel__py.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_hotel/mehmaan_hotel__rs/CMakeFiles/mehmaan_hotel__rs.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_phase0/CMakeFiles/mehmaan_phase0_uninstall.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+/home/jenil/Mhemaan/ROS2 Simulation/ws/build/mehmaan_phase0/CMakeFiles/uninstall.dir/compiler_depend.ts
+  1:0  error  Parsing error: Invalid character
+
+✖ 21 problems (21 errors, 0 warnings)
+

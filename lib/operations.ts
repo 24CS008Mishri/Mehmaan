@@ -1,4 +1,5 @@
-import { catalogId, hasRobotRoute, robotRoster, roomEta, validRoom } from './order-details';
+import { hasDeliveryRoute, robotForRoom } from '../ROS2 Simulation/phase4b/routes';
+import { catalogId, hasRobotRoute, robotRoster, validRoom } from './order-details';
 import type { Phase } from '../workflows/robotics/delivery-controller';
 import type { SimulatorPose } from '../workflows/robotics/simulation-protocol';
 import {
@@ -6,6 +7,8 @@ import {
   type BillLine, type Billing, type BillingAction,
 } from './billing';
 import { amendOrderStock, inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
+
+import { type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
 
 export interface Assignment {
   id: string;
@@ -31,6 +34,7 @@ export interface Order {
   eta: string;
   createdAt: string;
   assignment?: Assignment;
+  ros?: Delivery;
   stockReserved?: boolean;
   loaded?: boolean;
   collected?: boolean;
@@ -65,6 +69,9 @@ export type FulfillmentReport = { kind: 'missing-items' | 'wrong-items' | 'damag
 export type Stock = Record<string, number>;
 
 export interface StoreState {
+  simulation?: 'ros102';
+  hotelSimulation?: boolean;
+  connection?: Connection;
   orders: Order[];
   escalations: Escalation[];
   stock: Stock; // Legacy saved counts used only when migrating.
@@ -144,11 +151,11 @@ export function orderPhase(phase: string) {
   return key === 'DELIVERED' ? 'DONE' : key === 'RECALLED' || key === 'AT_DESK' ? 'CANCELLED' : key;
 }
 
-export function canDispatch(state: StoreState, order: Order) {
+export function canDispatch(state: StoreState, order: Order, groundFloor = Boolean(state.simulation)) {
   const stay = state.billing?.stays[order.stayRoom ?? order.room];
   return orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
     (!stay || (!stay.checkedOutAt && (!order.stayId || order.stayId === stay.id))) &&
-    hasRobotRoute(order.room) && !order.fulfillmentIssue && chargeForOrder(state.billing, order.id)?.status !== 'choice';
+    (groundFloor ? hasDeliveryRoute(order.room) : hasRobotRoute(order.room)) && !order.fulfillmentIssue && chargeForOrder(state.billing, order.id)?.status !== 'choice';
 }
 
 export function dispatchQueue(state: StoreState, room?: string) {
@@ -266,13 +273,14 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'ASSIGN_ORDER': {
-      if (!order || !canDispatch(state, order) || !action.missionId ||
-          !robotRoster.some(({ id }) => id === action.robotId) ||
+      const groundFloor = Boolean(state.simulation) || action.owner === 'ros102';
+      if (!order || !canDispatch(state, order, groundFloor) || !action.missionId ||
+          (!groundFloor && !robotRoster.some(({ id }) => id === action.robotId)) ||
           state.orders.some(({ assignment }) => assignment?.robotId === action.robotId || assignment?.id === action.missionId)) return state;
       const room = order.room;
-      if (!hasRobotRoute(room)) return state;
+      if (groundFloor ? !hasDeliveryRoute(room) || action.robotId !== robotForRoom(room) : !hasRobotRoute(room)) return state;
       return replace({
-        ...order, phase: 'COLLECTING', eta: roomEta(room),
+        ...order, phase: 'COLLECTING', eta: '—',
         assignment: { id: action.missionId, robotId: action.robotId, phase: 'COLLECTING', progress: 0, owner: action.owner },
       });
     }
@@ -335,8 +343,9 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'CHANGE_ROOM': {
       const room = action.room;
-      if (!order || !hasRobotRoute(room) || !['QUEUED', 'COLLECTING', 'EN_ROUTE'].includes(orderPhase(order.phase))) return state;
-      return replace({ ...order, room, eta: assignment ? roomEta(room) : '—' });
+      if (!order || assignment || orderPhase(order.phase) !== 'QUEUED' ||
+          (!validRoom(room) && !Object.hasOwn(state.billing?.stays ?? {}, room))) return state;
+      return replace({ ...order, room, eta: '—' });
     }
 
     case 'ADD_ESCALATION':

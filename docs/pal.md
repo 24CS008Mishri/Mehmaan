@@ -12,7 +12,7 @@ $env:PAL_MODE = 'demo'
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open `http://127.0.0.1:3000` (or the port Next reports). A fresh browser opens directly to the Guest Front Desk for the current stay in room 1002. Place an order, switch to **Staff**, assign and load it in **Order Queue**, then switch immediately to **Guest** and open **My Fleet**. The same MuJoCo worker keeps moving the robot while you switch roles and navigate the app. The guest can confirm collection and see **Delivered** while the robot returns. Each switch starts a fresh role conversation and keeps hotel records in the shared database. A full page reload or close ends that page’s workers, and Staff can use the saved status to recover an interrupted delivery.
+Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 1002. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
 
 Each browser starts with its own server-side sample hotel. The session cookie preserves orders, inventory and the ledger across refreshes. Guest and Staff share that hotel in the same browser. A separate browser profile starts with fresh sample data.
 
@@ -40,9 +40,9 @@ node -e "const crypto = require('node:crypto'); const password = crypto.randomBy
 
 Give the generated password to the worker. Set `PAL_WORKER_ACCOUNTS` to a JSON object that maps each lowercase username to their generated hash, then restart the server. For Docker Compose, put the same variables in its `.env` file. Choose **Worker sign-in** on the hotel sign-in screen. A worker can claim a request in **Request Queue**, see its details in **Prepare & Load**, and complete service requests there.
 
-For a delivery, select a ready robot in **Prepare & Load**. After the simulator opens the bin, confirm loading to send it. The guest tracks the delivery and confirms collection when the robot opens its bin at the room. Reception and Workers can see the return progress, and the robot becomes available when it parks at the desk. Keep the assigning Worker tab open while the simulator is running. If the tab disconnects or a worker reports a robot problem, the assignment is held for recovery in **Fleet & Deliveries**.
+For live Room 102 deliveries, start the local hotel with `npm run dev:hotel`. Claim the order, choose **Assign food robot**, open the live view and confirm loading. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order.
 
-Robot delivery runs in the MuJoCo simulator. It requires a waypoint path in `public/hotel-world/room-routes.json` for each destination room. Rooms can still receive bookings and service requests while their robot route is unavailable.
+Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. Other rooms can receive bookings and orders while their robot routes are under development.
 
 Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 1002?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
 
@@ -58,7 +58,7 @@ npm.cmd run lint
 npm.cmd run typecheck
 ```
 
-The browser test starts a separate production server with a fresh SQLite database, keys filled with sentinels, and demo enabled. It checks ongoing motion after a switch to Guest, concurrent deliveries, room scoping, and a single dispatch per mission. It blocks Tavus/Daily requests in the browser and the server and fails on attempted access. It uses installed Chrome or `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Port 3014 is the default and can be set with `PAL_TEST_PORT`. The parity and outage tests replace provider fetches in process. They never use an actual Tavus account.
+The browser test starts a separate production server with a fresh SQLite database, keys filled with sentinels, and demo enabled. It checks guest and staff workflows and the order-independent ground-floor playback. It blocks Tavus/Daily requests in the browser and the server and fails on attempted access. It uses installed Chrome or `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. Port 3014 is the default and can be set with `PAL_TEST_PORT`. The parity and outage tests replace provider fetches in process. They never use an actual Tavus account.
 
 `verify:talk` uses mocked microphone recordings, speech responses, and Wispr draft input against the real authenticated order and inventory routes. It also runs with video configured and blocks provider traffic to verify that audio-only use never starts a video call.
 
@@ -154,4 +154,4 @@ Read the current stock, order or ledger. Confirm every write with the actual qua
 | Cash and accounting | “Confirm cash received for room 1002”, “What does room 1002 still owe?” | API verifies PAL cash and replay. Browser verifies manual cash and guest ledger. |
 | Stay turnover and simulator recovery | Accounting and Fleet buttons | Kept as explicit dashboard controls |
 
-The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 1002 में दो तौलिये भेजिए”, and “રૂમ 1002 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits. In a local demo tab, Staff and Guest subscribe to the same running MuJoCo worker for an assignment. Guests in a separate browser see only their assigned robot’s latest server-reported position.
+The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 1002 में दो तौलिये भेजिए”, and “રૂમ 1002 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits.

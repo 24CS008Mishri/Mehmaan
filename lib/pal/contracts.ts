@@ -1,4 +1,4 @@
-import type { Assignment, Order, StoreAction, StoreState } from '../operations';
+import type { Assignment, StoreState } from '../operations';
 import type { ReplyLocale } from '../voice/languages';
 import type { WorkerRequest } from '../worker-requests';
 import type { GuestEmailStatus } from './guest-mail-outbox';
@@ -40,10 +40,5 @@ const liveStages: Record<LiveStage, string> = {
 };
 export const liveDiagnosticText = ({ stage, status, message }: LiveDiagnostic) =>
   `${liveStages[stage]}${status ? ` (HTTP ${status})` : ''}. ${message}`;
-export type FleetUpdate = Extract<StoreAction, { type: 'SYNC_MISSION' }> |
-  { type: 'INTERRUPT_MISSION'; id: string; missionId: string };
-export type RobotStatus = { id: string; name: string; available: boolean; label: string; room?: string; progress?: number; scene?: Assignment['scene'] };
-export type FleetMission = Pick<Order, 'id' | 'room' | 'items' | 'phase'> & {
-  assignment: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'interrupted' | 'loadConfirmed'> & { handoverConfirmed: boolean };
-};
+export type RobotStatus = { id: string; name: string; available: boolean; unavailableReason?: string; label: string; room?: string; progress?: number; scene?: Assignment['scene'] };
 export const noStore = { 'Cache-Control': 'no-store' };

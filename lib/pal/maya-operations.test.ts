@@ -214,9 +214,9 @@ test.each([
 
 test('keeps assignment available in the demo and restricts hotel Reception to read-only fleet information', () => {
   const state = fixture();
-  const queued = { id: 'waiting-test-order', room: '1002', items: ['coffee'], total: 40, phase: 'QUEUED', eta: '?', createdAt: at };
+  const queued = { id: 'waiting-test-order', room: '102', items: ['coffee'], total: 40, phase: 'QUEUED', eta: '?', createdAt: at };
   state.orders = [queued];
-  const request = 'Assign Robot 1 to the first order for Room 1002.';
+  const request = 'Assign Robot 1 to the first order for Room 102.';
   vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
   const hotel = say(state, ctx(), request);
   expect(hotel.result).toMatchObject({ spoken: expect.stringContaining('Workers handle robot assignment'), link: { tab: 'fleet' } });

@@ -2,7 +2,7 @@
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StoreAction, StoreState } from './operations';
-import type { Actor, FleetMission, FleetUpdate, LiveDiagnostic, LiveRoom, RobotStatus, Turn, TurnResult, View } from './pal/contracts';
+import type { Actor, LiveDiagnostic, LiveRoom, RobotStatus, Turn, TurnResult, View } from './pal/contracts';
 import type { WorkerRequest, WorkerUpdate } from './worker-requests';
 export * from './operations';
 
@@ -30,7 +30,6 @@ interface StoreContextValue {
   dispatch: (action: StoreAction) => Promise<boolean>;
   getState: () => StoreState;
   request: (body: Request, expectedActor?: string, signal?: AbortSignal) => Promise<Reply>;
-  fleetRequest: (action?: FleetUpdate, ready?: string[]) => Promise<FleetMission[] | undefined>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -43,27 +42,10 @@ function useRemoteStore(): StoreContextValue {
   const [hydrated, setHydrated] = useState(false);
   const [issue, setIssue] = useState<string>();
   const [startupAuthIssue, setStartupAuthIssue] = useState<LiveDiagnostic>();
-  const [localDemo, setLocalDemo] = useState(false);
+  const localDemo = Boolean(view?.localDemo);
   const current = useRef<View | undefined>(undefined);
   const epoch = useRef(0);
   const switching = useRef(false);
-  const fleetKey = useRef<string>(undefined);
-  const fleetHeaders = useCallback(() => {
-    fleetKey.current ??= crypto.randomUUID();
-    return { 'Content-Type': 'application/json', 'X-Mehmaan-Fleet': fleetKey.current };
-  }, []);
-  const fleetRequest = useCallback(async (action?: FleetUpdate, ready?: string[]): Promise<FleetMission[] | undefined> => {
-    try {
-      const actor = current.current?.actor;
-      const worker = actor?.role === 'worker';
-      const response = await fetch('/api/pal', {
-        method: 'POST', headers: { ...fleetHeaders(), ...(worker && { 'X-Mehmaan-Actor': actor.id }) },
-        body: JSON.stringify({ op: worker ? 'worker-fleet' : 'local-fleet', action, ready }),
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) return (await response.json()).missions;
-    } catch { /* Worker progress is retried independently of the dashboard session. */ }
-  }, [fleetHeaders]);
   const read = useCallback(() => current.current?.state ?? empty, []);
   const clear = useCallback(() => {
     epoch.current++;
@@ -76,7 +58,6 @@ function useRemoteStore(): StoreContextValue {
         candidate.revision < (current.current?.revision ?? -1)) return;
     current.current = candidate;
     setView(candidate);
-    setLocalDemo(candidate.localDemo);
   }, []);
 
   const request = useCallback(async (body: Request, expectedActor?: string, signal?: AbortSignal): Promise<Reply> => {
@@ -86,7 +67,7 @@ function useRemoteStore(): StoreContextValue {
     const generation = epoch.current;
     const call = () => fetch('/api/pal', {
       method: 'POST', headers: {
-        ...(current.current?.localDemo || current.current?.actor.role === 'worker' ? fleetHeaders() : { 'Content-Type': 'application/json' }),
+        'Content-Type': 'application/json',
         ...(actorId && { 'X-Mehmaan-Actor': actorId }),
       },
       body: JSON.stringify(body), signal: AbortSignal.any([
@@ -114,7 +95,7 @@ function useRemoteStore(): StoreContextValue {
       setIssue(error);
       return { error };
     }
-  }, [accept, clear, fleetHeaders]);
+  }, [accept, clear]);
 
   const switchRole = useCallback(async (role: Actor['role']) => {
     const previous = current.current?.actor;
@@ -169,25 +150,11 @@ function useRemoteStore(): StoreContextValue {
     const timer = window.setInterval(() => void tick(), 1250);
     return () => { running = false; window.clearInterval(timer); };
   }, [accept, clear]);
-  useEffect(() => {
-    function closeFleet(event: PageTransitionEvent) {
-      if (event.persisted || !fleetKey.current) return;
-      const actor = current.current?.actor;
-      const worker = actor?.role === 'worker';
-      void fetch('/api/pal', {
-        method: 'POST', headers: { ...fleetHeaders(), ...(worker && { 'X-Mehmaan-Actor': actor.id }) },
-        body: JSON.stringify({ op: worker ? 'worker-fleet' : 'local-fleet', close: true }), keepalive: true,
-      }).catch(() => undefined);
-    }
-    if (!localDemo && view?.actor.role !== 'worker') return;
-    window.addEventListener('pagehide', closeFleet);
-    return () => window.removeEventListener('pagehide', closeFleet);
-  }, [fleetHeaders, localDemo, view?.actor.role]);
   return {
     state: view?.state ?? empty, actor: view?.actor, workerRequests: view?.workerRequests ?? [], robotStatuses: view?.fleet ?? [],
     guestEmails: view?.guestEmails ?? [], emailConfigured: view?.emailConfigured ?? false,
     last: view?.last, live: view?.live ?? false,
-    localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request, fleetRequest,
+    localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request,
   };
 }
 

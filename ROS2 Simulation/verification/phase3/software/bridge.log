@@ -1,0 +1,39 @@
+ROS {"event": "initialized", "localization": "lidar_to_occupancy_grid", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+APP {"command": "start_if/427bd8e34c8f421e8f7d31315e4bd4e9/", "mission": "dba8a16ff0ab41eea29432574334bb79", "order": "4743abec-aaed-41c8-93ed-7137d137f0e6", "robot": "robot_1", "commandId": "dispatch-4743abec-aaed-41c8-93ed-7137d137f0e6"}
+ROS {"event": "mission_started", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "room": "102", "sim_s": 19.76, "step": "idle"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.76, "step": "closing"}
+ACK True DOCKED closing
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.8, "step": "navigating"}
+ROS {"event": "lid_closed", "lid_rad": -0.021369666388882953, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.8, "step": "navigating", "target": "loading"}
+ROS {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 28.104, "status": 4, "step": "navigating", "target": "loading"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 28.104, "step": "settling"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.01155, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "position_error_m": 0.06238, "sim_s": 28.652, "step": "settling", "target": "loading"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.652, "step": "opening"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.952, "step": "waiting"}
+ROS {"event": "bin_open", "lid_rad": 1.216142331372686, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.952, "step": "waiting", "target": "loading"}
+Bridge unavailable: Waiting for /hotel/mission
+ROS {"event": "bin_open", "lid_rad": 1.216142331372686, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.952, "step": "waiting", "target": "loading"}
+Bridge reconnected
+APP {"command": "load", "mission": "dba8a16ff0ab41eea29432574334bb79", "order": "4743abec-aaed-41c8-93ed-7137d137f0e6", "robot": "robot_1", "commandId": "dispatch-4743abec-aaed-41c8-93ed-7137d137f0e6"}
+ROS {"event": "load_confirmed", "lid_rad": 1.2429109954696094, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 50.24, "step": "waiting"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.24, "step": "closing"}
+ACK True NAVIGATING_TO_ROOM closing
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.452, "step": "navigating"}
+ROS {"event": "lid_closed", "lid_rad": 0.037226396714860874, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.452, "step": "navigating", "target": "room102"}
+ROS {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 70.008, "status": 4, "step": "navigating", "target": "room102"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 70.008, "step": "settling"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.02285, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05519, "sim_s": 70.552, "step": "settling", "target": "room102"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.552, "step": "opening"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.852, "step": "waiting"}
+ROS {"event": "bin_open", "lid_rad": 1.2161424058110586, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.852, "step": "waiting", "target": "room102"}
+APP {"command": "collect", "mission": "dba8a16ff0ab41eea29432574334bb79", "order": "4743abec-aaed-41c8-93ed-7137d137f0e6", "robot": "robot_1", "commandId": "dispatch-4743abec-aaed-41c8-93ed-7137d137f0e6"}
+ROS {"event": "collection_confirmed", "lid_rad": 1.2429109954696524, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 78.708, "step": "waiting"}
+ACK True RETURNING_TO_DOCK closing
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.708, "step": "closing"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.952, "step": "navigating"}
+ROS {"event": "lid_closed", "lid_rad": 0.03722639888359622, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.952, "step": "navigating", "target": "dock"}
+ROS {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 104.98, "status": 4, "step": "navigating", "target": "dock"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 104.98, "step": "settling"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.03805, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05571, "sim_s": 105.552, "step": "settling", "target": "dock"}
+ROS {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 105.552, "step": "idle"}
+ROS {"event": "mission_complete", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 105.552, "step": "idle", "target": "dock"}

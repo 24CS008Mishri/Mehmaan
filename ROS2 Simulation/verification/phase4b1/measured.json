@@ -1,0 +1,90 @@
+{
+  "scenarios": {
+    "clear": {
+      "mission": "d988502395934888b67350df5ed9e424",
+      "door": [
+        0.060227,
+        0.055176
+      ],
+      "dock": [
+        0.061192,
+        0.015863
+      ],
+      "gallery_y": 6.554,
+      "floor_contacts": 108149,
+      "actor_contacts": 0,
+      "sampled_static_gap_m": 0.2253
+    },
+    "crossing": {
+      "mission": "3f5d3c8d06194a4696e7c02dfa7f364b",
+      "door": [
+        0.061241,
+        0.014666
+      ],
+      "dock": [
+        0.062758,
+        0.026353
+      ],
+      "gallery_y": 6.3949459459459455,
+      "floor_contacts": 109318,
+      "actor_contacts": 0,
+      "sampled_static_gap_m": 0.2005,
+      "hits": 1984,
+      "clearance_m": 0.1466,
+      "tight": true,
+      "yield_wall_s": 1.77
+    },
+    "cart": {
+      "mission": "ac06528a887c457a83b4d003a7ca78ec",
+      "door": [
+        0.061617,
+        0.004496
+      ],
+      "dock": [
+        0.061356,
+        0.040793
+      ],
+      "gallery_y": 7.173268292682927,
+      "floor_contacts": 99198,
+      "actor_contacts": 0,
+      "sampled_static_gap_m": 0.2182,
+      "hits": 13658,
+      "clearance_m": 0.2344,
+      "tight": false
+    },
+    "block": {
+      "mission": "d8145f24d92241b5a568ec11f6cb73ad",
+      "door": [
+        0.064277,
+        0.003536
+      ],
+      "dock": [
+        0.062687,
+        0.033383
+      ],
+      "gallery_y": 6.506,
+      "floor_contacts": 154974,
+      "actor_contacts": 0,
+      "sampled_static_gap_m": 0.224,
+      "hits": 52415,
+      "clearance_m": 1.8525,
+      "tight": false
+    },
+    "stale": {
+      "mission": "eeca3eeaa80444d4a7878cd20f2d4bbb",
+      "door": [
+        0.060357,
+        0.012444
+      ],
+      "dock": [
+        0.061125,
+        0.008223
+      ],
+      "gallery_y": 6.634378048780488,
+      "floor_contacts": 116002,
+      "actor_contacts": 0,
+      "sampled_static_gap_m": 0.2265
+    }
+  },
+  "cart_detour_m": 0.6193
+}

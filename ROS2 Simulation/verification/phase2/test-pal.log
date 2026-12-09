@@ -1,0 +1,17 @@
+
+> mehmaan@0.1.0 test:pal
+> vitest run lib/pal/pal.test.ts lib/pal/guest-mail.test.ts front-desk/manual-recognition.test.ts
+
+
+ RUN  v4.1.12 /home/jenil/Mhemaan
+
+(node:65172) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:65171) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  3 passed (3)
+      Tests  86 passed (86)
+   Start at  21:40:31
+   Duration  8.72s (transform 831ms, setup 0ms, import 1.43s, tests 8.31s, environment 0ms)
+

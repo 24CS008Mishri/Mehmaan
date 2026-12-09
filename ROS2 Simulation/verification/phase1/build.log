@@ -1,0 +1,7 @@
+All system dependencies have been satisfied
+Starting >>> mehmaan_phase0
+Finished <<< mehmaan_phase0 [0.06s]
+Starting >>> mehmaan_hotel
+Finished <<< mehmaan_hotel [0.30s]
+
+Summary: 2 packages finished [0.51s]

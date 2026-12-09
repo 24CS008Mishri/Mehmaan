@@ -1,0 +1,41 @@
+# All coordinates are in the Gazebo world / ROS map frame, in meters and radians.
+# +x leads away from reception, +y is left of +x, yaw is CCW from +x.
+world: hotel_ground
+map:
+  origin: [-2.0, -1.6, 0.0]
+  max: [6.55, 5.60]
+  resolution: 0.05
+poses:
+  dock: [-0.88, -0.40, 3.141592653589793]
+  loading: [0.12, 0.04, 0.0]
+  room102: [5.42, 4.10, 0.0]
+tolerances:
+  position_m: 0.15
+  heading_rad: 0.16
+  linear_stop_mps: 0.025
+  angular_stop_radps: 0.05
+  settle_s: 0.5
+# Union of closed floor rectangles [min_x, min_y, max_x, max_y].
+floor:
+  - [-1.60, -1.20, 5.10, 1.20]
+  - [2.85, 1.20, 5.10, 5.15]
+  - [5.10, 3.35, 6.18, 4.85]
+# Inner faces follow the boundary of the floor. Thickness extends outward.
+wall_vertices:
+  - [-1.60, -1.20]
+  - [5.10, -1.20]
+  - [5.10, 3.35]
+  - [6.18, 3.35]
+  - [6.18, 4.85]
+  - [5.10, 4.85]
+  - [5.10, 5.15]
+  - [2.85, 5.15]
+  - [2.85, 1.20]
+  - [-1.60, 1.20]
+# Fixed geometry sensed by lidar, [min_x, min_y, max_x, max_y].
+fixtures:
+  reception_counter: [-1.485, 0.89, 0.165, 1.20]
+  reception_pier: [0.80, 0.71, 1.10, 1.20]
+  corridor_pier: [2.65, -1.20, 3.10, -0.73]
+  turn_pier: [4.76, 1.83, 5.10, 2.25]
+  room_pillar: [5.80, 4.56, 6.18, 4.85]

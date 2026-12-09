@@ -1,0 +1,21 @@
+paid fixtures [
+  '67de9a9f-43e3-4c77-876f-4ec95842b3bd',
+  'b7035455-0e4a-443c-b185-bfc28711050c'
+]
+before selected queued b7035455-0e4a-443c-b185-bfc28711050c canvas [ -0.88, -0.4, 3.1416, -0.0214 ]
+Reception claim, ready, busy and Worker claim/assign passed
+Worker UI load confirmed
+Guest UI collection confirmed
+after selected queued b7035455-0e4a-443c-b185-bfc28711050c canvas [ -0.8238, -0.3824, 3.141, -0.0214 ]
+PASS authenticated UI mission 67de9a9f-43e3-4c77-876f-4ec95842b3bd 29ffb61260a84ccc907dcd12e9a36e3b
+ROS {"event": "nav2_result", "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "DOCKED", "sim_s": 56.12, "status": 4, "step": "navigating", "target": "loading"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.01679, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "DOCKED", "position_error_m": 0.0587, "sim_s": 56.7, "step": "settling", "target": "loading"}
+ROS {"event": "bin_open", "lid_rad": 1.2143274236840826, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "WAITING_FOR_LOAD", "sim_s": 57.0, "step": "waiting", "target": "loading"}
+ROS {"event": "load_confirmed", "lid_rad": 1.242911400261311, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "WAITING_FOR_LOAD", "sim_s": 58.452, "step": "waiting"}
+ROS {"event": "nav2_result", "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 78.288, "status": 4, "step": "navigating", "target": "room102"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.05301, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06325, "sim_s": 78.852, "step": "settling", "target": "room102"}
+ROS {"event": "bin_open", "lid_rad": 1.2143295403124625, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "WAITING_FOR_COLLECTION", "sim_s": 79.152, "step": "waiting", "target": "room102"}
+ROS {"event": "collection_confirmed", "lid_rad": 1.2429111217184803, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "WAITING_FOR_COLLECTION", "sim_s": 81.072, "step": "waiting"}
+ROS {"event": "nav2_result", "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "RETURNING_TO_DOCK", "sim_s": 107.304, "status": 4, "step": "navigating", "target": "dock"}
+ROS {"event": "pose_verified", "heading_error_rad": 0.00062, "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05891, "sim_s": 107.852, "step": "settling", "target": "dock"}
+ROS {"event": "mission_complete", "mission_id": "29ffb61260a84ccc907dcd12e9a36e3b", "phase": "DOCKED", "sim_s": 107.852, "step": "idle", "target": "dock"}

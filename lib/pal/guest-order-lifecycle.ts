@@ -1,3 +1,4 @@
+import { hasDeliveryRoute, robotForRoom } from '../../ROS2 Simulation/phase4b/routes';
 import { chargeForOrder, formatINR, type BillLine } from '../billing';
 import { guestAmendmentBlock, guestCancellationBlock, guestCollectionRecorded, guestOrderActive } from '../guest-order-policy';
 import { guestOrderStatus } from '../guest-tracking';
@@ -220,10 +221,12 @@ function track(order: Order, delay: boolean, input: Input): Outcome {
   } else if (guestCollectionRecorded(order) && phase !== 'CANCELLED') {
     spoken = `Collection of your ${name} order has been confirmed. You can see the record in My Fleet.`;
   } else if (phase === 'QUEUED' && !order.assignment && chargeForOrder(state.billing, order.id)?.status !== 'choice') {
-    const ready = input.fleet ? input.fleet.some(({ available }) => available) :
+    const ready = input.fleet ? input.fleet.some(r => r.available && r.id === robotForRoom(order.room)) :
       robotRoster.some(({ id }) => !state.orders.some(({ assignment }) => assignment?.robotId === id));
-    const status = !hasRobotRoute(order.room) ? 'waiting for staff to arrange delivery' : order.fulfillmentIssue ? 'awaiting staff review' :
-      order.claimedBy ? 'being prepared by staff' : canDispatch(state, order) && !ready ? 'waiting for an available delivery robot' : 'waiting to be assigned a delivery robot';
+    const groundFloor = Boolean(input.fleet || state.simulation);
+    const routed = groundFloor ? hasDeliveryRoute(order.room) : hasRobotRoute(order.room);
+    const status = !routed ? 'waiting for staff to arrange delivery' : order.fulfillmentIssue ? 'awaiting staff review' :
+      order.claimedBy ? 'being prepared by staff' : canDispatch(state, order, groundFloor) && !ready ? 'waiting for an available delivery robot' : 'waiting to be assigned a delivery robot';
     spoken = `Your ${name} order is currently ${status}.${delay ? ' I’m sorry for the wait.' : ''} You can follow its progress in My Fleet.`;
   } else {
     const status = guestOrderStatus(order, state.billing);

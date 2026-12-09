@@ -1,0 +1,43 @@
+ORDER 3075fb85-30fc-4047-b16e-cb07f62965c1 COMMAND dispatch-3075fb85-30fc-4047-b16e-cb07f62965c1 MISSION 014955d8d66f43759ca47961fc29df61
+PASS independent session isolated, second order queued, early handoff and browser progress rejected
+GAZEBO loading {
+  px: 0.060326,
+  py: 0.027211,
+  yaw: -0.014289,
+  distance: 0.061029048796454294,
+  headingError: 0.014289
+}
+PASS bridge restarted at loading and again en route; all tabs closed after departure 014955d8d66f43759ca47961fc29df61
+GAZEBO room102 {
+  px: 5.35727,
+  py: 4.09469,
+  yaw: -0.009539,
+  distance: 0.06295434059697567,
+  headingError: 0.009539
+}
+GAZEBO room102 hold {
+  px: 5.35727,
+  py: 4.09469,
+  yaw: -0.009539,
+  distance: 0.06295434059697567,
+  headingError: 0.009539
+}
+GAZEBO dock {
+  px: -0.829155,
+  py: -0.39132,
+  yaw: 3.11493,
+  distance: 0.05158058185984338,
+  headingError: 0.02666265358979292
+}
+BILL charge-3075fb85-30fc-4047-b16e-cb07f62965c1 room 4000 paise; INVENTORY {
+  id: '3075fb85-30fc-4047-b16e-cb07f62965c1:water-bottle:order',
+  itemId: 'water-bottle',
+  orderId: '3075fb85-30fc-4047-b16e-cb07f62965c1',
+  kind: 'order',
+  before: 60,
+  after: 58,
+  change: -2,
+  at: '2026-12-06T16:27:19.041Z',
+  source: 'Guest order'
+}
+PASS one physical start after lost reply, measured arrival and docking, one bill and stock movement, zero browser workers

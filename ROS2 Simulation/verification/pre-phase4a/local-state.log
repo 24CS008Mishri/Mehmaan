@@ -1,0 +1,4 @@
+hotel state sha256: 1c402798b1a12b81367454854a0ac91f3a79803dbfffdc9bca60f92ad508b52c
+34672e60-b3e2-4bc5-a36a-f052e8c96762 ['water-bottle', 'water-bottle'] QUEUED claim None reserved stock True charge paid 4000
+29a8f903-da85-4391-a5ad-126c06b1770e ['water-bottle', 'water-bottle'] QUEUED claim None reserved stock True charge paid 4000
+reservation: (None, None, None) controller: DOCKED

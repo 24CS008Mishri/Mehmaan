@@ -1,0 +1,8 @@
+Ground floor 101, 102, 103, 104, 105, 106, 107, 108 + Service lift — all visible and distinct at 1440 px
+First floor 201, 202, 203, 204, 205, 206, 207, 208 + Service lift — all visible and distinct at 1440 px
+Second floor 301, 302, 303, 304, 305, 306, 307, 308 + Service lift — all visible and distinct at 1440 px
+Ground floor 101, 102, 103, 104, 105, 106, 107, 108 + Service lift — all visible and distinct at 390 px
+First floor 201, 202, 203, 204, 205, 206, 207, 208 + Service lift — all visible and distinct at 390 px
+Second floor 301, 302, 303, 304, 305, 306, 307, 308 + Service lift — all visible and distinct at 390 px
+PASS replay shares the rotated ground-floor canvas and all nine label positions. Recorded collection pose: 5.4065 4.0923 lid: 1.2429
+PASS recorded motion, pause, follow, seek to dock, return to cutaway; zero PAL requests and page errors.

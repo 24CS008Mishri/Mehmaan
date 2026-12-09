@@ -1,0 +1,40 @@
+=== Host ===
+2026-12-06T18:53:04+05:30
+Ubuntu 22.04.5 LTS
+x86_64
+amd64
+Model name:                           12th Gen Intel(R) Core(TM) i7-12650H
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       5.6Gi       1.2Gi       736Mi       8.5Gi       8.6Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p7   59G   14G   43G  24% /
+00:02.0 VGA compatible controller [0300]: Intel Corporation Alder Lake-P GT1 [UHD Graphics] [8086:46a3] (rev 0c)
+	DeviceName:  Onboard IGD
+	Subsystem: Hewlett-Packard Company Device [103c:8c3f]
+	Kernel driver in use: i915
+	Kernel modules: i915, xe
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation Device [10de:2822] (rev a1)
+	DeviceName: NVIDIA Graphics Device
+	Subsystem: Hewlett-Packard Company Device [103c:8c3f]
+	Kernel modules: nvidiafb, nouveau
+01:00.1 Audio device [0403]: NVIDIA Corporation Device [10de:22bd] (rev a1)
+
+=== Packages ===
+ros2-apt-source	missing
+ros-humble-ros-base	missing
+ros-humble-ros-gz	missing
+ros-humble-ros-gz-bridge	missing
+ignition-fortress	missing
+ignition-gazebo6	missing
+libignition-gazebo6-6	missing
+ros-humble-navigation2	missing
+ros-humble-nav2-bringup	missing
+python3-rosdep	missing
+python3-colcon-core	missing
+python3-colcon-common-extensions	missing
+mesa-utils	not-installed	
+
+=== Desktop OpenGL ===
+DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 LIBGL_ALWAYS_SOFTWARE=
+glxinfo unavailable (install mesa-utils).

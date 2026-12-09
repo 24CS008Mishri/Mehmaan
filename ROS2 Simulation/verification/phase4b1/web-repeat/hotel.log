@@ -1,0 +1,5 @@
+PASS three separate paid stays; idle robot available
+PASS Reception orders and Fleet screenshot
+PASS idle Fleet with queued order; unsupported upper-floor dispatch rejected
+ASSIGN 108 8921e641-704f-44c8-99ff-b8d8796f74bb
+HANDOFF 108 8921e641-704f-44c8-99ff-b8d8796f74bb 44e36cb9f7c047979d1638d44fa032ea [ 14.2798, 7.152, 1.5629, 1.2429 ]

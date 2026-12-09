@@ -1,0 +1,71 @@
+v22.23.5
+10.9.9
+
+$ npm ci
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 477 packages, and audited 478 packages in 7s
+
+167 packages are looking for funding
+  run `npm fund` for details
+
+3 vulnerabilities (1 low, 1 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+exit=0
+
+$ npm run test:pal
+
+> mehmaan@0.1.0 test:pal
+> vitest run lib/pal/pal.test.ts lib/pal/guest-mail.test.ts front-desk/manual-recognition.test.ts
+
+
+ RUN  v4.1.12 /home/jenil/Mhemaan
+
+(node:19282) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:19281) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  3 passed (3)
+      Tests  86 passed (86)
+   Start at  18:50:39
+   Duration  9.72s (transform 666ms, setup 0ms, import 1.01s, tests 9.36s, environment 0ms)
+
+exit=0
+
+$ npm run lint
+
+> mehmaan@0.1.0 lint
+> eslint . --max-warnings 0
+
+exit=0
+
+$ npm run typecheck
+
+> mehmaan@0.1.0 typecheck
+> tsc --noEmit
+
+exit=0
+
+=== Final lint and typecheck with the Phase 0 files present ===
+
+$ npm run lint
+
+> mehmaan@0.1.0 lint
+> eslint . --max-warnings 0
+
+exit=0
+
+$ npm run typecheck
+
+> mehmaan@0.1.0 typecheck
+> tsc --noEmit
+
+exit=0

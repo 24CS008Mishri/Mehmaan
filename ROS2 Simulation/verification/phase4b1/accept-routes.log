@@ -1,0 +1,842 @@
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='', phase='DOCKED', message='idle (ready)')
+SERVICE start/201 
+{"command": "start/201", "destination": null, "event": "command_rejected", "mission_id": "", "phase": "DOCKED", "reason": "unsupported destination or malformed start", "requested_id": "", "sim_s": 2.908, "step": "idle"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='', phase='DOCKED', message='unsupported destination or malformed start')
+SERVICE start/101 
+{"destination": "101", "event": "mission_started", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "room": "101", "sim_s": 2.908, "step": "idle"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 2.908, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='a3230120040746ae90f00012bc4d25e7', phase='DOCKED', message='closing')
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 2.952, "step": "navigating"}
+{"destination": "101", "event": "lid_closed", "lid_rad": -0.021369658393326257, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 2.952, "step": "navigating", "target": "loading"}
+{"destination": "101", "event": "nav2_result", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 11.464, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 11.464, "step": "settling"}
+{"destination": "101", "event": "pose_verified", "heading_error_rad": 0.06612, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "position_error_m": 0.05959, "sim_s": 12.1, "step": "settling", "target": "loading"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "sim_s": 12.1, "step": "opening"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "sim_s": 12.404, "step": "waiting"}
+{"destination": "101", "event": "bin_open", "lid_rad": 1.2161436422251226, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "sim_s": 12.404, "step": "waiting", "target": "loading"}
+SERVICE collect a3230120040746ae90f00012bc4d25e7
+{"command": "collect", "destination": "101", "event": "command_rejected", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "a3230120040746ae90f00012bc4d25e7", "sim_s": 12.432, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='a3230120040746ae90f00012bc4d25e7', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "101", "event": "command_rejected", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 12.444, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='a3230120040746ae90f00012bc4d25e7', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.061961 0.028348 -0.000007]
+    [0.000015 -0.000118 -0.065602]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.061961 0.028348 -0.000000]
+    [0.000000 -0.000002 -0.065602]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load a3230120040746ae90f00012bc4d25e7
+{"destination": "101", "event": "load_confirmed", "lid_rad": 1.2429109954696094, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_LOAD", "sim_s": 24.632, "step": "waiting"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 24.632, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='a3230120040746ae90f00012bc4d25e7', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 24.852, "step": "navigating"}
+{"destination": "101", "event": "lid_closed", "lid_rad": 0.041262638238308946, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 24.852, "step": "navigating", "target": "room101"}
+{"destination": "101", "event": "nav2_result", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 52.388, "status": 4, "step": "navigating", "target": "room101"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 52.388, "step": "settling"}
+{"destination": "101", "event": "pose_verified", "heading_error_rad": 0.05077, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05383, "sim_s": 52.9, "step": "settling", "target": "room101"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 52.9, "step": "opening"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 53.2, "step": "waiting"}
+{"destination": "101", "event": "bin_open", "lid_rad": 1.2143225761250944, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 53.2, "step": "waiting", "target": "room101"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [1.995790 6.456250 -0.000008]
+    [-0.000004 -0.000093 -1.519160]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [1.995790 6.456250 -0.000000]
+    [-0.000000 -0.000002 -1.519160]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 101 0.5367
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [1.995790 6.456250 -0.000000]
+    [-0.000000 -0.000002 -1.519160]
+GROUND_TRUTH a3230120040746ae90f00012bc4d25e7 room101 position_error_m=0.058424 heading_error_rad=0.051636
+SERVICE collect a3230120040746ae90f00012bc4d25e7
+{"destination": "101", "event": "collection_confirmed", "lid_rad": 1.2429109954696107, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 73.168, "step": "waiting"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 73.168, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='a3230120040746ae90f00012bc4d25e7', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 73.4, "step": "navigating"}
+{"destination": "101", "event": "lid_closed", "lid_rad": 0.0372264167590336, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 73.4, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 100.164, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 102.3, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 102.852, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 104.8, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 105.952, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 107.852, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 108.1, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 110.0, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "nav2_result", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 113.584, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "sim_s": 113.584, "step": "settling"}
+{"destination": "101", "event": "pose_verified", "heading_error_rad": 0.03559, "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05961, "sim_s": 114.1, "step": "settling", "target": "dock"}
+{"destination": "101", "event": "transition", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 114.1, "step": "idle"}
+{"destination": "101", "event": "mission_complete", "mission_id": "a3230120040746ae90f00012bc4d25e7", "phase": "DOCKED", "sim_s": 114.1, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.822326 -0.387689 -0.000000]
+    [0.000000 -0.000001 3.106560]
+GROUND_TRUTH a3230120040746ae90f00012bc4d25e7 dock position_error_m=0.058973 heading_error_rad=0.035033
+PASS 101 a3230120040746ae90f00012bc4d25e7
+SERVICE start/102 
+{"destination": "102", "event": "mission_started", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "room": "102", "sim_s": 119.944, "step": "idle"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 119.944, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='88dedd52871a4e0ca43544d2a3679e83', phase='DOCKED', message='closing')
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 119.956, "step": "navigating"}
+{"destination": "102", "event": "lid_closed", "lid_rad": -0.02136966638888366, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 119.956, "step": "navigating", "target": "loading"}
+{"destination": "102", "event": "nav2_result", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 128.396, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 128.396, "step": "settling"}
+{"destination": "102", "event": "pose_verified", "heading_error_rad": 0.03571, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "position_error_m": 0.05786, "sim_s": 128.952, "step": "settling", "target": "loading"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "sim_s": 128.952, "step": "opening"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "sim_s": 129.252, "step": "waiting"}
+{"destination": "102", "event": "bin_open", "lid_rad": 1.2123895838089822, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "sim_s": 129.252, "step": "waiting", "target": "loading"}
+SERVICE collect 88dedd52871a4e0ca43544d2a3679e83
+{"command": "collect", "destination": "102", "event": "command_rejected", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "88dedd52871a4e0ca43544d2a3679e83", "sim_s": 129.26, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='88dedd52871a4e0ca43544d2a3679e83', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "102", "event": "command_rejected", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 129.268, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='88dedd52871a4e0ca43544d2a3679e83', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.063504 0.029261 -0.000006]
+    [0.000000 -0.000147 -0.032912]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.063504 0.029261 -0.000000]
+    [-0.000000 -0.000002 -0.032912]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load 88dedd52871a4e0ca43544d2a3679e83
+{"destination": "102", "event": "load_confirmed", "lid_rad": 1.2429109954696111, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_LOAD", "sim_s": 140.9, "step": "waiting"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "sim_s": 140.9, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='88dedd52871a4e0ca43544d2a3679e83', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "sim_s": 141.152, "step": "navigating"}
+{"destination": "102", "event": "lid_closed", "lid_rad": 0.02349367157421782, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "sim_s": 141.152, "step": "navigating", "target": "room102"}
+{"destination": "102", "event": "nav2_result", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "sim_s": 160.84, "status": 4, "step": "navigating", "target": "room102"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "sim_s": 160.84, "step": "settling"}
+{"destination": "102", "event": "pose_verified", "heading_error_rad": 0.04092, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05563, "sim_s": 161.352, "step": "settling", "target": "room102"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_COLLECTION", "sim_s": 161.352, "step": "opening"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_COLLECTION", "sim_s": 161.652, "step": "waiting"}
+{"destination": "102", "event": "bin_open", "lid_rad": 1.2161429840932434, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_COLLECTION", "sim_s": 161.652, "step": "waiting", "target": "room102"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [5.359160 4.093540 -0.000008]
+    [0.000019 -0.000128 -0.042405]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [5.359160 4.093540 -0.000000]
+    [0.000000 -0.000002 -0.042405]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 102 0.4023
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [5.359160 4.093540 -0.000000]
+    [0.000000 -0.000002 -0.042405]
+GROUND_TRUTH 88dedd52871a4e0ca43544d2a3679e83 room102 position_error_m=0.061182 heading_error_rad=0.042405
+SERVICE collect 88dedd52871a4e0ca43544d2a3679e83
+{"destination": "102", "event": "collection_confirmed", "lid_rad": 1.2429109954696118, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "WAITING_FOR_COLLECTION", "sim_s": 182.292, "step": "waiting"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 182.292, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='88dedd52871a4e0ca43544d2a3679e83', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 182.5, "step": "navigating"}
+{"destination": "102", "event": "lid_closed", "lid_rad": 0.04126260698240928, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 182.5, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 203.952, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 206.052, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 208.352, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "lidar_stop_released", "front_clearance_m": 0.721, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 210.252, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "nav2_result", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 213.704, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "sim_s": 213.704, "step": "settling"}
+{"destination": "102", "event": "pose_verified", "heading_error_rad": 0.09595, "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05453, "sim_s": 214.252, "step": "settling", "target": "dock"}
+{"destination": "102", "event": "transition", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 214.252, "step": "idle"}
+{"destination": "102", "event": "mission_complete", "mission_id": "88dedd52871a4e0ca43544d2a3679e83", "phase": "DOCKED", "sim_s": 214.252, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.822711 -0.389755 -0.000000]
+    [0.000000 -0.000000 3.046700]
+GROUND_TRUTH 88dedd52871a4e0ca43544d2a3679e83 dock position_error_m=0.058198 heading_error_rad=0.094893
+PASS 102 88dedd52871a4e0ca43544d2a3679e83
+SERVICE start/103 
+{"destination": "103", "event": "mission_started", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "room": "103", "sim_s": 219.984, "step": "idle"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 219.984, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='36716e91047a40faa44723bcd0ff8bba', phase='DOCKED', message='closing')
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 220.0, "step": "navigating"}
+{"destination": "103", "event": "lid_closed", "lid_rad": -0.021369666388883244, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 220.0, "step": "navigating", "target": "loading"}
+{"destination": "103", "event": "nav2_result", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 228.252, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 228.252, "step": "settling"}
+{"destination": "103", "event": "pose_verified", "heading_error_rad": 0.04316, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "position_error_m": 0.06152, "sim_s": 228.8, "step": "settling", "target": "loading"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "sim_s": 228.8, "step": "opening"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "sim_s": 229.1, "step": "waiting"}
+{"destination": "103", "event": "bin_open", "lid_rad": 1.2143281489291156, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "sim_s": 229.1, "step": "waiting", "target": "loading"}
+SERVICE collect 36716e91047a40faa44723bcd0ff8bba
+{"command": "collect", "destination": "103", "event": "command_rejected", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "36716e91047a40faa44723bcd0ff8bba", "sim_s": 229.108, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='36716e91047a40faa44723bcd0ff8bba', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "103", "event": "command_rejected", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 229.116, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='36716e91047a40faa44723bcd0ff8bba', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.060877 0.028711 -0.000005]
+    [0.000014 -0.000091 -0.042566]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.060877 0.028711 -0.000000]
+    [0.000000 -0.000000 -0.042566]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load 36716e91047a40faa44723bcd0ff8bba
+{"destination": "103", "event": "load_confirmed", "lid_rad": 1.2429109954696105, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_LOAD", "sim_s": 243.788, "step": "waiting"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 243.788, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='36716e91047a40faa44723bcd0ff8bba', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 244.0, "step": "navigating"}
+{"destination": "103", "event": "lid_closed", "lid_rad": 0.04126260715387171, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 244.0, "step": "navigating", "target": "room103"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 289.456, "step": "navigating", "target": "room103"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 291.552, "step": "navigating", "target": "room103"}
+{"destination": "103", "event": "nav2_result", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 292.64, "status": 4, "step": "navigating", "target": "room103"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "sim_s": 292.64, "step": "settling"}
+{"destination": "103", "event": "pose_verified", "heading_error_rad": 0.03937, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05549, "sim_s": 293.152, "step": "settling", "target": "room103"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_COLLECTION", "sim_s": 293.152, "step": "opening"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_COLLECTION", "sim_s": 293.452, "step": "waiting"}
+{"destination": "103", "event": "bin_open", "lid_rad": 1.212294629131643, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_COLLECTION", "sim_s": 293.452, "step": "waiting", "target": "room103"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [13.572100 6.454030 -0.000014]
+    [0.000000 0.000085 -1.611620]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [13.572100 6.454030 -0.000000]
+    [0.000000 0.000002 -1.611620]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 103 0.5345
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [13.572100 6.454030 -0.000000]
+    [0.000000 0.000002 -1.611620]
+GROUND_TRUTH 36716e91047a40faa44723bcd0ff8bba room103 position_error_m=0.060808 heading_error_rad=0.040824
+SERVICE collect 36716e91047a40faa44723bcd0ff8bba
+{"destination": "103", "event": "collection_confirmed", "lid_rad": 1.2429109954696098, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "WAITING_FOR_COLLECTION", "sim_s": 313.388, "step": "waiting"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 313.388, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='36716e91047a40faa44723bcd0ff8bba', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 313.6, "step": "navigating"}
+{"destination": "103", "event": "lid_closed", "lid_rad": 0.037226408916543365, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 313.6, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 314.152, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 316.252, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 361.3, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 363.4, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 363.552, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 365.5, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 367.052, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 368.952, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 369.3, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 371.2, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "nav2_result", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 374.672, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "sim_s": 374.672, "step": "settling"}
+{"destination": "103", "event": "pose_verified", "heading_error_rad": 0.04069, "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05514, "sim_s": 375.2, "step": "settling", "target": "dock"}
+{"destination": "103", "event": "transition", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 375.2, "step": "idle"}
+{"destination": "103", "event": "mission_complete", "mission_id": "36716e91047a40faa44723bcd0ff8bba", "phase": "DOCKED", "sim_s": 375.2, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.822683 -0.389834 -0.000000]
+    [0.000000 -0.000001 3.105310]
+GROUND_TRUTH 36716e91047a40faa44723bcd0ff8bba dock position_error_m=0.058212 heading_error_rad=0.036283
+PASS 103 36716e91047a40faa44723bcd0ff8bba
+SERVICE start/104 
+{"destination": "104", "event": "mission_started", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "room": "104", "sim_s": 381.272, "step": "idle"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 381.272, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='097f48262b984ed49cb2e1f7f1ef8e78', phase='DOCKED', message='closing')
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 381.3, "step": "navigating"}
+{"destination": "104", "event": "lid_closed", "lid_rad": -0.02136966638888348, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 381.3, "step": "navigating", "target": "loading"}
+{"destination": "104", "event": "nav2_result", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 389.624, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 389.624, "step": "settling"}
+{"destination": "104", "event": "pose_verified", "heading_error_rad": 0.01526, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "position_error_m": 0.05833, "sim_s": 390.152, "step": "settling", "target": "loading"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "sim_s": 390.152, "step": "opening"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "sim_s": 390.452, "step": "waiting"}
+{"destination": "104", "event": "bin_open", "lid_rad": 1.2161423043033623, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "sim_s": 390.452, "step": "waiting", "target": "loading"}
+SERVICE collect 097f48262b984ed49cb2e1f7f1ef8e78
+{"command": "collect", "destination": "104", "event": "command_rejected", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "097f48262b984ed49cb2e1f7f1ef8e78", "sim_s": 390.46, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='097f48262b984ed49cb2e1f7f1ef8e78', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "104", "event": "command_rejected", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 390.464, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='097f48262b984ed49cb2e1f7f1ef8e78', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.064629 0.030429 -0.000003]
+    [0.000000 -0.000080 -0.014251]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.064629 0.030429 -0.000000]
+    [0.000000 -0.000002 -0.014251]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load 097f48262b984ed49cb2e1f7f1ef8e78
+{"destination": "104", "event": "load_confirmed", "lid_rad": 1.2429109954696111, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_LOAD", "sim_s": 405.58, "step": "waiting"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "sim_s": 405.58, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='097f48262b984ed49cb2e1f7f1ef8e78', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "sim_s": 405.8, "step": "navigating"}
+{"destination": "104", "event": "lid_closed", "lid_rad": 0.037226397355164594, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "sim_s": 405.8, "step": "navigating", "target": "room104"}
+{"destination": "104", "event": "nav2_result", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "sim_s": 462.32, "status": 4, "step": "navigating", "target": "room104"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "sim_s": 462.32, "step": "settling"}
+{"destination": "104", "event": "pose_verified", "heading_error_rad": 0.0635, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05146, "sim_s": 462.852, "step": "settling", "target": "room104"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_COLLECTION", "sim_s": 462.852, "step": "opening"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_COLLECTION", "sim_s": 463.152, "step": "waiting"}
+{"destination": "104", "event": "bin_open", "lid_rad": 1.2161379027385315, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_COLLECTION", "sim_s": 463.152, "step": "waiting", "target": "room104"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [17.698300 6.452940 -0.000009]
+    [0.000004 -0.000107 -1.636070]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [17.698300 6.452940 -0.000000]
+    [0.000000 -0.000000 -1.636070]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 104 0.5334
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [17.698300 6.452940 -0.000000]
+    [0.000000 -0.000000 -1.636070]
+GROUND_TRUTH 097f48262b984ed49cb2e1f7f1ef8e78 room104 position_error_m=0.057215 heading_error_rad=0.065274
+SERVICE collect 097f48262b984ed49cb2e1f7f1ef8e78
+{"destination": "104", "event": "collection_confirmed", "lid_rad": 1.24291099546961, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "WAITING_FOR_COLLECTION", "sim_s": 485.356, "step": "waiting"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 485.356, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='097f48262b984ed49cb2e1f7f1ef8e78', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 485.6, "step": "navigating"}
+{"destination": "104", "event": "lid_closed", "lid_rad": 0.03722642920174485, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 485.6, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 540.652, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 542.7, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 543.052, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 545.0, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 546.752, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 548.652, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "nav2_result", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 552.092, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "sim_s": 552.092, "step": "settling"}
+{"destination": "104", "event": "pose_verified", "heading_error_rad": 0.07206, "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.0601, "sim_s": 552.6, "step": "settling", "target": "dock"}
+{"destination": "104", "event": "transition", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 552.6, "step": "idle"}
+{"destination": "104", "event": "mission_complete", "mission_id": "097f48262b984ed49cb2e1f7f1ef8e78", "phase": "DOCKED", "sim_s": 552.6, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.821246 -0.387850 -0.000000]
+    [0.000000 -0.000001 3.068290]
+GROUND_TRUTH 097f48262b984ed49cb2e1f7f1ef8e78 dock position_error_m=0.059997 heading_error_rad=0.073303
+PASS 104 097f48262b984ed49cb2e1f7f1ef8e78
+SERVICE start/105 
+{"destination": "105", "event": "mission_started", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "room": "105", "sim_s": 558.908, "step": "idle"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 558.908, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='ea2ca92de90b4ded8a3059aad87220ef', phase='DOCKED', message='closing')
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 558.952, "step": "navigating"}
+{"destination": "105", "event": "lid_closed", "lid_rad": -0.021369666388883206, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 558.952, "step": "navigating", "target": "loading"}
+{"destination": "105", "event": "nav2_result", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 567.068, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 567.068, "step": "settling"}
+{"destination": "105", "event": "pose_verified", "heading_error_rad": 0.05758, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "position_error_m": 0.06325, "sim_s": 567.6, "step": "settling", "target": "loading"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "sim_s": 567.6, "step": "opening"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "sim_s": 567.9, "step": "waiting"}
+{"destination": "105", "event": "bin_open", "lid_rad": 1.2123907739672346, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "sim_s": 567.9, "step": "waiting", "target": "loading"}
+SERVICE collect ea2ca92de90b4ded8a3059aad87220ef
+{"command": "collect", "destination": "105", "event": "command_rejected", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "ea2ca92de90b4ded8a3059aad87220ef", "sim_s": 567.908, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='ea2ca92de90b4ded8a3059aad87220ef', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "105", "event": "command_rejected", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 567.92, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='ea2ca92de90b4ded8a3059aad87220ef', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.059072 0.027850 -0.000006]
+    [0.000013 -0.000094 -0.053674]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.059072 0.027850 -0.000000]
+    [0.000000 -0.000000 -0.053674]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load ea2ca92de90b4ded8a3059aad87220ef
+{"destination": "105", "event": "load_confirmed", "lid_rad": 1.2429109954696103, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_LOAD", "sim_s": 581.956, "step": "waiting"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "sim_s": 581.956, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='ea2ca92de90b4ded8a3059aad87220ef', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "sim_s": 582.2, "step": "navigating"}
+{"destination": "105", "event": "lid_closed", "lid_rad": 0.04126262052759621, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "sim_s": 582.2, "step": "navigating", "target": "room105"}
+{"destination": "105", "event": "nav2_result", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "sim_s": 616.576, "status": 4, "step": "navigating", "target": "room105"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "sim_s": 616.576, "step": "settling"}
+{"destination": "105", "event": "pose_verified", "heading_error_rad": 0.0325, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05628, "sim_s": 617.1, "step": "settling", "target": "room105"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_COLLECTION", "sim_s": 617.1, "step": "opening"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_COLLECTION", "sim_s": 617.4, "step": "waiting"}
+{"destination": "105", "event": "bin_open", "lid_rad": 1.2143224091501383, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_COLLECTION", "sim_s": 617.4, "step": "waiting", "target": "room105"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.802540 7.146610 -0.000012]
+    [0.000008 -0.000146 1.537810]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.802540 7.146610 -0.000000]
+    [0.000000 -0.000002 1.537810]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 105 0.5339
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.802540 7.146610 -0.000000]
+    [0.000000 -0.000002 1.537810]
+GROUND_TRUTH ea2ca92de90b4ded8a3059aad87220ef room105 position_error_m=0.056172 heading_error_rad=0.032986
+SERVICE collect ea2ca92de90b4ded8a3059aad87220ef
+{"destination": "105", "event": "collection_confirmed", "lid_rad": 1.2429109954696105, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "WAITING_FOR_COLLECTION", "sim_s": 638.02, "step": "waiting"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 638.02, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='ea2ca92de90b4ded8a3059aad87220ef', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 638.252, "step": "navigating"}
+{"destination": "105", "event": "lid_closed", "lid_rad": 0.037226404360526474, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 638.252, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 672.152, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 674.5, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 674.652, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 676.552, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "nav2_result", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 681.888, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "sim_s": 681.888, "step": "settling"}
+{"destination": "105", "event": "pose_verified", "heading_error_rad": 0.02518, "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05751, "sim_s": 682.4, "step": "settling", "target": "dock"}
+{"destination": "105", "event": "transition", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 682.4, "step": "idle"}
+{"destination": "105", "event": "mission_complete", "mission_id": "ea2ca92de90b4ded8a3059aad87220ef", "phase": "DOCKED", "sim_s": 682.4, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.822613 -0.387036 -0.000000]
+    [0.000000 -0.000000 3.118920]
+GROUND_TRUTH ea2ca92de90b4ded8a3059aad87220ef dock position_error_m=0.058833 heading_error_rad=0.022673
+PASS 105 ea2ca92de90b4ded8a3059aad87220ef
+SERVICE start/106 
+{"destination": "106", "event": "mission_started", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "room": "106", "sim_s": 688.564, "step": "idle"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 688.564, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='9dc82122166744ababe5ed252eca5412', phase='DOCKED', message='closing')
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 688.6, "step": "navigating"}
+{"destination": "106", "event": "lid_closed", "lid_rad": -0.021369666388883192, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 688.6, "step": "navigating", "target": "loading"}
+{"destination": "106", "event": "nav2_result", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 696.916, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 696.916, "step": "settling"}
+{"destination": "106", "event": "pose_verified", "heading_error_rad": 0.05269, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "position_error_m": 0.05692, "sim_s": 697.452, "step": "settling", "target": "loading"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "sim_s": 697.452, "step": "opening"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "sim_s": 697.752, "step": "waiting"}
+{"destination": "106", "event": "bin_open", "lid_rad": 1.2178428486015211, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "sim_s": 697.752, "step": "waiting", "target": "loading"}
+SERVICE collect 9dc82122166744ababe5ed252eca5412
+{"command": "collect", "destination": "106", "event": "command_rejected", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "9dc82122166744ababe5ed252eca5412", "sim_s": 697.76, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='9dc82122166744ababe5ed252eca5412', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "106", "event": "command_rejected", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 697.768, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='9dc82122166744ababe5ed252eca5412', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.061987 0.028159 -0.000007]
+    [0.000016 -0.000114 -0.051878]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.061987 0.028159 -0.000000]
+    [0.000000 -0.000002 -0.051878]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load 9dc82122166744ababe5ed252eca5412
+{"destination": "106", "event": "load_confirmed", "lid_rad": 1.2429109954696105, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_LOAD", "sim_s": 710.752, "step": "waiting"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "sim_s": 710.752, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='9dc82122166744ababe5ed252eca5412', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "sim_s": 711.0, "step": "navigating"}
+{"destination": "106", "event": "lid_closed", "lid_rad": 0.008676235171249727, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "sim_s": 711.0, "step": "navigating", "target": "room106"}
+{"destination": "106", "event": "nav2_result", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "sim_s": 737.424, "status": 4, "step": "navigating", "target": "room106"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "sim_s": 737.424, "step": "settling"}
+{"destination": "106", "event": "pose_verified", "heading_error_rad": 0.06609, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06127, "sim_s": 737.952, "step": "settling", "target": "room106"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_COLLECTION", "sim_s": 737.952, "step": "opening"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_COLLECTION", "sim_s": 738.256, "step": "waiting"}
+{"destination": "106", "event": "bin_open", "lid_rad": 1.21432595007851, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_COLLECTION", "sim_s": 738.256, "step": "waiting", "target": "room106"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.206420 7.139220 -0.000007]
+    [0.000011 -0.000146 1.635600]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.206420 7.139220 -0.000000]
+    [-0.000000 -0.000002 1.635600]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 106 0.5413
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.206420 7.139220 -0.000000]
+    [-0.000000 -0.000002 1.635600]
+GROUND_TRUTH 9dc82122166744ababe5ed252eca5412 room106 position_error_m=0.062279 heading_error_rad=0.064804
+SERVICE collect 9dc82122166744ababe5ed252eca5412
+{"destination": "106", "event": "collection_confirmed", "lid_rad": 1.2429109954696111, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "WAITING_FOR_COLLECTION", "sim_s": 755.836, "step": "waiting"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 755.836, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='9dc82122166744ababe5ed252eca5412', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 756.1, "step": "navigating"}
+{"destination": "106", "event": "lid_closed", "lid_rad": 0.010752551368521416, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 756.1, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 783.952, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 785.9, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 786.1, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 788.052, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 788.3, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 790.2, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 792.056, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "lidar_stop_released", "front_clearance_m": 0.721, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 794.0, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "nav2_result", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 797.136, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "sim_s": 797.136, "step": "settling"}
+{"destination": "106", "event": "pose_verified", "heading_error_rad": 0.03426, "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.06185, "sim_s": 797.708, "step": "settling", "target": "dock"}
+{"destination": "106", "event": "transition", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 797.708, "step": "idle"}
+{"destination": "106", "event": "mission_complete", "mission_id": "9dc82122166744ababe5ed252eca5412", "phase": "DOCKED", "sim_s": 797.708, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.821022 -0.385322 -0.000000]
+    [0.000000 -0.000001 3.108100]
+GROUND_TRUTH 9dc82122166744ababe5ed252eca5412 dock position_error_m=0.060777 heading_error_rad=0.033493
+PASS 106 9dc82122166744ababe5ed252eca5412
+SERVICE start/107 
+{"destination": "107", "event": "mission_started", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "room": "107", "sim_s": 803.012, "step": "idle"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 803.012, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='2134e0a33cc540cd9de846fdfbb26a4a', phase='DOCKED', message='closing')
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 803.06, "step": "navigating"}
+{"destination": "107", "event": "lid_closed", "lid_rad": -0.021369666388884722, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 803.06, "step": "navigating", "target": "loading"}
+{"destination": "107", "event": "nav2_result", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 811.488, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 811.488, "step": "settling"}
+{"destination": "107", "event": "pose_verified", "heading_error_rad": 0.03751, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "position_error_m": 0.0593, "sim_s": 812.012, "step": "settling", "target": "loading"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "sim_s": 812.012, "step": "opening"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "sim_s": 812.3, "step": "waiting"}
+{"destination": "107", "event": "bin_open", "lid_rad": 1.2081118805091449, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "sim_s": 812.3, "step": "waiting", "target": "loading"}
+SERVICE collect 2134e0a33cc540cd9de846fdfbb26a4a
+{"command": "collect", "destination": "107", "event": "command_rejected", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "2134e0a33cc540cd9de846fdfbb26a4a", "sim_s": 812.308, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='2134e0a33cc540cd9de846fdfbb26a4a', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/108 
+{"command": "start/108", "destination": "107", "event": "command_rejected", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 812.316, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='2134e0a33cc540cd9de846fdfbb26a4a', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.063535 0.029511 -0.000010]
+    [0.000025 -0.000162 -0.038926]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.063535 0.029511 -0.000000]
+    [0.000000 -0.000000 -0.038926]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load 2134e0a33cc540cd9de846fdfbb26a4a
+{"destination": "107", "event": "load_confirmed", "lid_rad": 1.242910995469611, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_LOAD", "sim_s": 823.404, "step": "waiting"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 823.404, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='2134e0a33cc540cd9de846fdfbb26a4a', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 823.652, "step": "navigating"}
+{"destination": "107", "event": "lid_closed", "lid_rad": 0.03722640772645859, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 823.652, "step": "navigating", "target": "room107"}
+{"destination": "107", "event": "nav2_result", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 859.596, "status": 4, "step": "navigating", "target": "room107"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 859.596, "step": "settling"}
+{"destination": "107", "event": "pose_verified", "heading_error_rad": 0.07741, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.04992, "sim_s": 860.152, "step": "settling", "target": "room107"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 860.152, "step": "opening"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 860.452, "step": "waiting"}
+{"destination": "107", "event": "bin_open", "lid_rad": 1.2161379858549393, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 860.452, "step": "waiting", "target": "room107"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [9.251850 7.146960 -0.000008]
+    [-0.000004 -0.000094 1.648550]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [9.251850 7.146960 -0.000000]
+    [-0.000000 -0.000002 1.648550]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 107 0.5335
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [9.251850 7.146960 -0.000000]
+    [-0.000000 -0.000002 1.648550]
+GROUND_TRUTH 2134e0a33cc540cd9de846fdfbb26a4a room107 position_error_m=0.053663 heading_error_rad=0.077754
+SERVICE collect 2134e0a33cc540cd9de846fdfbb26a4a
+{"destination": "107", "event": "collection_confirmed", "lid_rad": 1.242910995469611, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 878.696, "step": "waiting"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 878.696, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='2134e0a33cc540cd9de846fdfbb26a4a', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 878.9, "step": "navigating"}
+{"destination": "107", "event": "lid_closed", "lid_rad": 0.041262660023917305, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 878.9, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 914.0, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 916.256, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 916.5, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 918.452, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 918.656, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 921.252, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "nav2_result", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 926.34, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "sim_s": 926.34, "step": "settling"}
+{"destination": "107", "event": "pose_verified", "heading_error_rad": 0.03629, "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05798, "sim_s": 926.9, "step": "settling", "target": "dock"}
+{"destination": "107", "event": "transition", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 926.9, "step": "idle"}
+{"destination": "107", "event": "mission_complete", "mission_id": "2134e0a33cc540cd9de846fdfbb26a4a", "phase": "DOCKED", "sim_s": 926.9, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.822624 -0.385733 -0.000000]
+    [-0.000000 -0.000002 3.107540]
+GROUND_TRUTH 2134e0a33cc540cd9de846fdfbb26a4a dock position_error_m=0.059123 heading_error_rad=0.034053
+PASS 107 2134e0a33cc540cd9de846fdfbb26a4a
+SERVICE start/108 
+{"destination": "108", "event": "mission_started", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "room": "108", "sim_s": 932.056, "step": "idle"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 932.056, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d6d73fc1b563477ba8fe0bb65136f001', phase='DOCKED', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 932.1, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": -0.021369666388885943, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 932.1, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "nav2_result", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 940.56, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 940.56, "step": "settling"}
+{"destination": "108", "event": "pose_verified", "heading_error_rad": 0.03959, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "position_error_m": 0.06542, "sim_s": 941.1, "step": "settling", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "sim_s": 941.1, "step": "opening"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "sim_s": 941.4, "step": "waiting"}
+{"destination": "108", "event": "bin_open", "lid_rad": 1.2123902491332654, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "sim_s": 941.4, "step": "waiting", "target": "loading"}
+SERVICE collect d6d73fc1b563477ba8fe0bb65136f001
+{"command": "collect", "destination": "108", "event": "command_rejected", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "d6d73fc1b563477ba8fe0bb65136f001", "sim_s": 941.42, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='d6d73fc1b563477ba8fe0bb65136f001', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+SERVICE start/101 
+{"command": "start/101", "destination": "108", "event": "command_rejected", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "reason": "dock is unavailable", "requested_id": "", "sim_s": 941.44, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='d6d73fc1b563477ba8fe0bb65136f001', phase='WAITING_FOR_LOAD', message='dock is unavailable')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.059510 0.025953 -0.000011]
+    [0.000028 -0.000179 -0.038871]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.059510 0.025953 -0.000000]
+    [0.000000 -0.000000 -0.038871]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+SERVICE load d6d73fc1b563477ba8fe0bb65136f001
+{"destination": "108", "event": "load_confirmed", "lid_rad": 1.242910995469611, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_LOAD", "sim_s": 952.764, "step": "waiting"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 952.764, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d6d73fc1b563477ba8fe0bb65136f001', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 953.052, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": 0.0049174594482877705, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 953.052, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1000.304, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1002.252, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1002.504, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1004.4, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.722, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1004.6, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.721, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1007.0, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.723, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1007.8, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.738, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1008.2, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "nav2_result", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1010.148, "status": 4, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "sim_s": 1010.148, "step": "settling"}
+{"destination": "108", "event": "pose_verified", "heading_error_rad": 0.06397, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.0557, "sim_s": 1010.7, "step": "settling", "target": "room108"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_COLLECTION", "sim_s": 1010.7, "step": "opening"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_COLLECTION", "sim_s": 1011.0, "step": "waiting"}
+{"destination": "108", "event": "bin_open", "lid_rad": 1.2122946450187364, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_COLLECTION", "sim_s": 1011.0, "step": "waiting", "target": "room108"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [14.272500 7.147330 -0.000021]
+    [-0.000000 0.000122 1.508330]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [14.272500 7.147330 -0.000000]
+    [0.000000 0.000001 1.508330]
+HOLD duration_wall_s=1.5 position_drift_m=0.000000 yaw_drift_rad=0.000000
+CLEARANCE 108 0.5332
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [14.272500 7.147330 -0.000000]
+    [0.000000 0.000001 1.508330]
+GROUND_TRUTH d6d73fc1b563477ba8fe0bb65136f001 room108 position_error_m=0.059417 heading_error_rad=0.062466
+SERVICE collect d6d73fc1b563477ba8fe0bb65136f001
+{"destination": "108", "event": "collection_confirmed", "lid_rad": 1.2429109954696107, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "WAITING_FOR_COLLECTION", "sim_s": 1026.264, "step": "waiting"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1026.264, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d6d73fc1b563477ba8fe0bb65136f001', phase='RETURNING_TO_DOCK', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1026.552, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": 0.004917463401731192, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1026.552, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.744, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1027.376, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.722, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1028.312, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.722, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1028.512, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.722, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1029.252, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.721, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1029.952, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.715, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1031.452, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.715, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1031.556, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.715, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1031.904, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.722, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1032.352, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.73, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1033.964, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": 0.73, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1034.184, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": 0.73, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1034.3, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1038.356, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1040.352, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1040.66, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1042.616, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1042.9, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1044.852, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1089.16, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1091.152, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1093.156, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "lidar_stop_released", "front_clearance_m": null, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1095.056, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "nav2_result", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1098.372, "status": 4, "step": "navigating", "target": "dock"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "sim_s": 1098.372, "step": "settling"}
+{"destination": "108", "event": "pose_verified", "heading_error_rad": 0.04536, "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.06201, "sim_s": 1098.9, "step": "settling", "target": "dock"}
+{"destination": "108", "event": "transition", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 1098.9, "step": "idle"}
+{"destination": "108", "event": "mission_complete", "mission_id": "d6d73fc1b563477ba8fe0bb65136f001", "phase": "DOCKED", "sim_s": 1098.9, "step": "idle", "target": "dock"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.820287 -0.386034 -0.000000]
+    [0.000000 -0.000002 3.095220]
+GROUND_TRUTH d6d73fc1b563477ba8fe0bb65136f001 dock position_error_m=0.061324 heading_error_rad=0.046373
+PASS 108 d6d73fc1b563477ba8fe0bb65136f001

@@ -96,6 +96,8 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
   }
   if (!stay) return { status: 404, error: 'Room not found.' };
   if (command.op === 'close-stay') {
+    if (doc.state.orders.some(o => o.stayId === command.stayId && o.ros && o.assignment))
+      return { status: 409, error: 'Wait for the delivery robot to return to its dock before checkout.' };
     const updated = applyBilling(billing, { kind: 'checkout', room, stayId: command.stayId, now: timestamp });
     if (updated === billing) return { status: 409, error: 'This stay has changed or has unpaid charges.' };
     commitStayChanges(doc, holdStayDeliveries({ ...doc.state, billing: updated }, command.stayId));

@@ -1,22 +1,20 @@
 'use client';
 
+import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
+import Link from 'next/link';
 import { useState } from 'react';
-import { robotRoster } from '../lib/order-details';
 import { useStore } from '../lib/store';
-import type { WorkerRequest } from '../lib/worker-requests';
-import type { useFleet } from './useFleet';
-import LiveRobotViewport from './LiveRobotViewport';
-import { simulationHeight } from './SimulationPlaceholder';
+import { dispatchStatus, type WorkerRequest } from '../lib/worker-requests';
 
 type OrderRequest = Extract<WorkerRequest, { type: 'order' }>;
-type Fleet = ReturnType<typeof useFleet>;
 
-export function WorkerDeliveryControls({ order, fleet }: { order: OrderRequest; fleet: Fleet }) {
-  const { dispatch, robotStatuses } = useStore();
-  const [robotId, setRobotId] = useState('');
+export function WorkerDeliveryControls({ order }: { order: OrderRequest }) {
+  const { state, dispatch, robotStatuses } = useStore();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState('');
   const { delivery } = order;
+  const groundFloorRobot = robotForRoom(order.room);
+  const robot = robotStatuses.find(r => r.id === groundFloorRobot);
 
   async function apply(action: () => Promise<boolean>) {
     setBusy(true);
@@ -25,53 +23,18 @@ export function WorkerDeliveryControls({ order, fleet }: { order: OrderRequest; 
     setBusy(false);
   }
 
-  if (delivery) {
-    const name = robotRoster.find(({ id }) => id === delivery.robotId)?.name ?? delivery.robotId;
-    const ownsMission = fleet.ownsMission(delivery.id);
-    const source = ownsMission ? fleet.robots[delivery.robotId]?.handle : undefined;
-    return <>
-      <p>{name} · {delivery.label}</p>
-      {source && <LiveRobotViewport key={delivery.id} source={source} style={{ height: simulationHeight }}
-        acceptsFrame={(frame) => frame.delivery?.orderId === order.id && frame.delivery.taskId === delivery.id} />}
-      {delivery.interrupted ? <p>Review this delivery in Fleet &amp; Deliveries.</p> : ownsMission ?
-        <div className="ops-delivery-actions">
-          {delivery.phase === 'COLLECTING' && !delivery.loadConfirmed && <button type="button" className="btn btn-primary"
-            disabled={busy || !delivery.binOpen || Boolean(order.issue)}
-            onClick={() => void apply(() => fleet.confirm(order.id, delivery.robotId, delivery.id, 'COLLECTING'))}>
-            Confirm loaded and send
-          </button>}
-          {delivery.phase === 'COLLECTING' && !delivery.loadConfirmed && <button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => void apply(() => dispatch({ type: 'RELEASE_ORDER', id: order.id, missionId: delivery.id }))}>
-            Release robot
-          </button>}
-          <button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => void apply(() => dispatch({ type: 'INTERRUPT_MISSION', id: order.id, missionId: delivery.id }))}>
-            Report robot problem
-          </button>
-        </div> : <p>Use the Worker tab that assigned this robot.</p>}
+  if (state.hotelSimulation && groundFloorRobot) {
+    return <div className="ops-delivery-actions">
+      <p>{dispatchStatus(order, robot)}</p>
+      <Link prefetch={false} href={'/simulation/staff?order=' + encodeURIComponent(order.id)}>Open Room {order.room} simulation</Link>
+      {!delivery && order.status === 'Claimed' && <button className="btn btn-primary" type="button"
+        disabled={busy || !!order.issue || order.paymentPending || !robot?.available}
+        onClick={() => void apply(() => dispatch({ type: 'ASSIGN_ORDER', id: order.id,
+          robotId: groundFloorRobot, missionId: crypto.randomUUID() }))}>Assign food robot</button>}
       {issue && <p role="alert">{issue}</p>}
-    </>;
+    </div>;
   }
-
-  if (order.status !== 'Claimed') return null;
-  if (!order.hasRoute) return <p>This room needs a configured robot route before dispatch.</p>;
-  if (order.issue) return null;
-  const available = robotStatuses.filter(({ id, available }) => available && fleet.robots[id]?.handle);
-  const selected = available.find(({ id }) => id === robotId);
-  return <form className="field" onSubmit={(event) => {
-    event.preventDefault();
-    if (selected && !busy) void apply(async () => await fleet.assign(order.id, selected.id) === 'accepted');
-  }}>
-    {available.length ? <>
-      <label htmlFor={`robot-${order.id}`}>Available robots</label>
-      <select className="input" id={`robot-${order.id}`} value={selected?.id ?? ''} onChange={(event) => setRobotId(event.target.value)}>
-        <option value="">Choose a robot</option>
-        {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <button type="submit" className="btn btn-primary" disabled={busy || !selected}>Assign robot</button>
-    </> : <p role="status">No robots are ready to assign.</p>}
-    {issue && <p role="alert">{issue}</p>}
-  </form>;
+  return <p>{dispatchStatus(order, robot)}</p>;
 }
 
 export function WorkerDeliveryRecovery({ order }: { order: OrderRequest }) {

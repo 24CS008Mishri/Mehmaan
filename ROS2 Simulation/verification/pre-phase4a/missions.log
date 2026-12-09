@@ -1,0 +1,26 @@
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a loading
+ROS {"event": "pose_verified", "heading_error_rad": 0.01528, "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "DOCKED", "position_error_m": 0.0611, "sim_s": 23.852, "step": "settling", "target": "loading"}
+ROS {"event": "bin_open", "lid_rad": 1.2161399173301786, "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "WAITING_FOR_LOAD", "sim_s": 24.152, "step": "waiting", "target": "loading"}
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a load
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a departing
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a outbound
+ROS {"event": "pose_verified", "heading_error_rad": 0.03342, "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06113, "sim_s": 73.6, "step": "settling", "target": "room102"}
+ROS {"event": "bin_open", "lid_rad": 1.212387332450963, "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 73.9, "step": "waiting", "target": "room102"}
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a collection
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a returning
+ROS {"event": "pose_verified", "heading_error_rad": 0.02004, "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05277, "sim_s": 161.852, "step": "settling", "target": "dock"}
+ROS {"event": "mission_complete", "mission_id": "44cbef0587f94c949945aaab50704a4a", "phase": "DOCKED", "sim_s": 161.852, "step": "idle", "target": "dock"}
+[Room 102] d50ad7a2-38bb-4d6c-a8d3-173379bcdd39 44cbef0587f94c949945aaab50704a4a docked
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 loading
+ROS {"event": "pose_verified", "heading_error_rad": 0.01849, "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "DOCKED", "position_error_m": 0.06491, "sim_s": 171.852, "step": "settling", "target": "loading"}
+ROS {"event": "bin_open", "lid_rad": 1.2161423042891468, "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "WAITING_FOR_LOAD", "sim_s": 172.152, "step": "waiting", "target": "loading"}
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 load
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 departing
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 outbound
+ROS {"event": "pose_verified", "heading_error_rad": 0.03624, "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06286, "sim_s": 224.8, "step": "settling", "target": "room102"}
+ROS {"event": "bin_open", "lid_rad": 1.2161426162273847, "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "WAITING_FOR_COLLECTION", "sim_s": 225.1, "step": "waiting", "target": "room102"}
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 collection
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 returning
+ROS {"event": "pose_verified", "heading_error_rad": 0.0311, "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.0564, "sim_s": 252.304, "step": "settling", "target": "dock"}
+ROS {"event": "mission_complete", "mission_id": "977cca4999ef49aa8489ea3a6118cd66", "phase": "DOCKED", "sim_s": 252.304, "step": "idle", "target": "dock"}
+[Room 102] 6d261400-f704-4ea3-90fd-b0a40f9a65ca 977cca4999ef49aa8489ea3a6118cd66 docked

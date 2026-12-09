@@ -1,0 +1,37 @@
+▲ Next.js 16.3.4
+- Local:         http://127.0.0.1:3031
+- Network:       http://127.0.0.1:3031
+✓ Ready in 290ms
+✓ Running next.config.mjs took 36ms
+(node:40205) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d loading 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d load 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d departing 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d outbound 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d outbound 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d outbound 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d outbound 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d collection 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d collection 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d returning 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d returning 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d returning 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d returning 
+[Room 108] 37ce498d-2098-48ec-9069-06a712749607 7fad499e8135409bbdd6539493f4dc6d docked 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 loading 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 load 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 departing 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 outbound 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 outbound 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 collection 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 returning 
+[Room 102] a89c97d6-9b79-4a87-bc97-a0420024a0ae bccd5bb5d9f443159eacf58869b7d343 docked 

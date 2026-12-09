@@ -1,0 +1,14 @@
+$ ign gazebo --versions
+6.18.0
+
+$ ign sdf -k /home/jenil/Mhemaan/ROS2\ Simulation/ws/src/mehmaan_phase0/worlds/smoke.sdf
+[1;31mError [SDF.cc:160][0m Tried to use callback in sdf::findFile(), but the callback is empty.  Did you call sdf::setFindCallback()?
+Error Code 13: [/sdf/world[@name="phase0"]/include[0]/uri:/home/jenil/Mhemaan/ROS2 Simulation/ws/src/mehmaan_phase0/worlds/smoke.sdf:L28]: Msg: Unable to find uri[model://phase0_robot]
+
+$ SDF_PATH=/home/jenil/Mhemaan/ROS2\ Simulation/ws/src/mehmaan_phase0/models ign sdf -k /home/jenil/Mhemaan/ROS2\ Simulation/ws/src/mehmaan_phase0/worlds/smoke.sdf
+Valid.
+exit=0
+
+$ ign sdf -k /home/jenil/Mhemaan/ROS2\ Simulation/ws/src/mehmaan_phase0/models/phase0_robot/model.sdf
+Valid.
+exit=0

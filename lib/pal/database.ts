@@ -45,16 +45,16 @@ export type Conversation = {
   lastConfirmed?: { id: string; result: TurnResult }; turns: Record<string, TurnResult>;
 };
 export type PalSession = { id: string; expiresAt: number; echoed: string[]; welcomeTurnId?: string };
-export type Session = { actor: Actor; expiresAt: number; conversation: Conversation; localDemo?: true; fleetSession?: string; live?: PalSession; liveStarting?: number; lastStart?: number;
+export type Session = { actor: Actor; expiresAt: number; conversation: Conversation; localDemo?: true; live?: PalSession; liveStarting?: number; lastStart?: number;
   writes: Record<string, boolean>; workerCredential?: string };
 export type RecordState = {
   state: StoreState; revision: number; sessions: Record<string, Session>; rates: Record<string, { attempts: number; until: number }>;
   invites?: Record<string, { room: string; stayId: string; expiresAt: number }>;
-  fleetLeases?: Record<string, { sessionId: string; ready: string[]; expiresAt: number }>;
   guestEmails?: Record<string, GuestEmailJob>;
 };
 type Work<T> = (record: RecordState) => T;
 const demoScope = new AsyncLocalStorage<{ key: string; create: boolean }>();
+export const demoKey = () => demoScope.getStore()?.key;
 export const inDemo = <T>(key: string, work: () => T, create = false) => demoScope.run({ key, create }, work);
 
 const initial = (): RecordState => ({ state: restoreOrders(createDemoState()), revision: 0, sessions: {}, rates: {} });
@@ -94,7 +94,7 @@ function postgresPool(connection: string) {
   return remote;
 }
 
-function fileDatabase() {
+export function fileDatabase() {
   if (process.env.VERCEL) throw new Error('PAL_DATABASE_URL is required for serverless deployment.');
   const path = resolve(process.env.PAL_DB_PATH || '.mehmaan/pal.sqlite');
   if (sqlite?.path === path) return sqlite.db;

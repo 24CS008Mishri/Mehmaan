@@ -1,0 +1,409 @@
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-21-12-13-108068-hp-victus-53101
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [53118]
+[INFO] [parameter_bridge-2]: process started with pid [53120]
+[INFO] [robot_io.py-3]: process started with pid [53122]
+[INFO] [map_localizer.py-4]: process started with pid [53124]
+[INFO] [mission_controller.py-5]: process started with pid [53126]
+[INFO] [map_server-6]: process started with pid [53128]
+[INFO] [controller_server-7]: process started with pid [53130]
+[INFO] [planner_server-8]: process started with pid [53132]
+[INFO] [behavior_server-9]: process started with pid [53134]
+[INFO] [bt_navigator-10]: process started with pid [53136]
+[INFO] [lifecycle_manager-11]: process started with pid [53138]
+[controller_server-7] [INFO] [1796571733.455277790] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571733.467435492] [controller_server]: Creating controller server
+[planner_server-8] [INFO] [1796571733.472517285] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571733.484704661] [planner_server]: Creating
+[lifecycle_manager-11] [INFO] [1796571733.514350333] [hotel_lifecycle]: Creating
+[lifecycle_manager-11] [INFO] [1796571733.535934429] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-6] [INFO] [1796571733.552305103] [map_server]: 
+[map_server-6] 	map_server lifecycle node launched. 
+[map_server-6] 	Waiting on external lifecycle transitions to activate
+[map_server-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-6] [INFO] [1796571733.552613004] [map_server]: Creating
+[planner_server-8] [INFO] [1796571733.562633002] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571733.567409379] [global_costmap.global_costmap]: Creating Costmap
+[controller_server-7] [INFO] [1796571733.585923415] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571733.586618812] [local_costmap.local_costmap]: Creating Costmap
+[bt_navigator-10] [INFO] [1796571733.615523727] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796571733.615724692] [bt_navigator]: Creating
+[behavior_server-9] [INFO] [1796571733.633481139] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-11] [INFO] [1796571733.643999321] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796571733.644102886] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[map_server-6] [INFO] [1796571733.645005472] [map_server]: Configuring
+[map_server-6] [INFO] [1796571733.645092773] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-_2u2pj7a/hotel.yaml
+[map_server-6] [INFO] [1796571733.647317039] [map_io]: resolution: 0.05
+[map_server-6] [INFO] [1796571733.647353240] [map_io]: origin[0]: -2
+[map_server-6] [INFO] [1796571733.647358876] [map_io]: origin[1]: -1.6
+[map_server-6] [INFO] [1796571733.647363086] [map_io]: origin[2]: 0
+[map_server-6] [INFO] [1796571733.647367534] [map_io]: free_thresh: 0.25
+[map_server-6] [INFO] [1796571733.647372204] [map_io]: occupied_thresh: 0.65
+[map_server-6] [INFO] [1796571733.647378235] [map_io]: mode: trinary
+[map_server-6] [INFO] [1796571733.647384442] [map_io]: negate: 0
+[map_server-6] [INFO] [1796571733.647786095] [map_io]: Loading image_file: /tmp/mehmaan-hotel-_2u2pj7a/hotel.pgm
+[map_server-6] [INFO] [1796571733.651977790] [map_io]: Read map /tmp/mehmaan-hotel-_2u2pj7a/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[lifecycle_manager-11] [INFO] [1796571733.698882211] [hotel_lifecycle]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-7] [INFO] [1796571733.701961317] [controller_server]: Configuring controller interface
+[controller_server-7] [INFO] [1796571733.704328717] [controller_server]: getting goal checker plugins..
+[controller_server-7] [INFO] [1796571733.704443379] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-7] [INFO] [1796571733.704490391] [local_costmap.local_costmap]: Configuring
+[controller_server-7] [INFO] [1796571733.718477051] [local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571733.722568810] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-7] [INFO] [1796571733.726343311] [local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571733.726399405] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571733.726844495] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571733.788461977] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-7] [INFO] [1796571733.795332874] [controller_server]: Created goal checker : goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-7] [INFO] [1796571733.795619491] [controller_server]: Controller Server has goal_checker  goal checkers available.
+[controller_server-7] [INFO] [1796571733.797460668] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[parameter_bridge-2] [INFO] [1796571733.804432709] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[controller_server-7] [INFO] [1796571733.806464936] [controller_server]: Controller Server has FollowPath  controllers available.
+[parameter_bridge-2] [INFO] [1796571733.812695482] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571733.831543560] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796571733.839126384] [hotel_lifecycle]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-8] [INFO] [1796571733.842794997] [planner_server]: Configuring
+[planner_server-8] [INFO] [1796571733.842870485] [global_costmap.global_costmap]: Configuring
+[planner_server-8] [INFO] [1796571733.873909488] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-8] [INFO] [1796571733.883155648] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-8] [INFO] [1796571733.884821219] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-8] [INFO] [1796571733.884861401] [global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571733.885120403] [global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-8] [INFO] [1796571733.896076342] [global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571733.896136345] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571733.896609667] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571733.937661555] [planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner/NavfnPlanner
+[planner_server-8] [INFO] [1796571733.937728567] [planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571733.938103814] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-11] [INFO] [1796571733.966520976] [hotel_lifecycle]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571733.966903113] [behavior_server]: Configuring
+[behavior_server-9] [INFO] [1796571733.996347409] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-9] [INFO] [1796571733.998184538] [behavior_server]: Configuring wait
+[lifecycle_manager-11] [INFO] [1796571734.013131588] [hotel_lifecycle]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571734.014717467] [bt_navigator]: Configuring
+[parameter_bridge-2] [INFO] [1796571734.031977998] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796571734.187001048] [hotel_lifecycle]: [34m[1mActivating map_server[0m[0m
+[map_server-6] [INFO] [1796571734.187661592] [map_server]: Activating
+[map_server-6] [INFO] [1796571734.187981817] [map_server]: Creating bond (map_server) to lifecycle manager.
+[planner_server-8] [INFO] [1796571734.190531744] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 171 X 144 at 0.050000 m/pix
+[lifecycle_manager-11] [INFO] [1796571734.299080970] [hotel_lifecycle]: Server map_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571734.299177642] [hotel_lifecycle]: [34m[1mActivating controller_server[0m[0m
+[controller_server-7] [INFO] [1796571734.300389233] [controller_server]: Activating
+[controller_server-7] [INFO] [1796571734.300471553] [local_costmap.local_costmap]: Activating
+[controller_server-7] [INFO] [1796571734.300498298] [local_costmap.local_costmap]: Checking transform
+[controller_server-7] [INFO] [1796571734.300546017] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[parameter_bridge-2] [INFO] [1796571734.337866933] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571734.440578999] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[controller_server-7] [INFO] [1796571734.800598695] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[map_localizer.py-4] [INFO] [1796571735.030905119] [hotel_map_localizer]: Loaded occupancy distance field for lidar scan matching
+[mission_controller.py-5] [INFO] [1796571735.143036526] [hotel_mission]: {"event": "initialized", "localization": "lidar_to_occupancy_grid", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[controller_server-7] [INFO] [1796571735.301176990] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571735.800615458] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-_2u2pj7a/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[controller_server-7] [INFO] [1796571736.300750136] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[parameter_bridge-2] [INFO] [1796571736.583682961] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[parameter_bridge-2] [INFO] [1796571736.583801020] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[controller_server-7] [INFO] [1796571736.801993195] [local_costmap.local_costmap]: start
+[controller_server-7] [INFO] [1796571736.955299128] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571736.955583683] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571737.064566621] [hotel_lifecycle]: Server controller_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571737.064643713] [hotel_lifecycle]: [34m[1mActivating planner_server[0m[0m
+[planner_server-8] [INFO] [1796571737.066770221] [planner_server]: Activating
+[planner_server-8] [INFO] [1796571737.066873941] [global_costmap.global_costmap]: Activating
+[planner_server-8] [INFO] [1796571737.066900423] [global_costmap.global_costmap]: Checking transform
+[planner_server-8] [INFO] [1796571737.067085922] [global_costmap.global_costmap]: start
+[planner_server-8] [INFO] [1796571737.368020642] [planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571737.370527292] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571737.484674559] [hotel_lifecycle]: Server planner_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571737.484796315] [hotel_lifecycle]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571737.485419349] [behavior_server]: Activating
+[behavior_server-9] [INFO] [1796571737.485493069] [behavior_server]: Activating wait
+[behavior_server-9] [INFO] [1796571737.485521392] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571737.601628359] [hotel_lifecycle]: Server behavior_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571737.601756787] [hotel_lifecycle]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571737.603054627] [bt_navigator]: Activating
+[bt_navigator-10] [INFO] [1796571737.690980438] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571737.801868535] [hotel_lifecycle]: Server bt_navigator connected with bond.
+[lifecycle_manager-11] [INFO] [1796571737.802011820] [hotel_lifecycle]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796571737.802036089] [hotel_lifecycle]: [34m[1mCreating bond timer...[0m[0m
+[mission_controller.py-5] [INFO] [1796571738.191932227] [hotel_mission]: {"event": "mission_started", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "room": "102", "sim_s": 1.632, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796571738.193448836] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "sim_s": 1.632, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796571738.236559652] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "sim_s": 1.66, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796571738.241856868] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021369458875650563, "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "sim_s": 1.66, "step": "navigating", "target": "loading"}
+[bt_navigator-10] [INFO] [1796571738.255255691] [bt_navigator]: Begin navigating from current location (-0.88, -0.40) to (0.12, 0.04)
+[bt_navigator-10] [WARN] [1796571738.267847698] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571738.282749478] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796571738.282874568] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded goal_checker . This warning will appear once.
+[bt_navigator-10] [WARN] [1796571738.286218754] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571738.305505783] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571738.462809940] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571738.755479037] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571738.885242265] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571738.885328785] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571739.088771262] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571739.215146947] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571739.404920411] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571739.405024288] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571739.613945849] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571739.826609381] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571739.929620446] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571739.929688242] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571740.034322647] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571740.230361469] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571740.434005620] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571740.434088007] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571740.560423690] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571740.645029724] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571740.848435616] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571740.948511766] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571741.041711107] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571741.145770707] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571741.259125635] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571741.464301777] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571741.464377878] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571741.566715051] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571741.657589687] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796571741.784106422] [hotel_map_localizer]: Capped lidar wall residual 0.0270 m
+[controller_server-7] [WARN] [1796571741.801387022] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571741.985883277] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571741.985944897] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571742.070303598] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571742.184492026] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571742.388187362] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 5.400000 but the latest data is at time 5.396000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571742.388751902] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571742.388917515] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571742.489093061] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571742.591593376] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571742.704683315] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571742.922818600] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571743.023218864] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571743.023328220] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571743.139950182] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571743.358347391] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571743.554795221] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571743.554971673] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571743.670095223] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571744.015674486] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571744.118102572] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571744.228146770] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571744.352736164] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571744.536313351] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571744.643046698] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571744.643178103] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571744.743285499] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571744.884358021] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571745.063693426] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571745.184496423] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571745.184563044] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571745.365472983] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571745.585477179] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 8.400000 but the latest data is at time 8.384000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571745.585623672] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571745.585829346] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571745.685915045] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571745.791530268] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571745.972311114] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[ign-1] [1;33m[Wrn] [Component.hh:144] [0m[1;33mTrying to serialize component with data type [[0m[1;33mSt6vectorIdSaIdEE[0m[1;33m], which doesn't have [0m[1;33m`operator<<`. Component will not be serialized.[0m[1;33m[0m
+[controller_server-7] [ERROR] [1796571746.182060035] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 8.880000 but the latest data is at time 8.800000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571746.182186170] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571746.183610548] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571746.183663505] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571746.383839805] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571746.679042874] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [ERROR] [1796571746.694057152] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 9.400000 but the latest data is at time 9.380000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571746.694220436] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571746.694403312] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571746.694422933] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571746.825765700] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571747.081569963] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796571747.164416920] [hotel_map_localizer]: Capped lidar wall residual 0.0143 m
+[planner_server-8] [INFO] [1796571747.280675567] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 9.796 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [WARN] [1796571747.295068893] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571747.295133535] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571747.502560052] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571747.609759192] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571747.709874732] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571747.813978470] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571747.814061651] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571747.906704417] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571747.999079666] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571748.223920873] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 10.800000 but the latest data is at time 10.792000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571748.224140325] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571748.224307103] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571748.333942782] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571748.334009352] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571748.438846222] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571748.543881021] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571748.646765861] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571748.830113225] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571748.830183528] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571748.939749437] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796571748.976314924] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796571748.978740047] [hotel_mission]: {"event": "nav2_result", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "sim_s": 11.748, "status": 4, "step": "navigating", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571748.979581675] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "sim_s": 11.748, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796571749.592711767] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.00013, "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "DOCKED", "position_error_m": 0.04622, "sim_s": 12.352, "step": "settling", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571749.602299396] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "WAITING_FOR_LOAD", "sim_s": 12.352, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796571749.908782412] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "WAITING_FOR_LOAD", "sim_s": 12.652, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571749.909647644] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2143244474900805, "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "WAITING_FOR_LOAD", "sim_s": 12.652, "step": "waiting", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571749.915086760] [hotel_mission]: {"command": "collect", "event": "command_rejected", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "sim_s": 12.66, "step": "waiting"}
+[map_localizer.py-4] [INFO] [1796571752.562403533] [hotel_map_localizer]: Capped lidar wall residual 0.0079 m
+[mission_controller.py-5] [INFO] [1796571757.039294856] [hotel_mission]: {"event": "load_confirmed", "lid_rad": 1.2429109954705277, "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "WAITING_FOR_LOAD", "sim_s": 19.264, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571757.043112089] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "NAVIGATING_TO_ROOM", "sim_s": 19.264, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796571757.329918616] [hotel_mission]: {"event": "transition", "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "NAVIGATING_TO_ROOM", "sim_s": 19.556, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796571757.330622427] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.010752542819753004, "mission_id": "6b2868fd85cc4f22a3e2d0d0aec9c7b5", "phase": "NAVIGATING_TO_ROOM", "sim_s": 19.556, "step": "navigating", "target": "room102"}
+[bt_navigator-10] [INFO] [1796571757.332504439] [bt_navigator]: Begin navigating from current location (0.07, 0.04) to (5.42, 4.10)
+[controller_server-7] [INFO] [1796571757.360663580] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796571757.486852106] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571757.611537476] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571757.699940510] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796571757.796322151] [hotel_map_localizer]: Capped lidar wall residual 0.0146 m
+[controller_server-7] [WARN] [1796571757.808135972] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571757.876284707] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571757.903576582] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571757.903670510] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571758.105584945] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571758.313173006] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571758.497803860] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571758.497890703] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571758.602321722] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571758.712912049] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571758.914650806] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571758.914729280] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571759.125672385] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571759.230290662] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571759.330779388] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571759.437410672] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571759.437468122] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571759.547456832] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571759.654299341] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571759.751122765] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571760.059010353] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 22.000000 but the latest data is at time 21.996000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571760.059217649] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571760.061125662] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571760.061196161] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571760.254024062] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571760.351196484] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571760.467452744] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571760.480329206] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571760.563915313] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571760.563973099] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571760.757855347] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571760.863268093] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571760.969423356] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.063264831] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571761.063332510] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571761.157931606] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.353823323] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.460466826] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.568943875] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571761.569033536] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571761.653448651] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.758409578] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571761.870794655] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.089349548] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571762.089457732] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571762.199049907] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.292799422] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.395876867] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.502028077] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.612186305] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571762.612264608] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571762.722905321] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571762.835606021] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796571762.927011273] [hotel_map_localizer]: Capped lidar wall residual 0.0093 m
+[controller_server-7] [WARN] [1796571763.032849055] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571763.135957331] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571763.223430371] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571763.339679364] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571763.635601381] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571763.635669904] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571763.834082299] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571763.923452741] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571764.030691774] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571764.138420687] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571764.265873901] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571764.265932774] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571764.459983719] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571764.659215411] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 26.480000 but the latest data is at time 26.396000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571764.659363545] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571764.659527764] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571764.764189612] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571764.764244493] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571764.857446318] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571764.974073753] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571765.074102180] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571765.188970898] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571765.289754351] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571765.477872639] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571765.583380119] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571765.691652193] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571765.791810245] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571765.888541895] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [ERROR] [1796571766.085476308] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 27.880000 but the latest data is at time 27.808000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571766.085681991] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571766.085887534] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571766.192246968] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571766.256766104] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571766.288932549] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571766.288986119] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571766.497344544] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571766.682645161] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571766.787761856] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571766.787824908] [controller_server]: Passing new path to controller.
+[controller_server-7] [ERROR] [1796571766.991807401] [controller_server]: Exception in transformPose: Lookup would require extrapolation into the future.  Requested time 28.800000 but the latest data is at time 28.720000, when looking up transform from frame [odom] to frame [map]
+[controller_server-7] [WARN] [1796571766.991932578] [controller_server]: Unable to transform robot pose into global plan's frame
+[controller_server-7] [WARN] [1796571766.992103489] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[planner_server-8] [INFO] [1796571767.019543126] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 28.720 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [WARN] [1796571767.098980085] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571767.200673980] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796571767.304685139] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571767.304771030] [controller_server]: Passing new path to controller.

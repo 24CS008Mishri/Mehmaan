@@ -1,8 +1,14 @@
 import { inventoryFor } from './inventory';
 import { describe, expect, test, vi } from 'vitest';
-import { robotRoster } from './order-details';
 import { needsRecovery, restoreOrders, storeReducer, type Order, type StoreAction, type StoreState } from './store';
 import type { Phase } from '../workflows/robotics/delivery-controller';
+
+// Test domain rules with two simultaneous assignments independently of the ROS layout.
+vi.mock('./order-details', async (load) => ({
+  ...await load<typeof import('./order-details')>(),
+  robotRoster: [{ id: 'robot_1', name: 'Robot 1' }, { id: 'robot_2', name: 'Robot 2' }],
+  hasRobotRoute: (room: string) => ['1002', '3005', '3014'].includes(room),
+}));
 
 function order(id: string, room: string): Order {
   return { id, room, items: ['chai'], total: 25, phase: 'QUEUED', eta: '—', createdAt: '' };
@@ -93,21 +99,10 @@ describe('staff dispatch', () => {
     expect(recovered.inventory).toBe(state.inventory);
   });
 
-  test('uses the same assignment rules with one configured robot', async () => {
-    vi.stubEnv('NEXT_PUBLIC_MEHMAAN_ROBOT_COUNT', '1');
-    vi.resetModules();
-    try {
-      const { robotRoster: single } = await import('./order-details');
-      const { storeReducer: reduce } = await import('./store');
-      expect(single).toEqual([robotRoster[0]]);
-      const { read } = setup();
-      const assigned = reduce(read(), assign('b', 'robot_1'));
-      expect(reduce(assigned, assign('c', 'robot_1'))).toBe(assigned);
-      expect(reduce(assigned, assign('c', 'robot_2'))).toBe(assigned);
-      expect(assigned.orders[1].assignment?.robotId).toBe('robot_1');
-    } finally {
-      vi.unstubAllEnvs();
-      vi.resetModules();
-    }
+  test('the installed ground-floor scene exposes a single robot and a Room 102 route', async () => {
+    const actual = await vi.importActual<typeof import('./order-details')>('./order-details');
+    expect(actual.robotRoster.map(robot => robot.id)).toEqual(['robot_1']);
+    expect(actual.hasRobotRoute('102')).toBe(true);
+    expect(actual.hasRobotRoute('1002')).toBe(false);
   });
 });
