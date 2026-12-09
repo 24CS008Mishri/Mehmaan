@@ -13,9 +13,9 @@ import { dailyJoinDiagnostic, joinDailyRoom } from '../../front-desk/daily-join'
 import { voiceLocales, speechVoice } from '../voice/languages';
 import { endOfTurnDelay } from '../../front-desk/turn-end';
 import { guestDialogue } from './guest-dialogue';
-import { Engine, type Sim } from '../../workflows/robotics/delivery-controller';
 import { updateWorkerRequest, workerRequestNeedsAttention, workerRequests } from '../worker-requests';
 import { inventoryFor, lineTotal, orderLines } from '../inventory';
+import { unreservedRobot } from '../../ROS2 Simulation/phase2/server';
 
 const url = 'http://localhost:3001/api/pal';
 function setup(mode = 'demo') {
@@ -50,7 +50,14 @@ function localPost(body: object, cookie = '', headers?: HeadersInit) {
 const responseCookie = (response: Response) => response.headers.get('Set-Cookie')!.split(';')[0];
 // Business-rule fixtures can represent multiple authorized staff and guest identities in one hotel.
 // The public isolation tests below use the real anonymous session and storage scope.
-const { sharedFixture } = vi.hoisted(() => ({ sharedFixture: { enabled: true } }));
+const { sharedFixture } = vi.hoisted(() => ({ sharedFixture: { enabled: true, planner: false } }));
+// Language tests exercise ambiguous robot and room references with a synthetic fleet.
+vi.mock('../order-details', async (load) => {
+  const actual = await load<typeof import('../order-details')>();
+  return { ...actual, get robotRoster() { return sharedFixture.planner ?
+    [...actual.robotRoster, { id: 'robot_2', name: 'Robot 2' }] : actual.robotRoster; },
+    hasRobotRoute: (room: string) => sharedFixture.planner ? ['1002', '2013'].includes(room) : actual.hasRobotRoute(room) };
+});
 vi.mock('./database', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./database')>();
   return { ...actual, inDemo: (...args: Parameters<typeof actual.inDemo>) =>
@@ -70,7 +77,7 @@ async function turn(cookie: string, turnId: string, transcript: string, locale =
   expect(response.status).toBe(200);
   return response.json();
 }
-afterEach(() => { sharedFixture.enabled = true; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => { sharedFixture.enabled = true; sharedFixture.planner = false; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 type SavedOrderFixture = { id: string; products: string[]; phase?: string; room?: string; payment?: Charge['status']; robot?: number; collected?: boolean };
 async function seedSavedOrders(rows: SavedOrderFixture[]) {
@@ -349,6 +356,7 @@ test('applies a multi-order cancellation atomically if one listed order has sinc
 
 test('tracks the referenced delayed order and distinguishes arrival from handover', async () => {
   setup();
+  sharedFixture.planner = true;
   const guest = await login('guest');
   await seedSavedOrders([{ id: 'waiting-water', products: ['water-bottle'] }, { id: 'other-coffee', products: ['coffee'], payment: 'choice' },
     { id: 'busy-robot-one', products: ['tea'], phase: 'EN_ROUTE', robot: 1, room: '2013' },
@@ -976,7 +984,7 @@ test('Reception monitors the fleet while delivery and request actions stay unava
     expect(await reply.json()).toMatchObject({ applied: false });
   }
   const fleet = await turn(reception, 'fleet-status', 'What is the status of robot 1?');
-  expect(fleet.result.spoken).toBe('Robot 1: Recovery needed · last status waiting for staff to load for room 2013.');
+  expect(fleet.result.spoken).toBe('That robot is not in the fleet.');
   for (const [id, transcript] of [
     ['assign', 'Assign the first order for room 2013 to robot 2.'],
     ['load', 'Confirm loading for room 2013.'],
@@ -1084,7 +1092,7 @@ test('workers claim requests independently of Reception and receive no billing d
   expect((await (await post(action('claim', 'order', order.id), robin)).json()).applied).toBe(true);
 });
 
-test('hotel delivery reserves a ready robot and returns it only after the guest handover and parking', async () => {
+test('retired fleet clients cannot dispatch orders and Workers can recover saved assignments', async () => {
   setup();
   const password = 'test-password-for-hotel-fleet-integration';
   const hash = createHash('sha256').update(password).digest('hex');
@@ -1095,7 +1103,6 @@ test('hotel delivery reserves a ready robot and returns it only after the guest 
   const alex = responseCookie(await post({ op: 'worker-login', username: 'alex', password }));
   const robin = responseCookie(await post({ op: 'worker-login', username: 'robin', password }));
   const alexTab = { 'X-Mehmaan-Fleet': randomUUID() };
-  const robinTab = { 'X-Mehmaan-Fleet': randomUUID() };
   const workerTab = (body: object, account = alex, tab = alexTab) => localPost(body, account, tab);
   const manual = async (action: object, account?: string, tab?: HeadersInit) => (await localPost({
     op: 'manual', requestId: randomUUID(), action,
@@ -1120,101 +1127,43 @@ test('hotel delivery reserves a ready robot and returns it only after the guest 
   const assignment = { type: 'ASSIGN_ORDER', id: 'first', missionId: 'mission-one', robotId: 'robot_1' };
   expect((await manual(assignment, alex, alexTab)).applied).toBe(false);
   expect((await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, reception)).status).toBe(403);
-  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] });
-  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, robin, robinTab);
-  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: true });
-  expect((await turn(alex, 'worker-available', 'Which robots are available?')).result.spoken).toBe('Ready to assign: Robot 1.');
-  expect((await turn(alex, 'worker-loading', 'What do I need to load for room 1002?')).result.spoken).toMatch(/Room 1002: 1 × Towel/u);
-  expect((await turn(alex, 'worker-assign', 'Assign the order for room 1002 to Robot 1.')).result).toMatchObject({
-    spoken: 'Use the Worker dashboard to claim requests, assign robots, and confirm loading.', receipts: [],
+  expect((await workerTab({ op: 'worker-fleet', ready: ['robot_1'] })).status).toBe(403);
+  expect((await (await get(reception)).json()).fleet).toEqual([]);
+  expect((await manual(assignment, alex, alexTab)).applied).toBe(false);
+  const view = await (await get(guest1002)).json();
+  expect(view.state.orders[0].assignment).toBeUndefined();
+  expect(view.state.orders.map((order: { id: string }) => order.id)).toEqual(['first']);
+  // A saved assignment from an older checkout remains recoverable without its browser tab.
+  await withDatabase(doc => {
+    doc.state.orders[0].assignment = { id: 'old', robotId: 'robot_2', phase: 'COLLECTING', progress: 0 };
+    doc.state.orders[0].phase = 'COLLECTING';
   });
-  expect((await (await get(guest1002)).json()).state.orders[0].assignment).toBeUndefined();
-  expect((await manual(assignment, alex, alexTab)).applied).toBe(true);
-  expect((await manual({ ...assignment, id: 'second', missionId: 'mission-two' }, robin, robinTab)).applied).toBe(false);
-  const pickup = { type: 'CONFIRM_HANDOVER', id: 'first', missionId: 'mission-one' };
-  const load = { type: 'CONFIRM_LOAD', id: 'first', missionId: 'mission-one' };
-  expect((await manual(load, alex, alexTab)).applied).toBe(false);
-  const telemetry = (phase: string, details?: object) => ({ op: 'worker-fleet', action: {
-    type: 'SYNC_MISSION', id: 'first', missionId: 'mission-one', robotId: 'robot_1', phase,
-    binOpen: false, progress: 30, atDesk: false, ...details,
-  } });
-  await workerTab(telemetry('COLLECTING', { binOpen: true }), alex, { 'X-Mehmaan-Fleet': randomUUID() });
-  expect((await manual(load, alex, alexTab)).applied).toBe(false);
-  await workerTab(telemetry('COLLECTING', { binOpen: true }));
-  const flag = async (kind: string) => (await (await post({ op: 'worker-request', requestId: randomUUID(),
-    action: { kind, type: 'order', id: 'first' } }, alex)).json()).applied;
-  expect(await flag('report-missing')).toBe(true);
-  expect((await turn(alex, 'worker-attention', 'Which requests need attention?')).result.spoken).toMatch(/Room 1002: missing items/u);
-  expect((await manual(load, alex, alexTab)).applied).toBe(false);
-  expect(await flag('clear-issue')).toBe(true);
-  expect((await manual(load, alex, alexTab)).applied).toBe(true);
-  expect((await manual({ ...load, type: 'RELEASE_ORDER' }, alex, alexTab)).applied).toBe(false);
-  await workerTab(telemetry('EN_ROUTE', { position: { x: 0.4, y: 0, yawDeg: 0 } }));
-  const tracking = async () => (await (await get(guest1002)).json()).state.orders[0];
-  expect(await tracking()).toMatchObject({ phase: 'EN_ROUTE', assignment: { position: { x: 0.4 } } });
-  expect((await turn(alex, 'worker-tracking', 'Where is the delivery for room 1002?')).result.spoken).toBe('Room 1002, Robot 1: En route.');
-  const otherRoom = await (await get(guest2013)).json();
-  expect(otherRoom.fleet).toBeUndefined();
-  expect(otherRoom.state.orders.map(({ id }: { id: string }) => id)).toEqual(['second']);
-  await workerTab(telemetry('ARRIVED'));
-  expect((await manual(pickup, guest1002)).applied).toBe(false);
-  await workerTab(telemetry('ARRIVED', { binOpen: true }));
-  expect((await manual(pickup, guest2013)).applied).toBe(false);
-  await workerTab(telemetry('RETURNING', { collected: true }));
-  expect((await tracking()).phase).toBe('ARRIVED');
-  expect((await manual(pickup, guest1002)).applied).toBe(true);
-  expect((await tracking()).assignment.handedOverBy).toBe('confirmed');
-  await workerTab(telemetry('RETURNING', { collected: true }));
-  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: false, label: 'Returning to desk' });
-  await workerTab(telemetry('DONE', { collected: true, atDesk: true, progress: 100 }));
-  expect(await tracking()).toMatchObject({ phase: 'DONE', collected: true });
-  expect((await (await get(reception)).json()).fleet[0]).toMatchObject({ available: true });
-
-  const second = { ...assignment, id: 'second', missionId: 'mission-two' };
-  expect((await manual(second, robin, robinTab)).applied).toBe(true);
-  const { actor: { id: robinSession } } = await (await get(robin)).json();
-  await withDatabase((doc) => {
-    for (const lease of Object.values(doc.fleetLeases ?? {})) {
-      if (lease.sessionId === robinSession) lease.expiresAt = 0;
-    }
-  });
-  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
-  await workerTab({ op: 'worker-fleet', ready: ['robot_1'] }, robin, robinTab);
-  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two', delivered: true }, alex, alexTab)).applied).toBe(false);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two' }, alex, alexTab)).applied).toBe(true);
-  expect((await manual({ ...second, missionId: 'mission-three' }, robin, robinTab)).applied).toBe(true);
-  expect((await manual({ type: 'INTERRUPT_MISSION', id: 'second', missionId: 'mission-three' }, robin, robinTab)).applied).toBe(true);
-  expect((await (await get(guest2013)).json()).state.orders[0]).toMatchObject({
-    phase: 'COLLECTING', assignment: { id: 'mission-three', interrupted: true },
-  });
-  const { actor: { stayId } } = await (await get(guest2013)).json();
-  expect((await post({ op: 'close-stay', room: '2013', stayId }, reception)).status).toBe(200);
-  expect((await get(guest2013)).status).toBe(401);
-  expect((await post({ op: 'check-in', room: '2013', email: 'new-guest@example.com' }, reception)).status).toBe(409);
-  expect((await (await get(reception)).json()).fleet[0].label).toMatch(/recovery needed/iu);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-two' }, alex, alexTab)).applied).toBe(false);
-  expect((await manual({ type: 'RECOVER_ORDER', id: 'second', missionId: 'mission-three' }, alex, alexTab)).applied).toBe(true);
-  expect((await (await get(await checkIn('2013'))).json()).state.orders).toEqual([]);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'first', missionId: 'stale' }, alex)).applied).toBe(false);
+  expect((await manual({ type: 'RECOVER_ORDER', id: 'first', missionId: 'old' }, alex)).applied).toBe(true);
+  expect((await (await get(guest1002)).json()).state.orders[0].phase).toBe('QUEUED');
 });
 
-test('the hotel simulator waits for handover instead of collecting after the demo timeout', () => {
-  const sim: Sim = { pose: () => ({ x: 1, y: 0, yaw: 0 }), drive: vi.fn(), stopBase: vi.fn(),
-    openDoor: vi.fn(), closeDoor: vi.fn(), doorFraction: () => 1, hasRoomDoor: () => true,
-    setRoomDoor: vi.fn(), roomDoorFraction: () => 1, setCamera: vi.fn() };
-  const engine = new Engine(sim, { '1002': [[0, 0], [1, 0]] });
-  engine.handle({ cmd: 'dispatch', task_id: 'delivery', room: '1002', require_handover: true }, 0);
-  const task = engine.tasks.delivery;
-  Object.assign(task, { phase: 'ARRIVED', _arr: 'cargo_open', _arrT: 0 });
-  engine.advance(task, 100, false);
-  expect(task.collected).toBeUndefined();
-  engine.advance(task, 101, true);
-  expect(task.collected).toBe(true);
+test('standalone telemetry can show a docked robot without creating an order', async () => {
+  setup();
+  vi.stubEnv('PAL_ACCESS_MODE', 'hotel');
+  vi.stubEnv('MEHMAAN_SIMULATION', 'ros102');
+  const token = randomBytes(32).toString('hex');
+  vi.stubEnv('MEHMAAN_BRIDGE_TOKEN', token);
+  const sample = { boot: 'a'.repeat(32), sample: 1, sim_s: 1, phase: 'DOCKED', step: 'idle',
+    mission: '', ready: true, fresh: true, handoff: false, pose: [-0.88, -0.4, 3.14], lid: 0, facts: {} };
+  const tick = (snapshot: typeof sample) => localPost({ op: 'ros-tick', snapshot }, '', { Authorization: 'Bearer ' + token });
+  expect((await tick(sample)).status).toBe(200);
+  expect(unreservedRobot(false)).toMatchObject({ docked: true, robot: { pose: sample.pose } });
+  await tick({ ...sample, sample: 2, sim_s: 2, phase: 'NAVIGATING_TO_ROOM', step: 'navigating', ready: false });
+  expect(unreservedRobot(false)).toBeNull();
+  expect(unreservedRobot(true)).toMatchObject({ docked: false });
+  expect(await withDatabase(doc => doc.state.orders.length, false)).toBe(0);
 });
 
 test('the screenshot dispatch command quotes and assigns room 1002’s first waiting order once', async () => {
   setup();
   const staff = await login('staff');
+  sharedFixture.planner = true;
   const preview = await turn(staff, 'dispatch-screenshot', 'Assign first order to the robot one of room 1002.');
   expect(preview.result.spoken).toBe('Assign room 1002’s first waiting order to Robot 1?');
   expect(preview.result.detail).toContain('Chai');
@@ -1226,6 +1175,7 @@ test('the screenshot dispatch command quotes and assigns room 1002’s first wai
 });
 
 async function seedDispatchQueue() {
+  sharedFixture.planner = true;
   await withDatabase((doc) => {
     const order = doc.state.orders.find(({ id }) => id === 'demo-order-1')!;
     doc.state.orders = [
@@ -1485,36 +1435,15 @@ test('loopback role switching uses private sessions even in live mode and only e
   ]);
 });
 
-test('the local simulator keeps its assigned mission across role changes with access limited to its own updates', async () => {
+test('the standalone demo rejects browser telemetry and unsupported room assignments', async () => {
   setup();
-  const fleet = { 'X-Mehmaan-Fleet': '520105e4-2517-44b5-95cd-6fa9cc43b6d1' };
-  const guestRole = { op: 'local-role', role: 'guest' };
   sharedFixture.enabled = false;
-  const guest = responseCookie(await GET(new Request(url)));
-  expect((await localPost({ op: 'local-role', role: 'staff' }, guest)).status).toBe(200);
-  const staff = guest;
-  const task = { id: 'demo-order-1', missionId: 'keep-mission', robotId: 'robot_1' };
-  const assign = { op: 'manual', requestId: 'assign', action: { type: 'ASSIGN_ORDER', ...task } };
-  expect((await (await localPost(assign, staff, fleet)).json()).applied).toBe(true);
-  const sync = (payload: object, cookie: string, headers = fleet) => localPost({ op: 'local-fleet', action: {
-    type: 'SYNC_MISSION', ...task, phase: 'COLLECTING', progress: 0, atDesk: false, binOpen: true, ...payload,
-  } }, cookie, headers);
-  await sync({}, staff);
-  const load = { op: 'manual', requestId: 'load', action: { type: 'CONFIRM_LOAD', ...task } };
-  expect((await (await localPost(load, staff, fleet)).json()).applied).toBe(true);
-  const back = await localPost(guestRole, staff);
-  const guestAgain = guest;
-  expect((await back.json()).state.orders[0].assignment).toMatchObject({ id: task.missionId, loadConfirmed: true });
-  const otherTab = { 'X-Mehmaan-Fleet': '2239d1a1-3539-45a4-8894-d6501eb52726' };
-  expect(await (await localPost({ op: 'local-fleet' }, guestAgain, otherTab)).json()).toEqual({ missions: [] });
-  await sync({ phase: 'EN_ROUTE', progress: 60 }, guestAgain, otherTab);
-  await sync({ phase: 'EN_ROUTE', progress: 35, position: { x: 2, y: 1, yawDeg: 0 } }, guestAgain);
-  await sync({ phase: 'DONE', progress: 100, atDesk: true, collected: true }, guestAgain);
-  expect((await (await localPost({ op: 'local-fleet' }, guestAgain, fleet)).json()).missions[0])
-    .toMatchObject({ id: task.id, phase: 'EN_ROUTE', assignment: { id: task.missionId } });
-  const staffAgain = await localPost({ op: 'local-role', role: 'staff' }, guestAgain);
-  expect((await staffAgain.json()).state.orders[0].assignment)
-    .toMatchObject({ progress: 35, position: { x: 2, y: 1 }, id: task.missionId });
+  const cookie = responseCookie(await GET(new Request(url)));
+  await localPost({ op: 'local-role', role: 'staff' }, cookie);
+  expect((await localPost({ op: 'local-fleet' }, cookie)).status).toBe(403);
+  const response = await localPost({ op: 'manual', requestId: randomUUID(), action: {
+    type: 'ASSIGN_ORDER', id: 'demo-order-1', robotId: 'robot_1', missionId: 'old' } }, cookie);
+  expect((await response.json()).applied).toBe(false);
 });
 
 test('demo with sentinel credentials runs guest, staff, billing and retry with zero Tavus attempts', async () => {

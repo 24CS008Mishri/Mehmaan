@@ -1,0 +1,11 @@
+monitored sensors 6
+messages 160700
+26399 delivery_robot::caster::collision / stone_floor::structure::slab_0_collision
+5742 delivery_robot::caster::collision / stone_floor::structure::slab_1_collision
+20954 delivery_robot::caster::collision / stone_floor::structure::slab_3_collision
+26876 delivery_robot::left_wheel::collision / stone_floor::structure::slab_0_collision
+5775 delivery_robot::left_wheel::collision / stone_floor::structure::slab_1_collision
+21175 delivery_robot::left_wheel::collision / stone_floor::structure::slab_3_collision
+26845 delivery_robot::right_wheel::collision / stone_floor::structure::slab_0_collision
+5859 delivery_robot::right_wheel::collision / stone_floor::structure::slab_1_collision
+21138 delivery_robot::right_wheel::collision / stone_floor::structure::slab_3_collision

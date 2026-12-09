@@ -1,0 +1,72 @@
+ORDER d9ac1f10-a33f-4862-b2ec-e88136debb9b COMMAND d9ac1f10-a33f-4862-b2ec-e88136debb9b MISSION 5dbf952290784156b4903146b4c053e7
+PASS independent session isolated, second order queued, early handoff and browser progress rejected
+GAZEBO loading {
+  px: 0.063657,
+  py: 0.029676,
+  yaw: -0.046766,
+  distance: 0.057281049440456304,
+  headingError: 0.046766
+}
+PASS bridge restart resumed same mission; all tabs closed after departure
+GAZEBO room102 {
+  px: 5.35297,
+  py: 4.09266,
+  yaw: -0.006356,
+  distance: 0.06743067921947679,
+  headingError: 0.006356
+}
+GAZEBO room102 hold {
+  px: 5.35297,
+  py: 4.09266,
+  yaw: -0.006356,
+  distance: 0.06743067921947679,
+  headingError: 0.006356
+}
+GAZEBO dock {
+  px: -0.823293,
+  py: -0.387437,
+  yaw: 3.09095,
+  distance: 0.05808194915806455,
+  headingError: 0.05064265358979325
+}
+BILL charge-d9ac1f10-a33f-4862-b2ec-e88136debb9b room 4000 paise; INVENTORY {
+  id: 'd9ac1f10-a33f-4862-b2ec-e88136debb9b:water-bottle:order',
+  itemId: 'water-bottle',
+  orderId: 'd9ac1f10-a33f-4862-b2ec-e88136debb9b',
+  kind: 'order',
+  before: 60,
+  after: 58,
+  change: -2,
+  at: '2026-12-06T16:08:05.704Z',
+  source: 'Guest order'
+}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
++   'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
++   'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
++   'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js'
++ ]
+- []
+
+    at file:///home/jenil/Mhemaan/ROS2%20Simulation/phase2/verify.mjs:177:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
+    'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
+    'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js',
+    'http://127.0.0.1:3022/_next/static/chunks/983.74de8fc0849d2a0b.js'
+  ],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.5

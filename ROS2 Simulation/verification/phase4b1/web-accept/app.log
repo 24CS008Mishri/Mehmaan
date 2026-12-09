@@ -1,0 +1,22 @@
+▲ Next.js 16.3.4
+- Local:         http://127.0.0.1:3031
+- Network:       http://127.0.0.1:3031
+✓ Ready in 243ms
+✓ Running next.config.mjs took 29ms
+(node:53634) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a loading 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a load 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a departing 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a outbound 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a recovery The robot needs inspection. The last confirmed order state is saved.
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a outbound 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a collection 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a returning 
+[Room 108] d53ed340-da70-4cac-a241-163b6b578304 0c009237a8df41ce8fb2b9b0e375954a docked 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e loading 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e load 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e outbound 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e collection 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e returning 
+[Room 102] 8a2f0edc-357f-44d2-85bc-4a3115c875bb 5131c8e17d8e40d7ab7386579ac3994e docked 

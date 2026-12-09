@@ -48,7 +48,7 @@ const billing = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('new-stay'), room, stayId: key, id: key, now: time }),
 ]);
 const mission = { id: key, missionId: key };
-const robotId = z.enum(['robot_1', 'robot_2']);
+const robotId = z.enum(['robot_1', 'robot_2', 'robot_3']);
 const syncMission = z.object({ type: z.literal('SYNC_MISSION'), ...mission, robotId,
   phase: z.enum(['QUEUED','COLLECTING','EN_ROUTE','ARRIVED','RETURNING','RECALLED','PARKING','DONE','AT_DESK']),
   progress: z.number().min(0).max(100), atDesk: z.boolean(), binOpen: z.boolean(), collected: z.boolean().optional(),
@@ -67,7 +67,7 @@ export const storeAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('UPDATE_ESCALATION'), index: whole, changes: z.object({
     status: z.literal('Resolved').optional(), englishTranslation: z.string().max(1000).optional(),
   }) }),
-  z.object({ type: z.literal('ASSIGN_ORDER'), ...mission, robotId: z.enum(['robot_1', 'robot_2']) }),
+  z.object({ type: z.literal('ASSIGN_ORDER'), ...mission, robotId: z.enum(['robot_1', 'robot_2', 'robot_3']) }),
   z.object({ type: z.enum(['CONFIRM_LOAD', 'RELEASE_ORDER', 'INTERRUPT_MISSION', 'CONFIRM_HANDOVER']), ...mission }),
   syncMission,
   z.object({ type: z.literal('RECOVER_ORDER'), id: key, missionId: key.optional(), delivered: z.boolean().optional() }),
@@ -85,11 +85,9 @@ const turn = z.object({
   [body.transcript, body.confirm, body.cancel, body.recap, body.welcome, body.payment, body.paymentComplete].filter(Boolean).length === 1);
 export const requestBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('local-role'), role: z.enum(['guest', 'staff']) }),
-  z.object({ op: z.literal('local-fleet'), close: z.literal(true).optional(),
-    action: z.union([syncMission, z.object({ type: z.literal('INTERRUPT_MISSION'), ...mission })]).optional() }),
-  z.object({ op: z.literal('worker-fleet'), close: z.literal(true).optional(), ready: z.array(robotId).max(2).optional(),
-    action: z.union([syncMission, z.object({ type: z.literal('INTERRUPT_MISSION'), ...mission })]).optional() })
-    .refine(({ action, close, ready }) => [action, close, ready].filter(Boolean).length <= 1),
+  // Older open tabs can still send these requests. The API rejects both operations.
+  z.object({ op: z.literal('local-fleet') }),
+  z.object({ op: z.literal('worker-fleet') }),
   z.object({ op: z.literal('manual'), requestId: key, action: storeAction }),
   z.object({ op: z.literal('worker-request'), requestId: key,
     action: z.object({ kind: z.enum(['claim', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key,

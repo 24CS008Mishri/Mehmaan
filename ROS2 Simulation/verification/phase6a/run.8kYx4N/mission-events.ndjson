@@ -1,0 +1,78 @@
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 18.724, "step": "closing"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 18.752, "step": "navigating"}
+{"robot": 1, "destination": "108", "event": "lid_closed", "lid_rad": -0.021369666388882953, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 18.752, "step": "navigating", "target": "loading"}
+{"robot": 1, "destination": "108", "event": "nav2_result", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 27.008, "status": 4, "step": "navigating", "target": "loading"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 27.008, "step": "settling"}
+{"robot": 1, "destination": "108", "event": "pose_verified", "heading_error_rad": 0.01644, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "position_error_m": 0.06524, "sim_s": 27.612, "step": "settling", "target": "loading"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_LOAD", "sim_s": 27.612, "step": "opening"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_LOAD", "sim_s": 27.9, "step": "waiting"}
+{"robot": 1, "destination": "108", "event": "bin_open", "lid_rad": 1.2161423416345651, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_LOAD", "sim_s": 27.9, "step": "waiting", "target": "loading"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 28.472, "step": "closing"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 28.768, "step": "navigating"}
+{"robot": 1, "destination": "108", "event": "lid_closed", "lid_rad": 0.0016802426767945457, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 28.768, "step": "navigating", "target": "room108"}
+{"robot": 1, "destination": "108", "event": "nav2_result", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 88.408, "status": 4, "step": "navigating", "target": "room108"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "sim_s": 88.408, "step": "settling"}
+{"robot": 1, "destination": "108", "event": "pose_verified", "heading_error_rad": 0.04111, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05874, "sim_s": 88.952, "step": "settling", "target": "room108"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 88.952, "step": "opening"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 89.256, "step": "waiting"}
+{"robot": 1, "destination": "108", "event": "bin_open", "lid_rad": 1.210220315436383, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "WAITING_FOR_COLLECTION", "sim_s": 89.256, "step": "waiting", "target": "room108"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "sim_s": 94.356, "step": "closing"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "sim_s": 94.6, "step": "navigating"}
+{"robot": 1, "destination": "108", "event": "lid_closed", "lid_rad": 0.0153453544599623, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "sim_s": 94.6, "step": "navigating", "target": "dock"}
+{"robot": 1, "destination": "108", "event": "nav2_result", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "sim_s": 170.26, "status": 4, "step": "navigating", "target": "dock"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "sim_s": 170.26, "step": "settling"}
+{"robot": 1, "destination": "108", "event": "pose_verified", "heading_error_rad": 0.00694, "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.06424, "sim_s": 170.852, "step": "settling", "target": "dock"}
+{"robot": 1, "destination": "108", "event": "transition", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 170.852, "step": "idle"}
+{"robot": 1, "destination": "108", "event": "mission_complete", "mission_id": "07353d7f979e457586bbe3a24ce1c53a", "phase": "DOCKED", "sim_s": 170.852, "step": "idle", "target": "dock"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 47.76, "step": "closing"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 47.76, "step": "navigating"}
+{"robot": 2, "destination": "206", "event": "lid_closed", "lid_rad": -0.021369666388882956, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 47.76, "step": "navigating", "target": "loading"}
+{"robot": 2, "destination": "206", "event": "nav2_result", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 51.544, "status": 4, "step": "navigating", "target": "loading"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 51.544, "step": "settling"}
+{"robot": 2, "destination": "206", "event": "pose_verified", "heading_error_rad": 0.0, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "position_error_m": 0.06285, "sim_s": 52.1, "step": "settling", "target": "loading"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_LOAD", "sim_s": 52.1, "step": "opening"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_LOAD", "sim_s": 52.4, "step": "waiting"}
+{"robot": 2, "destination": "206", "event": "bin_open", "lid_rad": 1.2143272115094568, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_LOAD", "sim_s": 52.4, "step": "waiting", "target": "loading"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 58.768, "step": "closing"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 59.052, "step": "navigating"}
+{"robot": 2, "destination": "206", "event": "lid_closed", "lid_rad": 0.00867623002678258, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 59.052, "step": "navigating", "target": "room206"}
+{"robot": 2, "destination": "206", "event": "nav2_result", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 84.496, "status": 4, "step": "navigating", "target": "room206"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "sim_s": 84.496, "step": "settling"}
+{"robot": 2, "destination": "206", "event": "pose_verified", "heading_error_rad": 0.00938, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05981, "sim_s": 85.056, "step": "settling", "target": "room206"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_COLLECTION", "sim_s": 85.056, "step": "opening"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_COLLECTION", "sim_s": 85.404, "step": "waiting"}
+{"robot": 2, "destination": "206", "event": "bin_open", "lid_rad": 1.2177607101647983, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "WAITING_FOR_COLLECTION", "sim_s": 85.404, "step": "waiting", "target": "room206"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "sim_s": 95.34, "step": "closing"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "sim_s": 95.6, "step": "navigating"}
+{"robot": 2, "destination": "206", "event": "lid_closed", "lid_rad": 0.010752543001456956, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "sim_s": 95.6, "step": "navigating", "target": "dock"}
+{"robot": 2, "destination": "206", "event": "nav2_result", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "sim_s": 130.344, "status": 4, "step": "navigating", "target": "dock"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "sim_s": 130.344, "step": "settling"}
+{"robot": 2, "destination": "206", "event": "pose_verified", "heading_error_rad": 0.0258, "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.02617, "sim_s": 130.92, "step": "settling", "target": "dock"}
+{"robot": 2, "destination": "206", "event": "transition", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 130.92, "step": "idle"}
+{"robot": 2, "destination": "206", "event": "mission_complete", "mission_id": "348a2affe3a84f0d85da6907fd74351b", "phase": "DOCKED", "sim_s": 130.92, "step": "idle", "target": "dock"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 66.424, "step": "closing"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 66.452, "step": "navigating"}
+{"robot": 3, "destination": "308", "event": "lid_closed", "lid_rad": -0.021369666388882956, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 66.452, "step": "navigating", "target": "loading"}
+{"robot": 3, "destination": "308", "event": "nav2_result", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 70.24, "status": 4, "step": "navigating", "target": "loading"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 70.24, "step": "settling"}
+{"robot": 3, "destination": "308", "event": "pose_verified", "heading_error_rad": 0.0, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "position_error_m": 0.06422, "sim_s": 70.752, "step": "settling", "target": "loading"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_LOAD", "sim_s": 70.752, "step": "opening"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_LOAD", "sim_s": 71.052, "step": "waiting"}
+{"robot": 3, "destination": "308", "event": "bin_open", "lid_rad": 1.2081106513620143, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_LOAD", "sim_s": 71.052, "step": "waiting", "target": "loading"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 76.124, "step": "closing"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 76.4, "step": "navigating"}
+{"robot": 3, "destination": "308", "event": "lid_closed", "lid_rad": 0.006734089157376963, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 76.4, "step": "navigating", "target": "room308"}
+{"robot": 3, "destination": "308", "event": "nav2_result", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 143.7, "status": 4, "step": "navigating", "target": "room308"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "sim_s": 143.7, "step": "settling"}
+{"robot": 3, "destination": "308", "event": "pose_verified", "heading_error_rad": 0.04996, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06203, "sim_s": 144.252, "step": "settling", "target": "room308"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 144.252, "step": "opening"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 144.552, "step": "waiting"}
+{"robot": 3, "destination": "308", "event": "bin_open", "lid_rad": 1.2142372881301402, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "WAITING_FOR_COLLECTION", "sim_s": 144.552, "step": "waiting", "target": "room308"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "sim_s": 155.9, "step": "closing"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "sim_s": 156.156, "step": "navigating"}
+{"robot": 3, "destination": "308", "event": "lid_closed", "lid_rad": 0.006734093698420504, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "sim_s": 156.156, "step": "navigating", "target": "dock"}
+{"robot": 3, "destination": "308", "event": "nav2_result", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "sim_s": 243.776, "status": 4, "step": "navigating", "target": "dock"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "sim_s": 243.776, "step": "settling"}
+{"robot": 3, "destination": "308", "event": "pose_verified", "heading_error_rad": 0.0249, "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.07241, "sim_s": 244.352, "step": "settling", "target": "dock"}
+{"robot": 3, "destination": "308", "event": "transition", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 244.352, "step": "idle"}
+{"robot": 3, "destination": "308", "event": "mission_complete", "mission_id": "d844b1a8ed8247e289fe2097eb7412c7", "phase": "DOCKED", "sim_s": 244.352, "step": "idle", "target": "dock"}

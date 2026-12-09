@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 
 const port = process.env.PAL_TEST_PORT || '3018';
 const base = `http://127.0.0.1:${port}`;
-const receptionBase = `http://hotel.test:${port}`;
+const receptionBase = `http://hotel.localhost:${port}`;
 const guestBase = `http://localhost:${port}`;
 const password = randomBytes(32).toString('base64url');
 const workerHash = createHash('sha256').update(password).digest('hex');
@@ -65,19 +65,12 @@ async function guestSignIn(page, code) {
 try {
   await waitForServer();
   browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--host-resolver-rules=MAP hotel.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${receptionBase}`, '--no-proxy-server'] });
+    '--host-resolver-rules=MAP hotel.localhost 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${receptionBase}`, '--no-proxy-server'] });
   const reception = await browser.newPage();
   const worker = await browser.newPage();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const neighbor = await browser.newPage();
   for (const page of [reception, worker, guest, neighbor]) page.setDefaultTimeout(60_000);
-  await reception.addInitScript(() => {
-    const postMessage = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (message, transfer) {
-      if (message.type === 'view-pose' && message.robotId === 'robot_1') window.receptionSimulatorPose = message.pose;
-      return transfer ? postMessage.call(this, message, transfer) : postMessage.call(this, message);
-    };
-  });
   await worker.addInitScript(() => {
     window.SpeechRecognition = class {
       start() { window.workerMic = this; this.onstart?.(); }
@@ -122,9 +115,8 @@ try {
     .getByRole('cell', { name: '1002', exact: true }).waitFor({ state: 'detached' });
   await reception.getByLabel('Find a room').clear();
   await reception.goto(`${receptionBase}/?tab=fleet`);
-  const robot = reception.getByRole('article', { name: 'Robot 1', exact: true });
-  await robot.getByText('Offline', { exact: true }).waitFor();
-  await robot.locator('canvas').waitFor({ state: 'visible' });
+  await heading(reception, 'Ground-floor delivery simulation').waitFor();
+  await reception.locator('canvas[data-camera="overview"]').waitFor();
   const stock = await api(reception, { op: 'manual', requestId: randomUUID(), action: {
     type: 'INVENTORY', action: { kind: 'adjust', id: 'towel', revision: 0, movement: { kind: 'receive', quantity: 1 },
       at: new Date().toISOString(), source: 'Staff dashboard' },
@@ -139,7 +131,7 @@ try {
     assert.equal(new URL(guest.url()).hash, '');
   })(), guestSignIn(neighbor, neighborInvite.code)]);
   await link(neighbor, 'My Fleet').click();
-  await neighbor.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
+  assert.equal((await api(neighbor)).state.orders.length, 0);
   await link(guest, 'Menu').click();
   await button(guest.getByRole('article', { name: 'Towel', exact: true }), 'Review order').click();
   await button(guest, 'Confirm order').click();
@@ -167,26 +159,9 @@ try {
   await worker.getByLabel('Search requests').clear();
   await button(worker, 'Claim request').click();
   await heading(worker, 'Prepare & Load').waitFor();
-  await worker.getByRole('option', { name: 'Robot 1', exact: true }).waitFor({ state: 'attached' });
-  await worker.getByLabel('Available robots').selectOption('robot_1');
-  await button(worker, 'Assign robot').click();
-  await button(worker, 'Confirm loaded and send').click();
-  await guest.getByText('On the way', { exact: true }).waitFor();
-  await guest.locator('ol[aria-label="Delivery progress"] [aria-current="step"]').filter({ hasText: 'In transit' }).waitFor();
-  assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-
-  await robot.getByText('Room 1002', { exact: true }).waitFor();
-  await robot.locator('canvas').waitFor({ state: 'visible' });
-  const fleetSnapshot = await api(reception);
-  assert.ok(fleetSnapshot.fleet[0].scene?.joints.length, 'Reception should receive the active simulator pose');
-  await reception.waitForFunction(() => window.receptionSimulatorPose?.joints[0] > 0.1);
-  assert.equal(await button(reception, 'Confirm loaded and send').count(), 0);
-  await button(guest, 'Confirm items collected').click();
-  await guest.getByText('Delivered', { exact: true }).waitFor();
-  await robot.getByText('Available at desk', { exact: true }).waitFor();
-  await neighbor.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
-  await button(worker, 'Completed').click();
-  await worker.getByRole('row').filter({ hasText: /1002.*Towel.*Completed/u }).waitFor();
+  assert.equal(await button(worker, 'Assign food robot').count(), 0);
+  await button(worker, 'Return to queue').click();
+  assert.equal((await api(guest)).state.orders[0].assignment, undefined);
   await reception.goto(`${receptionBase}/?tab=rooms`);
   await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1002', exact: true }) }), 'Check out').click();
   await button(reception, 'Confirm checkout').click();
@@ -200,7 +175,7 @@ try {
   assert.equal(await guest.getByLabel('Check-in code').inputValue(), nextInvite.code);
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
-  await guest.getByText('There are no orders for this room yet.', { exact: true }).waitFor();
+  assert.equal((await api(guest)).state.orders.length, 0);
 
   const room1001 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1001', exact: true }) });
   await button(room1001, 'Issue guest code').click();
@@ -212,7 +187,7 @@ try {
   await heading(guest, 'Guest sign-in').waitFor();
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
-  await guest.getByText('Your room 1001', { exact: true }).waitFor();
+  await heading(guest, 'Ground-floor delivery simulation').waitFor();
   assert.equal((await api(guest)).actor.room, '1001');
   await guest.goto(room1001Link);
   await button(guest, 'Sign in').click();
@@ -223,7 +198,7 @@ try {
   await guest.goto(legacyLink.href);
   await heading(guest, 'Guest sign-in').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
-  console.log('Guest invites and inline email content passed, including room switching, checkout, and robot delivery.');
+  console.log('Guest invites and inline email content passed, including room switching, checkout, the delivery preview, and Worker claims.');
 } catch (error) {
   console.error(logs);
   throw error;

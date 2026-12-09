@@ -1,0 +1,23 @@
+[Omitted 4661 repeated status or TF lines.]
+{"event": "initialized", "localization": "AMCL", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+SERVICE status 
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='', phase='DOCKED', message='idle')
+SERVICE status 
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='', phase='DOCKED', message='idle')
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='', phase='DOCKED', message='idle (ready)')
+SERVICE start 
+{"event": "mission_started", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "room": "102", "sim_s": 1.12, "step": "idle"}
+{"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.12, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='3bb821ba586d4667831d5ce3c44bc364', phase='DOCKED', message='closing')
+{"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.152, "step": "navigating"}
+{"event": "lid_closed", "lid_rad": -0.021368930085387792, "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.152, "step": "navigating", "target": "loading"}
+{"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "sim_s": 1.152, "step": "halted"}
+{"event": "recovery_required", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "pose_error": [1.092520022699806, 3.141592653589793], "reason": "Nav2 rejected the goal", "sim_s": 1.152, "step": "halted", "target": "loading"}
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 214, in <module>
+    main()
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 207, in main
+    check.run(args.missions,args.obstacle,args.screenshots.resolve() if args.screenshots else None)
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 167, in run
+    assert load_event["event"] == "bin_open", load_event
+AssertionError: {'event': 'recovery_required', 'mission_id': '3bb821ba586d4667831d5ce3c44bc364', 'phase': 'RECOVERY_REQUIRED', 'pose_error': [1.092520022699806, 3.141592653589793], 'reason': 'Nav2 rejected the goal', 'sim_s': 1.152, 'step': 'halted', 'target': 'loading'}

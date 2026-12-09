@@ -1,0 +1,85 @@
+$ ign gazebo -s -r -v 4 /home/jenil/Mhemaan/ROS2\ Simulation/ws/install/mehmaan_phase0/share/mehmaan_phase0/worlds/smoke.sdf
+$ ros2 run ros_gz_bridge parameter_bridge /phase0/cmd_vel@geometry_msgs/msg/Twist\]ignition.msgs.Twist /phase0/odom@nav_msgs/msg/Odometry\[ignition.msgs.Odometry
+$ ign model -m phase0_robot --pose (before ROS velocity command)
+
+Requesting state for world [phase0]...
+
+Model: [8]
+  - Name: phase0_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.000000 -0.000000 -0.000011]
+    [0.000000 -0.000000 0.000000]
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-motion.py", line 84, in <module>
+    verify(smoke_node)
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-motion.py", line 48, in verify
+    before = model_position("before ROS velocity command")
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-motion.py", line 24, in model_position
+    return tuple(float(value) for value in match[1].split("|"))
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-motion.py", line 24, in <genexpr>
+    return tuple(float(value) for value in match[1].split("|"))
+ValueError: could not convert string to float: '-0.000000 -0.000000 -0.000011'
+
+=== Gazebo server output ===
+[1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/home/jenil/Mhemaan/ROS2 Simulation/ws/install/mehmaan_phase0/share/mehmaan_phase0/worlds/smoke.sdf[0m[1;32m].[0m
+[1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[1;36m[Dbg] [Physics.cc:804] [0m[1;36mLoaded [[0m[1;36mignition::physics::dartsim::Plugin[0m[1;36m] from library [[0m[1;36m/usr/lib/x86_64-linux-gnu/ign-physics-5/engine-plugins/libignition-physics-dartsim-plugin.so[0m[1;36m][0m[1;36m[0m
+[1;36m[Dbg] [SystemManager.cc:73] [0m[1;36mLoaded system [[0m[1;36mignition::gazebo::systems::Physics[0m[1;36m] for entity [[0m[1;36m1[0m[1;36m][0m[1;36m[0m
+[1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/phase0/create[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/phase0/remove[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/phase0/set_pose[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/phase0/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/phase0/light_config[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/phase0/set_physics[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/phase0/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/phase0/enable_collision[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/phase0/disable_collision[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/phase0/visual_config[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/phase0/wheel_slip[0m[1;32m][0m[1;32m[0m
+[1;36m[Dbg] [SystemManager.cc:73] [0m[1;36mLoaded system [[0m[1;36mignition::gazebo::systems::UserCommands[0m[1;36m] for entity [[0m[1;36m1[0m[1;36m][0m[1;36m[0m
+[1;36m[Dbg] [SystemManager.cc:73] [0m[1;36mLoaded system [[0m[1;36mignition::gazebo::systems::SceneBroadcaster[0m[1;36m] for entity [[0m[1;36m1[0m[1;36m][0m[1;36m[0m
+[1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/phase0/cmd_vel[0m[1;32m][0m[1;32m[0m
+[1;36m[Dbg] [SystemManager.cc:73] [0m[1;36mLoaded system [[0m[1;36mignition::gazebo::systems::DiffDrive[0m[1;36m] for entity [[0m[1;36m8[0m[1;36m][0m[1;36m[0m
+[1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/phase0[0m[1;32m/control], [[0m[1;32m/world/phase0[0m[1;32m/control/state] and [[0m[1;32m/world/phase0[0m[1;32m/playback/control][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/phase0[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mWorld [[0m[1;32mphase0[0m[1;32m] initialized with [[0m[1;32msmoke_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/phase0[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_
+=== Bridge output ===
+[INFO] [1796564702.471458829] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/phase0/cmd_vel (geometry_msgs/msg/Twist) -> /phase0/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[INFO] [1796564702.472396367] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/phase0/odom (ignition.msgs.Odometry) -> /phase0/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [1796564704.491481986] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+
+=== Retry with the Fortress 6.18 pose format ===
+$ ign gazebo -s -r -v 4 /home/jenil/Mhemaan/ROS2\ Simulation/ws/install/mehmaan_phase0/share/mehmaan_phase0/worlds/smoke.sdf
+$ ros2 run ros_gz_bridge parameter_bridge /phase0/cmd_vel@geometry_msgs/msg/Twist\]ignition.msgs.Twist /phase0/odom@nav_msgs/msg/Odometry\[ignition.msgs.Odometry
+$ ign model -m phase0_robot --pose (before ROS velocity command)
+
+Requesting state for world [phase0]...
+
+Model: [8]
+  - Name: phase0_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [-0.000000 -0.000000 -0.000008]
+    [0.000000 -0.000000 0.000000]
+Publishing geometry_msgs/msg/Twist on /phase0/cmd_vel at 20 Hz: linear.x=0.25 m/s for 3 s
+$ ign model -m phase0_robot --pose (after ROS velocity command and stop)
+
+Requesting state for world [phase0]...
+
+Model: [8]
+  - Name: phase0_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.754037 0.000000 -0.000001]
+    [0.000000 -0.000026 0.000000]
+ROS odometry xy: (-0.000000, 0.000000) -> (0.758000, 0.000000) m
+Gazebo ground-truth XY displacement: 0.754037 m
+ROS odometry XY displacement: 0.758000 m
+PASS: ROS command moved the Gazebo robot and updated bridged odometry.

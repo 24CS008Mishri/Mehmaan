@@ -1,0 +1,4 @@
+[INFO] [1796571803.913189413] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/phase0/cmd_vel (geometry_msgs/msg/Twist) -> /phase0/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[INFO] [1796571803.917131809] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/phase0/odom (ignition.msgs.Odometry) -> /phase0/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [1796571805.886705979] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[INFO] [1796571812.717476110] [rclcpp]: signal_handler(SIGINT/SIGTERM)

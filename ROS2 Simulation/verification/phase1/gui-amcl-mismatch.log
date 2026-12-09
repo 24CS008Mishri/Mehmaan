@@ -1,0 +1,87 @@
+{"event": "initialized", "localization": "AMCL", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='', phase='DOCKED', message='idle (ready)')
+SERVICE start 
+{"event": "mission_started", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "room": "102", "sim_s": 2.292, "step": "idle"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "sim_s": 2.292, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='61b567e8337244999bf849383f8aac3f', phase='DOCKED', message='closing')
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "sim_s": 2.3, "step": "navigating"}
+{"event": "lid_closed", "lid_rad": -0.02136962524435938, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "sim_s": 2.3, "step": "navigating", "target": "loading"}
+{"event": "nav2_result", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "sim_s": 28.024, "status": 4, "step": "navigating", "target": "loading"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "sim_s": 28.024, "step": "settling"}
+{"event": "pose_verified", "heading_error_rad": 0.05438, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "DOCKED", "position_error_m": 0.05976, "sim_s": 28.552, "step": "settling", "target": "loading"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_LOAD", "sim_s": 28.552, "step": "opening"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_LOAD", "sim_s": 28.852, "step": "waiting"}
+{"event": "bin_open", "lid_rad": 1.217760711731261, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_LOAD", "sim_s": 28.852, "step": "waiting", "target": "loading"}
+SERVICE collect 61b567e8337244999bf849383f8aac3f
+{"command": "collect", "event": "command_rejected", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "61b567e8337244999bf849383f8aac3f", "sim_s": 28.864, "step": "waiting"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=False, mission_id='61b567e8337244999bf849383f8aac3f', phase='WAITING_FOR_LOAD', message='command is not valid in this phase')
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [154]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.140123 0.048374 -0.000011]
+    [0.000000 0.000063 0.005422]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [154]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [0.140123 0.048374 -0.000000]
+    [0.000000 0.000000 0.005422]
+HOLD duration_wall_s=3 position_drift_m=0.000000 yaw_drift_rad=0.000000
+$ ign service -s /gui/move_to/pose --reqtype ignition.msgs.GUICamera --reptype ignition.msgs.Boolean --timeout 4500 --req pose { position {x:-1.15 y:-0.97 z:1.72} orientation {x:-0.09296077500202192 y:0.30051691361531907 z:0.28051824692198596 w:0.9068392316645558} }
+data: true
+$ ign service -s /gui/screenshot --reqtype ignition.msgs.StringMsg --reptype ignition.msgs.Boolean --timeout 4500 --req data: "/home/jenil/Mhemaan/ROS2 Simulation/verification/phase1"
+data: true
+SCREENSHOT /home/jenil/Mhemaan/ROS2 Simulation/verification/phase1/loading.png
+SERVICE load 61b567e8337244999bf849383f8aac3f
+{"event": "load_confirmed", "lid_rad": 1.2429109954696114, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_LOAD", "sim_s": 38.64, "step": "waiting"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 38.64, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='61b567e8337244999bf849383f8aac3f', phase='NAVIGATING_TO_ROOM', message='closing')
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 38.852, "step": "navigating"}
+{"event": "lid_closed", "lid_rad": 0.041262584680714226, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 38.852, "step": "navigating", "target": "room102"}
+{"event": "nav2_result", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 59.712, "status": 4, "step": "navigating", "target": "room102"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 59.712, "step": "settling"}
+{"event": "pose_verified", "heading_error_rad": 0.06166, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.07064, "sim_s": 60.3, "step": "settling", "target": "room102"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_COLLECTION", "sim_s": 60.3, "step": "opening"}
+{"event": "transition", "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_COLLECTION", "sim_s": 60.6, "step": "waiting"}
+{"event": "bin_open", "lid_rad": 1.212227258826335, "mission_id": "61b567e8337244999bf849383f8aac3f", "phase": "WAITING_FOR_COLLECTION", "sim_s": 60.6, "step": "waiting", "target": "room102"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [154]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.940690 3.525980 -0.000000]
+    [0.000000 -0.000001 -0.388052]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [154]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.940690 3.525980 -0.000000]
+    [0.000000 -0.000001 -0.388052]
+HOLD duration_wall_s=3 position_drift_m=0.000000 yaw_drift_rad=0.000000
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [154]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [4.940690 3.525980 -0.000000]
+    [0.000000 -0.000001 -0.388052]
+GROUND_TRUTH 61b567e8337244999bf849383f8aac3f room102 position_error_m=0.747822 heading_error_rad=0.388052
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 224, in <module>
+    main()
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 217, in main
+    check.run(args.missions,args.obstacle,args.screenshots.resolve() if args.screenshots else None)
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 197, in run
+    self.measure(mission_id,"room102")
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 121, in measure
+    assert position_error <= self.layout["tolerances"]["position_m"], (actual,goal)
+AssertionError: ((4.94069, 3.52598, -0.388052), [5.42, 4.1, 0.0])

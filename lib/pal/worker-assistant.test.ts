@@ -8,7 +8,7 @@ test('asks for a reference when a room has multiple open orders and resolves sho
   const conversation: Conversation = { receipts: [], turns: {} };
   const first = '8cf977ab-cd2b-4a32-8dbe-05e87481acf5';
   const second = 'c62a751c-d798-4bfd-8c79-6fce693f70ae';
-  const order = { type: 'order', room: '1002', status: 'Claimed', claimedBy: 'alex', hasRoute: true,
+  const order = { type: 'order', room: '1002', status: 'Claimed', claimedBy: 'alex', hasRoute: true, paymentPending: false,
     createdAt: '2026-01-01T00:00:00.000Z' } as const;
   const requests: WorkerRequest[] = [
     { ...order, id: first, items: [{ name: 'Towel', quantity: 2 }] },
@@ -32,7 +32,7 @@ test('asks for a reference when a room has multiple open orders and resolves sho
 
 const at = '2026-01-01T00:00:00.000Z';
 const waiting: WorkerRequest = {
-  id: 'waiting-order', room: '1002', createdAt: at, status: 'Waiting', type: 'order', hasRoute: true,
+  id: 'waiting-order', room: '1002', createdAt: at, status: 'Waiting', type: 'order', hasRoute: true, paymentPending: false,
   items: [{ name: 'Water bottle', quantity: 2 }],
 };
 

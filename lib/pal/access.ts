@@ -1,3 +1,6 @@
+import { hasDeliveryRoute } from '../../ROS2 Simulation/phase4b/routes';
+import { deliveryAction, hotelEnabled, hotelScope } from '../../ROS2 Simulation/phase2/server';
+import { demoKey } from './database';
 import { createHash, randomUUID } from 'node:crypto';
 import { belongsToStay, currentStay } from '../billing';
 import { inventoryFor } from '../inventory';
@@ -66,6 +69,22 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
 
 export function runAction(state: StoreState, actor: Actor, action: StoreAction, now: string, id: () => string = randomUUID, fleetOwner = actor.id): StoreState {
   if (actor.role === 'worker') return state;
+  const target = 'id' in action ? state.orders.find(o => o.id === action.id) : undefined;
+  if (action.type === 'BILLING' && action.action.kind === 'checkout') {
+    const { stayId } = action.action;
+    if (state.orders.some(o => o.stayId === stayId && o.ros && o.assignment)) return state;
+  }
+  if (hotelAccess() && target?.ros && target.assignment) {
+    if (action.type === 'CONFIRM_HANDOVER' && hotelEnabled())
+      return deliveryAction(state, actor, action, hotelScope) ?? state;
+    return state;
+  }
+  if (state.simulation) {
+    const key = demoKey();
+    if (!key) return state;
+    const result = deliveryAction(state, actor, action, key);
+    if (result) return result;
+  }
   if (isReception(actor) && action.type !== 'BILLING' && action.type !== 'INVENTORY') return state;
   const guest = actor.role === 'guest';
   if (guest && (!actor.room || currentStay(state.billing, actor.room).id !== actor.stayId ||
@@ -122,15 +141,13 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       if (guest && (!owns || hotelAccess() && !order?.assignment?.binOpen)) return state;
       return storeReducer(state, { ...action, actor: actor.id });
     case 'ASSIGN_ORDER':
-      return guest ? state : storeReducer(state, { ...action, owner: fleetOwner });
+      // Live routes require a ROS station reservation.
+      return guest || hasDeliveryRoute(order?.room) ? state : storeReducer(state, { ...action, owner: fleetOwner });
     case 'CONFIRM_LOAD':
       return guest ? state : storeReducer(state, { ...action, actor: actor.id });
     case 'SYNC_MISSION':
-      if (guest || order?.assignment?.owner !== actor.id || !order.assignment.loadConfirmed &&
-          ['EN_ROUTE', 'ARRIVED', 'DONE', 'RETURNING'].includes(action.phase)) return state;
-      return storeReducer(state, action);
     case 'INTERRUPT_MISSION':
-      return guest || order?.assignment?.owner !== actor.id ? state : storeReducer(state, action);
+      return state;
     case 'RESET_DEMO':
       return state;
     default:

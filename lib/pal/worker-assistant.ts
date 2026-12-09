@@ -139,7 +139,7 @@ function answer({ workerId, requests, fleet: robots, assignableRobots }: Context
       return reply(`${name} has a mission for room ${order.room}: ${delivery.label}. Check the robot and report the problem in the Worker dashboard before changing the mission.`,
         orderLink(order, workerId));
     }
-    return reply(`${name} has an active delivery for room ${order.room}. Check the robot and use Report robot problem in the Worker dashboard. Leave the delivery incomplete until it is resolved.`,
+    return reply(`${name} has an active delivery for room ${order.room}. Open the delivery in Prepare & Load, check its live status, and alert Reception if it remains blocked. Leave the delivery incomplete until it is resolved.`,
       orderLink(order, workerId));
   }
   if (parsed.mentionsRobot && /\b(?:can|could|may|is|would)\b.*\b(?:use|assign|available|ready|free)\b/u.test(clean) && parsed.robot !== undefined) {
@@ -150,7 +150,7 @@ function answer({ workerId, requests, fleet: robots, assignableRobots }: Context
     const ready = readyHere(robot) ? 'It is ready to assign through Prepare & Load.' :
       `It is unavailable for a new assignment from this tab. ${alternatives.length
         ? `Ready to assign from this tab: ${alternatives.join(', ')}. Use Prepare & Load.` : 'No robots are ready to assign from this tab.'}`;
-    const packable = matching.filter((row) => row.claimedBy === workerId && row.status === 'Claimed' && !row.delivery && row.hasRoute && !row.issue);
+    const packable = matching.filter((row) => row.claimedBy === workerId && row.status === 'Claimed' && !row.delivery && row.hasRoute && !row.paymentPending && !row.issue);
     return reply(`${status} ${ready}`, packable.length === 1 ? orderLink(packable[0], workerId) : fleet);
   }
   const discrepancy = !/^(?:which|show|list)\b/u.test(clean) && /\b(?:missing|damaged|short(?:age)?|out of)\b/u.test(clean) &&

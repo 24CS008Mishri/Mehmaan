@@ -1,0 +1,13 @@
+▲ Next.js 16.3.4
+- Local:         http://127.0.0.1:3022
+- Network:       http://127.0.0.1:3022
+✓ Ready in 84ms
+✓ Running next.config.mjs took 13ms
+(node:68787) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 loading 
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 load 
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 outbound 
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 collection 
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 returning 
+[Room 102] 3075fb85-30fc-4047-b16e-cb07f62965c1 014955d8d66f43759ca47961fc29df61 docked 

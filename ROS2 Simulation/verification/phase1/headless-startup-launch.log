@@ -1,0 +1,248 @@
+[Omitted 25766 repeated status or TF lines.]
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-21-06-57-699085-hp-victus-49210
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [49224]
+[INFO] [parameter_bridge-2]: process started with pid [49226]
+[INFO] [robot_io.py-3]: process started with pid [49228]
+[INFO] [mission_controller.py-4]: process started with pid [49230]
+[INFO] [map_server-5]: process started with pid [49232]
+[INFO] [amcl-6]: process started with pid [49234]
+[INFO] [controller_server-7]: process started with pid [49236]
+[INFO] [planner_server-8]: process started with pid [49238]
+[INFO] [behavior_server-9]: process started with pid [49240]
+[INFO] [bt_navigator-10]: process started with pid [49242]
+[INFO] [lifecycle_manager-11]: process started with pid [49244]
+[amcl-6] [INFO] [1796571417.799198220] [amcl]: 
+[amcl-6] 	amcl lifecycle node launched. 
+[amcl-6] 	Waiting on external lifecycle transitions to activate
+[amcl-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571417.799212688] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-6] [INFO] [1796571417.799571547] [amcl]: Creating
+[lifecycle_manager-11] [INFO] [1796571417.799597788] [hotel_lifecycle]: Creating
+[planner_server-8] [INFO] [1796571417.800600522] [planner_server]: Creating
+[bt_navigator-10] [INFO] [1796571417.802336831] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796571417.802428829] [bt_navigator]: Creating
+[lifecycle_manager-11] [INFO] [1796571417.802431931] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[controller_server-7] [INFO] [1796571417.803549402] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571417.806336279] [controller_server]: Creating controller server
+[planner_server-8] [INFO] [1796571417.808680749] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-5] [INFO] [1796571417.808705492] [map_server]: 
+[map_server-5] 	map_server lifecycle node launched. 
+[map_server-5] 	Waiting on external lifecycle transitions to activate
+[map_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-5] [INFO] [1796571417.808836426] [map_server]: Creating
+[planner_server-8] [INFO] [1796571417.809068627] [global_costmap.global_costmap]: Creating Costmap
+[behavior_server-9] [INFO] [1796571417.813435100] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571417.818304148] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571417.818630266] [local_costmap.local_costmap]: Creating Costmap
+[lifecycle_manager-11] [INFO] [1796571417.820311844] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796571417.820343047] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[map_server-5] [INFO] [1796571417.820559495] [map_server]: Configuring
+[map_server-5] [INFO] [1796571417.820623981] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-sv2t2x46/hotel.yaml
+[map_server-5] [INFO] [1796571417.820971395] [map_io]: resolution: 0.05
+[map_server-5] [INFO] [1796571417.820986070] [map_io]: origin[0]: -2
+[map_server-5] [INFO] [1796571417.820994003] [map_io]: origin[1]: -1.6
+[map_server-5] [INFO] [1796571417.821000764] [map_io]: origin[2]: 0
+[map_server-5] [INFO] [1796571417.821008033] [map_io]: free_thresh: 0.25
+[map_server-5] [INFO] [1796571417.821015075] [map_io]: occupied_thresh: 0.65
+[map_server-5] [INFO] [1796571417.821022581] [map_io]: mode: trinary
+[map_server-5] [INFO] [1796571417.821029727] [map_io]: negate: 0
+[map_server-5] [INFO] [1796571417.821236211] [map_io]: Loading image_file: /tmp/mehmaan-hotel-sv2t2x46/hotel.pgm
+[map_server-5] [INFO] [1796571417.823548350] [map_io]: Read map /tmp/mehmaan-hotel-sv2t2x46/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[parameter_bridge-2] [INFO] [1796571417.824469777] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571417.825290982] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796571417.826158193] [hotel_lifecycle]: [34m[1mConfiguring amcl[0m[0m
+[amcl-6] [INFO] [1796571417.826294868] [amcl]: Configuring
+[amcl-6] [INFO] [1796571417.826360880] [amcl]: initTransforms
+[parameter_bridge-2] [INFO] [1796571417.826392264] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571417.827367054] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571417.828306418] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571417.828868884] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[amcl-6] [INFO] [1796571417.830938940] [amcl]: initPubSub
+[amcl-6] [INFO] [1796571417.832978616] [amcl]: Subscribed to map topic.
+[lifecycle_manager-11] [INFO] [1796571417.834310286] [hotel_lifecycle]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-7] [INFO] [1796571417.834466381] [controller_server]: Configuring controller interface
+[controller_server-7] [INFO] [1796571417.834555707] [controller_server]: getting goal checker plugins..
+[controller_server-7] [INFO] [1796571417.834632659] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-7] [INFO] [1796571417.834663820] [local_costmap.local_costmap]: Configuring
+[controller_server-7] [INFO] [1796571417.837291430] [local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571417.839262062] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-7] [INFO] [1796571417.840528839] [local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571417.840547101] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571417.840871594] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571417.844924342] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-7] [INFO] [1796571417.845241251] [controller_server]: Created goal checker : goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-7] [INFO] [1796571417.845365410] [controller_server]: Controller Server has goal_checker  goal checkers available.
+[controller_server-7] [INFO] [1796571417.845679197] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571417.847431463] [controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-11] [INFO] [1796571417.850172899] [hotel_lifecycle]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-8] [INFO] [1796571417.850346303] [planner_server]: Configuring
+[planner_server-8] [INFO] [1796571417.850383167] [global_costmap.global_costmap]: Configuring
+[planner_server-8] [INFO] [1796571417.853337910] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-8] [INFO] [1796571417.855349200] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-8] [INFO] [1796571417.856042009] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-8] [INFO] [1796571417.856061553] [global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571417.856284560] [global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-8] [INFO] [1796571417.857838772] [global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571417.857856266] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571417.858128401] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571417.862795712] [planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner/NavfnPlanner
+[planner_server-8] [INFO] [1796571417.862824171] [planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571417.863027821] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-11] [INFO] [1796571417.867252753] [hotel_lifecycle]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571417.867427741] [behavior_server]: Configuring
+[behavior_server-9] [INFO] [1796571417.872134869] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-9] [INFO] [1796571417.872757565] [behavior_server]: Configuring wait
+[lifecycle_manager-11] [INFO] [1796571417.875052791] [hotel_lifecycle]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571417.875270546] [bt_navigator]: Configuring
+[lifecycle_manager-11] [INFO] [1796571417.898436440] [hotel_lifecycle]: [34m[1mActivating map_server[0m[0m
+[map_server-5] [INFO] [1796571417.898563140] [map_server]: Activating
+[map_server-5] [INFO] [1796571417.898735938] [map_server]: Creating bond (map_server) to lifecycle manager.
+[amcl-6] [INFO] [1796571417.898843353] [amcl]: Received a 171 X 144 map @ 0.050 m/pix
+[planner_server-8] [INFO] [1796571417.898871734] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 171 X 144 at 0.050000 m/pix
+[lifecycle_manager-11] [INFO] [1796571418.001024361] [hotel_lifecycle]: Server map_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571418.001061024] [hotel_lifecycle]: [34m[1mActivating amcl[0m[0m
+[amcl-6] [INFO] [1796571418.001305813] [amcl]: Activating
+[amcl-6] [INFO] [1796571418.001345999] [amcl]: initialPoseReceived
+[amcl-6] [INFO] [1796571418.001414893] [amcl]: Setting pose (0.000000): -0.880 -0.400 3.142
+[amcl-6] [INFO] [1796571418.001830270] [amcl]: Creating bond (amcl) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571418.103783842] [hotel_lifecycle]: Server amcl connected with bond.
+[lifecycle_manager-11] [INFO] [1796571418.103817086] [hotel_lifecycle]: [34m[1mActivating controller_server[0m[0m
+[controller_server-7] [INFO] [1796571418.104014561] [controller_server]: Activating
+[controller_server-7] [INFO] [1796571418.104050691] [local_costmap.local_costmap]: Activating
+[controller_server-7] [INFO] [1796571418.104060654] [local_costmap.local_costmap]: Checking transform
+[controller_server-7] [INFO] [1796571418.104081879] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[mission_controller.py-4] [INFO] [1796571418.180045379] [hotel_mission]: {"event": "initialized", "localization": "AMCL", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[controller_server-7] [INFO] [1796571418.604244412] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571419.104172659] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571419.604170883] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-sv2t2x46/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[controller_server-7] [INFO] [1796571420.104284009] [local_costmap.local_costmap]: start
+[parameter_bridge-2] [INFO] [1796571420.108970367] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[parameter_bridge-2] [INFO] [1796571420.109102799] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[amcl-6] [INFO] [1796571420.175863940] [amcl]: createLaserObject
+[controller_server-7] [INFO] [1796571420.255320870] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571420.255388361] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571420.358443418] [hotel_lifecycle]: Server controller_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571420.358489897] [hotel_lifecycle]: [34m[1mActivating planner_server[0m[0m
+[planner_server-8] [INFO] [1796571420.358713168] [planner_server]: Activating
+[planner_server-8] [INFO] [1796571420.358761552] [global_costmap.global_costmap]: Activating
+[planner_server-8] [INFO] [1796571420.358779232] [global_costmap.global_costmap]: Checking transform
+[planner_server-8] [INFO] [1796571420.358846626] [global_costmap.global_costmap]: Timed out waiting for transform from base_link to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 0.280000 but the earliest data is at time 1.084000, when looking up transform from frame [base_link] to frame [map]
+[planner_server-8] [INFO] [1796571420.858873843] [global_costmap.global_costmap]: Timed out waiting for transform from base_link to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 0.800000 but the earliest data is at time 1.084000, when looking up transform from frame [base_link] to frame [map]
+[mission_controller.py-4] [INFO] [1796571421.177643277] [hotel_mission]: {"event": "mission_started", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "room": "102", "sim_s": 1.12, "step": "idle"}
+[mission_controller.py-4] [INFO] [1796571421.178012866] [hotel_mission]: {"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.12, "step": "closing"}
+[mission_controller.py-4] [INFO] [1796571421.208681099] [hotel_mission]: {"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.152, "step": "navigating"}
+[mission_controller.py-4] [INFO] [1796571421.209089996] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021368930085387792, "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "DOCKED", "sim_s": 1.152, "step": "navigating", "target": "loading"}
+[mission_controller.py-4] [INFO] [1796571421.211177622] [hotel_mission]: {"event": "transition", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "sim_s": 1.152, "step": "halted"}
+[mission_controller.py-4] [INFO] [1796571421.211646190] [hotel_mission]: {"event": "recovery_required", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "pose_error": [1.092520022699806, 3.141592653589793], "reason": "Nav2 rejected the goal", "sim_s": 1.152, "step": "halted", "target": "loading"}
+[planner_server-8] [INFO] [1796571421.358960821] [global_costmap.global_costmap]: start
+[planner_server-8] [INFO] [1796571421.660192787] [planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571421.661639387] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571421.766177103] [hotel_lifecycle]: Server planner_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571421.766259033] [hotel_lifecycle]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571421.766874160] [behavior_server]: Activating
+[behavior_server-9] [INFO] [1796571421.766946215] [behavior_server]: Activating wait
+[behavior_server-9] [INFO] [1796571421.766975739] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571421.872204736] [hotel_lifecycle]: Server behavior_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571421.872255219] [hotel_lifecycle]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571421.872544253] [bt_navigator]: Activating
+[bt_navigator-10] [INFO] [1796571421.895830952] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571421.999004788] [hotel_lifecycle]: Server bt_navigator connected with bond.
+[lifecycle_manager-11] [INFO] [1796571421.999114922] [hotel_lifecycle]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796571421.999140749] [hotel_lifecycle]: [34m[1mCreating bond timer...[0m[0m
+[map_server-5] [WARN] [1796571441.130671829] [rcl_lifecycle]: No transition matching 1 found for current state active
+[map_server-5] [WARN] [1796571441.130697024] [rcl_lifecycle]: No transition matching 1 found for current state active
+[map_server-5] [ERROR] [1796571441.130705931] [map_server]: Unable to start transition 1 from current state active: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[mission_controller.py-4] [INFO] [1796571441.170472396] [hotel_mission]: {"command": "start", "event": "command_rejected", "mission_id": "3bb821ba586d4667831d5ce3c44bc364", "phase": "RECOVERY_REQUIRED", "reason": "start requires an idle dock and an empty mission_id", "requested_id": "", "sim_s": 21.112, "step": "halted"}
+[behavior_server-9] [WARN] [1796571442.034677007] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[controller_server-7] [WARN] [1796571442.034722046] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[amcl-6] [WARN] [1796571442.034724383] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[planner_server-8] [WARN] [1796571442.034755295] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[bt_navigator-10] [WARN] [1796571442.034800092] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[bt_navigator-10] [WARN] [1796571442.039509118] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[controller_server-7] [WARN] [1796571442.040489699] [tf2_buffer]: Detected jump back in time. Clearing TF buffer.
+[controller_server-7] [INFO] [1796571442.070767756] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 21.832 for reason 'unknown'
+[planner_server-8] [INFO] [1796571442.238223157] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 21.832 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [ERROR] [1796571442.412614376] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 22.240000 but the earliest data is at time 22.832000, when looking up transform from frame [base_link] to frame [map]
+[planner_server-8] 
+[planner_server-8] [ERROR] [1796571442.715927097] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 22.560000 but the earliest data is at time 22.832000, when looking up transform from frame [base_link] to frame [map]
+[planner_server-8] 
+[amcl-6] [INFO] [1796571443.358511913] [amcl]: Message Filter dropping message: frame 'laser' at time 0.008 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[behavior_server-9] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority Authority undetectable
+[behavior_server-9] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[behavior_server-9]          at line 294 in ./src/buffer_core.cpp
+[behavior_server-9] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority Authority undetectable
+[behavior_server-9] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[behavior_server-9]          at line 294 in ./src/buffer_core.cpp
+[planner_server-8] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority Authority undetectable
+[planner_server-8] Possible reasons are listed at http://wiki.ros.org/tf/Errors%20explained
+[planner_server-8]          at line 294 in ./src/buffer_core.cpp
+[planner_server-8] Warning: TF_OLD_DATA ignoring data from the past for frame base_link at time 0.040000 according to authority Authority undetectable
+[controller_server-7] [INFO] [1796571444.598598444] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 1.248 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571444.760207709] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 1.412 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-6] [INFO] [1796571445.923590663] [amcl]: Message Filter dropping message: frame 'laser' at time 2.576 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [INFO] [1796571447.168957531] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 3.820 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571447.335591516] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 3.988 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-6] [INFO] [1796571448.497501637] [amcl]: Message Filter dropping message: frame 'laser' at time 5.148 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [INFO] [1796571449.739520760] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 6.392 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571449.914004710] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 6.560 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-6] [INFO] [1796571450.997771670] [amcl]: Message Filter dropping message: frame 'laser' at time 7.640 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [INFO] [1796571452.315720650] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 8.968 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571452.479726230] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 9.132 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-6] [INFO] [1796571453.560035415] [amcl]: Message Filter dropping message: frame 'laser' at time 10.212 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [INFO] [1796571454.888492536] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 11.540 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571455.053431775] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 11.704 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-6] [INFO] [1796571456.132258717] [amcl]: Message Filter dropping message: frame 'laser' at time 12.784 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[controller_server-7] [INFO] [1796571457.461947514] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser' at time 14.112 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[planner_server-8] [INFO] [1796571457.633714250] [global_costmap.global_costmap]: Message Filter dropping message: frame 'laser' at time 14.280 for reason 'the timestamp on the message is earlier than all the data in the transform cache'

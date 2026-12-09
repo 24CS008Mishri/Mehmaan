@@ -1,0 +1,15 @@
+
+ RUN  v4.1.12 /home/jenil/Mhemaan
+
+(node:49983) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49944) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49963) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  16 passed (16)
+      Tests  196 passed (196)
+   Start at  23:30:44
+   Duration  12.14s (transform 7.76s, setup 0ms, import 14.85s, tests 11.35s, environment 5ms)
+

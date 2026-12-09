@@ -16,6 +16,7 @@ export function guestCancellationBlock(order: Order, billing?: Billing) {
   if (phase === 'EN_ROUTE') return 'already out for delivery';
   if (phase === 'ARRIVED') return 'already at your room';
   if (!guestOrderActive(order) || currentStay(billing, order.stayRoom ?? order.room).checkedOutAt) return 'closed';
+  if (order.ros && order.assignment) return 'already reserved for robot delivery';
   if (order.loaded || order.assignment?.loadConfirmed) return 'already loaded for delivery';
   if (chargeForOrder(billing, order.id)?.status === 'paid') return 'already paid and needs reception to review the payment';
 }

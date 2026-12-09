@@ -1,0 +1,700 @@
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-22-02-03-776234-hp-victus-70739
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [70763]
+[INFO] [parameter_bridge-2]: process started with pid [70765]
+[INFO] [robot_io.py-3]: process started with pid [70767]
+[INFO] [map_localizer.py-4]: process started with pid [70769]
+[INFO] [mission_controller.py-5]: process started with pid [70771]
+[INFO] [map_server-6]: process started with pid [70773]
+[INFO] [controller_server-7]: process started with pid [70775]
+[INFO] [planner_server-8]: process started with pid [70777]
+[INFO] [behavior_server-9]: process started with pid [70779]
+[INFO] [bt_navigator-10]: process started with pid [70781]
+[INFO] [lifecycle_manager-11]: process started with pid [70783]
+[controller_server-7] [INFO] [1796574723.876715192] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796574723.879805093] [controller_server]: Creating controller server
+[lifecycle_manager-11] [INFO] [1796574723.881999490] [hotel_lifecycle]: Creating
+[lifecycle_manager-11] [INFO] [1796574723.883335478] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[bt_navigator-10] [INFO] [1796574723.886237403] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796574723.886351964] [bt_navigator]: Creating
+[behavior_server-9] [INFO] [1796574723.889690223] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796574723.891167703] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796574723.891986404] [local_costmap.local_costmap]: Creating Costmap
+[map_server-6] [INFO] [1796574723.892103291] [map_server]: 
+[map_server-6] 	map_server lifecycle node launched. 
+[map_server-6] 	Waiting on external lifecycle transitions to activate
+[map_server-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-6] [INFO] [1796574723.892212202] [map_server]: Creating
+[planner_server-8] [INFO] [1796574723.895249955] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796574723.896883772] [planner_server]: Creating
+[planner_server-8] [INFO] [1796574723.906704706] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796574723.907103252] [global_costmap.global_costmap]: Creating Costmap
+[parameter_bridge-2] [INFO] [1796574723.910896579] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796574723.911640757] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796574723.912654095] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796574723.913606204] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796574723.914435618] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796574723.915205708] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796574723.995311844] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796574723.995361173] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[map_server-6] [INFO] [1796574723.995629676] [map_server]: Configuring
+[map_server-6] [INFO] [1796574723.995708927] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-u7kmqjon/hotel.yaml
+[map_server-6] [INFO] [1796574723.995971256] [map_io]: resolution: 0.05
+[map_server-6] [INFO] [1796574723.995983024] [map_io]: origin[0]: -2
+[map_server-6] [INFO] [1796574723.995989674] [map_io]: origin[1]: -1.6
+[map_server-6] [INFO] [1796574723.995995554] [map_io]: origin[2]: 0
+[map_server-6] [INFO] [1796574723.996001904] [map_io]: free_thresh: 0.25
+[map_server-6] [INFO] [1796574723.996008278] [map_io]: occupied_thresh: 0.65
+[map_server-6] [INFO] [1796574723.996014816] [map_io]: mode: trinary
+[map_server-6] [INFO] [1796574723.996021095] [map_io]: negate: 0
+[map_server-6] [INFO] [1796574723.996200172] [map_io]: Loading image_file: /tmp/mehmaan-hotel-u7kmqjon/hotel.pgm
+[map_server-6] [INFO] [1796574723.998742720] [map_io]: Read map /tmp/mehmaan-hotel-u7kmqjon/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[lifecycle_manager-11] [INFO] [1796574724.002088635] [hotel_lifecycle]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-7] [INFO] [1796574724.002281259] [controller_server]: Configuring controller interface
+[controller_server-7] [INFO] [1796574724.002391650] [controller_server]: getting goal checker plugins..
+[controller_server-7] [INFO] [1796574724.002497921] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-7] [INFO] [1796574724.002535104] [local_costmap.local_costmap]: Configuring
+[controller_server-7] [INFO] [1796574724.005027634] [local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796574724.007961757] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-7] [INFO] [1796574724.010043779] [local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796574724.010074303] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-7] [INFO] [1796574724.010427921] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-7] [INFO] [1796574724.015726669] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-7] [INFO] [1796574724.016086133] [controller_server]: Created goal checker : goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-7] [INFO] [1796574724.016209139] [controller_server]: Controller Server has goal_checker  goal checkers available.
+[controller_server-7] [INFO] [1796574724.016572046] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796574724.018110533] [controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-11] [INFO] [1796574724.022093141] [hotel_lifecycle]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-8] [INFO] [1796574724.022320173] [planner_server]: Configuring
+[planner_server-8] [INFO] [1796574724.022363348] [global_costmap.global_costmap]: Configuring
+[planner_server-8] [INFO] [1796574724.026016435] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-8] [INFO] [1796574724.029013056] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-8] [INFO] [1796574724.030245919] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-8] [INFO] [1796574724.030284805] [global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796574724.030484384] [global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-8] [INFO] [1796574724.032725852] [global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796574724.032756896] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-8] [INFO] [1796574724.033180953] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-8] [INFO] [1796574724.038165257] [planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner/NavfnPlanner
+[planner_server-8] [INFO] [1796574724.038195062] [planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796574724.038462991] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-11] [INFO] [1796574724.043850431] [hotel_lifecycle]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796574724.044075878] [behavior_server]: Configuring
+[behavior_server-9] [INFO] [1796574724.049650213] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-9] [INFO] [1796574724.050235770] [behavior_server]: Configuring wait
+[lifecycle_manager-11] [INFO] [1796574724.053579689] [hotel_lifecycle]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796574724.053819166] [bt_navigator]: Configuring
+[lifecycle_manager-11] [INFO] [1796574724.077238919] [hotel_lifecycle]: [34m[1mActivating map_server[0m[0m
+[map_server-6] [INFO] [1796574724.077443412] [map_server]: Activating
+[map_server-6] [INFO] [1796574724.077656374] [map_server]: Creating bond (map_server) to lifecycle manager.
+[planner_server-8] [INFO] [1796574724.077827143] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 171 X 144 at 0.050000 m/pix
+[lifecycle_manager-11] [INFO] [1796574724.180357312] [hotel_lifecycle]: Server map_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796574724.180398189] [hotel_lifecycle]: [34m[1mActivating controller_server[0m[0m
+[controller_server-7] [INFO] [1796574724.180592047] [controller_server]: Activating
+[controller_server-7] [INFO] [1796574724.180628588] [local_costmap.local_costmap]: Activating
+[controller_server-7] [INFO] [1796574724.180639468] [local_costmap.local_costmap]: Checking transform
+[controller_server-7] [INFO] [1796574724.180662827] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[map_localizer.py-4] [INFO] [1796574724.242322419] [hotel_map_localizer]: Loaded occupancy distance field for lidar scan matching
+[mission_controller.py-5] [INFO] [1796574724.279122353] [hotel_mission]: {"event": "initialized", "localization": "lidar_to_occupancy_grid", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[controller_server-7] [INFO] [1796574724.680729239] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796574725.180844445] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796574725.680824215] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-u7kmqjon/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[controller_server-7] [INFO] [1796574726.180729436] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[parameter_bridge-2] [INFO] [1796574726.229169608] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[parameter_bridge-2] [INFO] [1796574726.229265025] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[controller_server-7] [INFO] [1796574726.680956497] [local_costmap.local_costmap]: start
+[controller_server-7] [INFO] [1796574726.832556619] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796574726.832629782] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796574726.935929294] [hotel_lifecycle]: Server controller_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796574726.935996770] [hotel_lifecycle]: [34m[1mActivating planner_server[0m[0m
+[planner_server-8] [INFO] [1796574726.936232080] [planner_server]: Activating
+[planner_server-8] [INFO] [1796574726.936286750] [global_costmap.global_costmap]: Activating
+[planner_server-8] [INFO] [1796574726.936305710] [global_costmap.global_costmap]: Checking transform
+[planner_server-8] [INFO] [1796574726.936420204] [global_costmap.global_costmap]: start
+[planner_server-8] [INFO] [1796574727.237351899] [planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796574727.238018663] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796574727.340246148] [hotel_lifecycle]: Server planner_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796574727.340295192] [hotel_lifecycle]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796574727.340498281] [behavior_server]: Activating
+[behavior_server-9] [INFO] [1796574727.340524021] [behavior_server]: Activating wait
+[behavior_server-9] [INFO] [1796574727.340535947] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796574727.443062180] [hotel_lifecycle]: Server behavior_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796574727.443116856] [hotel_lifecycle]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796574727.443289802] [bt_navigator]: Activating
+[bt_navigator-10] [INFO] [1796574727.452802468] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796574727.554800781] [hotel_lifecycle]: Server bt_navigator connected with bond.
+[lifecycle_manager-11] [INFO] [1796574727.554860807] [hotel_lifecycle]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796574727.554891835] [hotel_lifecycle]: [34m[1mCreating bond timer...[0m[0m
+[map_localizer.py-4] [INFO] [1796574731.177247869] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574736.177424995] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574741.180242671] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[mission_controller.py-5] [INFO] [1796574745.941345249] [hotel_mission]: {"event": "mission_started", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "room": "102", "sim_s": 19.76, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796574745.942225728] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.76, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574745.979116835] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.8, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574745.979945083] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021369666388882953, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 19.8, "step": "navigating", "target": "loading"}
+[bt_navigator-10] [INFO] [1796574745.981217933] [bt_navigator]: Begin navigating from current location (-0.88, -0.40) to (0.12, 0.04)
+[controller_server-7] [INFO] [1796574746.021937767] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796574746.022001526] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded goal_checker . This warning will appear once.
+[map_localizer.py-4] [INFO] [1796574746.180261124] [hotel_map_localizer]: Capped lidar wall residual 0.0242 m
+[controller_server-7] [WARN] [1796574746.483942050] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574746.584955193] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574747.139507000] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574747.483375068] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574747.683999855] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574747.895331665] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574748.284005635] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574748.784005195] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574748.886063741] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574749.334005728] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574749.885133051] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574749.885173076] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574750.484008428] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574750.886265734] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574751.037520924] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574751.181251799] [hotel_map_localizer]: Capped lidar wall residual 0.0184 m
+[controller_server-7] [INFO] [1796574751.542785167] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574751.886194860] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796574751.886677374] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574752.136558683] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574752.299092219] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574752.686333862] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574753.237328933] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574753.786335210] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574754.336334367] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574754.386518499] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796574754.461541356] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574754.463342735] [hotel_mission]: {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 28.104, "status": 4, "step": "navigating", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796574754.464113365] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 28.104, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796574755.010489097] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.01155, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "position_error_m": 0.06238, "sim_s": 28.652, "step": "settling", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796574755.011180832] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.652, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796574755.309313845] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.952, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574755.310143145] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.216142331372686, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 28.952, "step": "waiting", "target": "loading"}
+[map_localizer.py-4] [INFO] [1796574756.357241394] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[map_localizer.py-4] [INFO] [1796574761.380572845] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[map_localizer.py-4] [INFO] [1796574766.386582976] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[ign-1] [1;33m[Wrn] [Component.hh:144] [0m[1;33mTrying to serialize component with data type [[0m[1;33mSt6vectorIdSaIdEE[0m[1;33m], which doesn't have [0m[1;33m`operator<<`. Component will not be serialized.[0m[1;33m[0m
+[map_localizer.py-4] [INFO] [1796574771.476723650] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[map_localizer.py-4] [INFO] [1796574776.494886363] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[mission_controller.py-5] [INFO] [1796574776.735894731] [hotel_mission]: {"event": "load_confirmed", "lid_rad": 1.2429109954696094, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_LOAD", "sim_s": 50.24, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574776.736348431] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.24, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574776.946093921] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.452, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574776.946497834] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.037226396714860874, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 50.452, "step": "navigating", "target": "room102"}
+[bt_navigator-10] [INFO] [1796574776.946997807] [bt_navigator]: Begin navigating from current location (0.06, 0.03) to (5.42, 4.10)
+[controller_server-7] [INFO] [1796574776.987749148] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [INFO] [1796574777.587918192] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574778.010430501] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574778.087921880] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574778.687924766] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574779.010493588] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574779.237921262] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574779.787922713] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574780.009952565] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574780.366532700] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574780.878788445] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574781.012413237] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574781.459794406] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574781.502278678] [hotel_map_localizer]: Capped lidar wall residual 0.0100 m
+[controller_server-7] [INFO] [1796574782.012480693] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574782.562582157] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574783.112478990] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574783.662477793] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574784.212513788] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574784.404527737] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574784.762924699] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574785.402436604] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574785.402486057] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574785.404727676] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [WARN] [1796574785.805707980] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574785.854592942] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574786.455790801] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574786.528107676] [hotel_map_localizer]: Capped lidar wall residual 0.0118 m
+[controller_server-7] [WARN] [1796574786.818456402] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574787.004596262] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574787.554625865] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574787.825784498] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574788.054889525] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574788.654597059] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574788.825955644] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574789.204591531] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574789.826392730] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574789.826443001] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574790.334902663] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574790.893581211] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574791.426464848] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574791.524603988] [hotel_map_localizer]: Capped lidar wall residual 0.0137 m
+[controller_server-7] [INFO] [1796574791.976462143] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574792.137333651] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574792.576456746] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574793.126456132] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574793.676460111] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574794.226459764] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574794.776459386] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574795.326462904] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574795.648088701] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574795.899895995] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574796.455790698] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574796.456054813] [controller_server]: Reached the goal!
+[map_localizer.py-4] [INFO] [1796574796.543211235] [hotel_map_localizer]: Capped lidar wall residual 0.0210 m
+[bt_navigator-10] [INFO] [1796574796.547714010] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574796.548724325] [hotel_mission]: {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 70.008, "status": 4, "step": "navigating", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796574796.549339920] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "sim_s": 70.008, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796574797.092438407] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.02285, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05519, "sim_s": 70.552, "step": "settling", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796574797.093107797] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.552, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796574797.392472411] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.852, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574797.392953980] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2161424058110586, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 70.852, "step": "waiting", "target": "room102"}
+[map_localizer.py-4] [INFO] [1796574801.544718140] [hotel_map_localizer]: Capped lidar wall residual 0.0204 m
+[mission_controller.py-5] [INFO] [1796574805.351836556] [hotel_mission]: {"event": "collection_confirmed", "lid_rad": 1.2429109954696524, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "WAITING_FOR_COLLECTION", "sim_s": 78.708, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574805.352575785] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.708, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574805.593447916] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.952, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574805.594194042] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.03722639888359622, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 78.952, "step": "navigating", "target": "dock"}
+[bt_navigator-10] [INFO] [1796574805.595228408] [bt_navigator]: Begin navigating from current location (5.38, 4.09) to (-0.88, -0.40)
+[controller_server-7] [INFO] [1796574805.636320176] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [INFO] [1796574806.237487038] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574806.560096658] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796574806.651109715] [hotel_map_localizer]: Capped lidar wall residual 0.0202 m
+[controller_server-7] [INFO] [1796574806.762979943] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574807.360163585] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574807.910429248] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574808.460161959] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574809.010162227] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574809.560161181] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574809.956287945] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574810.165238052] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574810.706357134] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574811.256363633] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574811.357451359] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796574811.659154810] [hotel_map_localizer]: Capped lidar wall residual 0.0174 m
+[controller_server-7] [INFO] [1796574811.806354481] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574812.360922093] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574812.360977417] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574812.906383548] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574813.359720791] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574813.461424533] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574814.020361014] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574814.559792919] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574815.160047287] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574815.709791550] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574815.760952476] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574816.259788809] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574816.646238487] [hotel_map_localizer]: Capped lidar wall residual 0.0094 m
+[controller_server-7] [WARN] [1796574816.762299918] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574816.809787870] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574817.359791917] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574817.761362988] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574817.913291060] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574818.478064090] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574818.761993232] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574819.067521484] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574819.612566275] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574820.163701584] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574820.163741518] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574820.712061545] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574821.262056536] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574821.651360466] [hotel_map_localizer]: Capped lidar wall residual 0.0105 m
+[controller_server-7] [INFO] [1796574821.812063321] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574822.362061663] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574822.912059537] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574823.165819694] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574823.470143214] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574824.015948156] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574824.577342721] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574824.577397468] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574825.117425295] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574825.607883572] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574825.658985668] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574826.216647860] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574826.604219388] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796574826.704588379] [hotel_map_localizer]: Capped lidar wall residual 0.0131 m
+[controller_server-7] [INFO] [1796574826.757947974] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574827.008913615] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574827.357949524] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574827.857956660] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574828.008746671] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574828.407952442] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574828.957951636] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574829.019024927] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574829.508120483] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574830.018953273] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574830.060785752] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574830.657945069] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574831.019735540] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574831.222927663] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574831.620413565] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796574831.695462446] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574831.698622221] [hotel_mission]: {"event": "nav2_result", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 104.98, "status": 4, "step": "navigating", "target": "dock"}
+[mission_controller.py-5] [INFO] [1796574831.699350116] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "sim_s": 104.98, "step": "settling"}
+[map_localizer.py-4] [INFO] [1796574831.720146682] [hotel_map_localizer]: Capped lidar wall residual 0.0230 m
+[mission_controller.py-5] [INFO] [1796574832.268410340] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.03805, "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05571, "sim_s": 105.552, "step": "settling", "target": "dock"}
+[mission_controller.py-5] [INFO] [1796574832.269141978] [hotel_mission]: {"event": "transition", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 105.552, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796574832.269810613] [hotel_mission]: {"event": "mission_complete", "mission_id": "dba8a16ff0ab41eea29432574334bb79", "phase": "DOCKED", "sim_s": 105.552, "step": "idle", "target": "dock"}
+[map_localizer.py-4] [INFO] [1796574836.719264952] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574841.824973732] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574846.821366630] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574851.823181777] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574856.819140435] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574861.828853001] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[map_localizer.py-4] [INFO] [1796574866.824537413] [hotel_map_localizer]: Capped lidar wall residual 0.0234 m
+[mission_controller.py-5] [INFO] [1796574870.335193448] [hotel_mission]: {"event": "mission_started", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "room": "102", "sim_s": 143.512, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796574870.335947166] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 143.512, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574870.371123465] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 143.552, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574870.371632210] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021369666388882963, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 143.552, "step": "navigating", "target": "loading"}
+[bt_navigator-10] [INFO] [1796574870.372200648] [bt_navigator]: Begin navigating from current location (-0.83, -0.39) to (0.12, 0.04)
+[controller_server-7] [INFO] [1796574870.412967624] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [INFO] [1796574871.013145638] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574871.124103713] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574871.563143602] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574871.824264503] [hotel_map_localizer]: Capped lidar wall residual 0.0250 m
+[controller_server-7] [WARN] [1796574872.124486621] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574872.124519881] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574872.679320291] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574873.123678715] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574873.224548796] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574873.535592167] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574873.774561365] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574874.374567743] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574874.525373259] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574874.924583020] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574875.474556456] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574875.525590092] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574876.024552174] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574876.536182491] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574876.587564004] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574876.819751223] [hotel_map_localizer]: Capped lidar wall residual 0.0154 m
+[controller_server-7] [INFO] [1796574877.180652885] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574877.733469857] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574878.286337420] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574878.286817617] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796574878.372472980] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574878.373542225] [hotel_mission]: {"event": "nav2_result", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 151.552, "status": 4, "step": "navigating", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796574878.374076559] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 151.552, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796574879.024999253] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.02768, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "position_error_m": 0.05695, "sim_s": 152.108, "step": "settling", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796574879.034224082] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_LOAD", "sim_s": 152.108, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796574879.422100041] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_LOAD", "sim_s": 152.4, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574879.424975552] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2057517326920328, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_LOAD", "sim_s": 152.4, "step": "waiting", "target": "loading"}
+[map_localizer.py-4] [INFO] [1796574882.113761166] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[map_localizer.py-4] [INFO] [1796574887.152178111] [hotel_map_localizer]: Capped lidar wall residual 0.0071 m
+[mission_controller.py-5] [INFO] [1796574888.367344123] [hotel_mission]: {"event": "load_confirmed", "lid_rad": 1.2429109954696134, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_LOAD", "sim_s": 161.216, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574888.368951138] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "sim_s": 161.216, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574888.602869543] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "sim_s": 161.452, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574888.604407841] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.03722640111564601, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "sim_s": 161.452, "step": "navigating", "target": "room102"}
+[bt_navigator-10] [INFO] [1796574888.606014404] [bt_navigator]: Begin navigating from current location (0.06, 0.03) to (5.42, 4.10)
+[controller_server-7] [INFO] [1796574888.646646120] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796574889.068898940] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574889.246813386] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574889.796838105] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574890.059188188] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574890.362354137] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574890.922980575] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574891.509248045] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574892.009248853] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574892.157925402] [hotel_map_localizer]: Capped lidar wall residual 0.0104 m
+[controller_server-7] [WARN] [1796574892.463291952] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574892.615072565] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574893.125126665] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574893.460937533] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574893.713352915] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574894.263371486] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574894.813353297] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574894.864945905] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574895.363358615] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574895.874452039] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574895.913351110] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574896.463390639] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574896.866689780] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574897.018627993] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574897.149943857] [hotel_map_localizer]: Capped lidar wall residual 0.0154 m
+[controller_server-7] [INFO] [1796574897.579394023] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574897.864710726] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574898.169102133] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574898.277915569] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574898.717746507] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574899.266760037] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574899.816828272] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574900.366761924] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574900.916872145] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574901.258571072] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574901.511625675] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574902.066524679] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574902.151817043] [hotel_map_localizer]: Capped lidar wall residual 0.0106 m
+[controller_server-7] [WARN] [1796574902.259097567] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574902.613009595] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574903.159174214] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574903.659980626] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574903.709163654] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574904.309175068] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574904.659966299] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574904.859196842] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574905.409184299] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574905.659945171] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574905.959196061] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574906.509163805] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574906.660569642] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574907.110635364] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574907.154400457] [hotel_map_localizer]: Capped lidar wall residual 0.0212 m
+[controller_server-7] [INFO] [1796574907.660641002] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574908.061258516] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796574908.126507609] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574908.128425025] [hotel_mission]: {"event": "nav2_result", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "sim_s": 180.976, "status": 4, "step": "navigating", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796574908.129155879] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "sim_s": 180.976, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796574908.701749849] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.03308, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.05995, "sim_s": 181.552, "step": "settling", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796574908.702150366] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_COLLECTION", "sim_s": 181.552, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796574909.003739668] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_COLLECTION", "sim_s": 181.852, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574909.004358300] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2178395887682538, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_COLLECTION", "sim_s": 181.852, "step": "waiting", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796574910.976549385] [hotel_mission]: {"event": "collection_confirmed", "lid_rad": 1.2429111282635092, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "WAITING_FOR_COLLECTION", "sim_s": 183.728, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796574910.977056841] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "sim_s": 183.728, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796574911.201677552] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "sim_s": 183.952, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796574911.202439379] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.033561643999488945, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "sim_s": 183.952, "step": "navigating", "target": "dock"}
+[bt_navigator-10] [INFO] [1796574911.203211810] [bt_navigator]: Begin navigating from current location (5.40, 4.09) to (-0.88, -0.40)
+[controller_server-7] [INFO] [1796574911.244022178] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796574911.555172710] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574911.844168866] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574912.251897464] [hotel_map_localizer]: Capped lidar wall residual 0.0201 m
+[controller_server-7] [INFO] [1796574912.394216658] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574912.555952919] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574912.960361853] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574913.558546722] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574913.558605050] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574914.067114824] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574914.554439066] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574914.608644206] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574914.959497646] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574915.208643344] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574915.758640077] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574915.959491457] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574916.308609150] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574916.858635357] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574916.959464795] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796574917.247899105] [hotel_map_localizer]: Capped lidar wall residual 0.0178 m
+[controller_server-7] [INFO] [1796574917.408651528] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574917.960733803] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574918.011645659] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574918.569212145] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574918.954838820] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574919.110829519] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574919.362022823] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574919.660823007] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574920.210840274] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574920.810789656] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574921.363005570] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574921.363058775] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574921.920618785] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574922.247031725] [hotel_map_localizer]: Capped lidar wall residual 0.0091 m
+[controller_server-7] [WARN] [1796574922.357526674] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574922.463067698] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574923.013080403] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574923.355332129] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574923.608841871] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574924.155436333] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574924.756906669] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574924.756937755] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574925.262251135] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574925.758574449] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574925.809253024] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574926.364488731] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574926.760406004] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574926.963927540] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574927.257256867] [hotel_map_localizer]: Capped lidar wall residual 0.0097 m
+[controller_server-7] [INFO] [1796574927.510476243] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574928.060487888] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574928.161497854] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574928.610509301] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574929.162947597] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574929.213617142] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574929.770325074] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574930.308241290] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574930.863011830] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574931.413014715] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574932.013017842] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796574932.257395417] [hotel_map_localizer]: Capped lidar wall residual 0.0128 m
+[controller_server-7] [INFO] [1796574932.563034007] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574933.113126180] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574933.663008768] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574934.213044358] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574934.554493386] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574934.806102179] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574935.359348883] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574935.904599338] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574935.955470629] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574936.454570826] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796574936.955334764] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796574937.004589696] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796574937.054673199] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796574937.143686139] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796574937.145638086] [hotel_mission]: {"event": "nav2_result", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "sim_s": 209.896, "status": 4, "step": "navigating", "target": "dock"}
+[mission_controller.py-5] [INFO] [1796574937.146538797] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "sim_s": 209.896, "step": "settling"}
+[map_localizer.py-4] [INFO] [1796574937.254256592] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[mission_controller.py-5] [INFO] [1796574937.700422196] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.02872, "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "RETURNING_TO_DOCK", "position_error_m": 0.05643, "sim_s": 210.452, "step": "settling", "target": "dock"}
+[mission_controller.py-5] [INFO] [1796574937.701147155] [hotel_mission]: {"event": "transition", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 210.452, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796574937.701852430] [hotel_mission]: {"event": "mission_complete", "mission_id": "84c6ec70e0b346549ec5cce52bd40083", "phase": "DOCKED", "sim_s": 210.452, "step": "idle", "target": "dock"}
+[map_localizer.py-4] [INFO] [1796574942.344701355] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574947.350406466] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574952.352298090] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574957.350828074] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574962.345232879] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574967.351220451] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574972.350713636] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574977.350010327] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574982.344099312] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574987.345795572] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574992.348372424] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796574997.349716849] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575002.344142773] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575007.346360260] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575012.345998084] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575017.353004918] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575022.342990306] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575027.345112238] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575032.347306655] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575037.348323974] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575042.343428413] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575047.343421657] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575052.353232369] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575057.352310460] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575062.349219760] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575067.343122773] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575072.349100401] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575077.353451061] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575082.349732386] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575087.343541399] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575092.349125613] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575097.349293208] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575102.350960753] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575107.344227760] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575112.350973776] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575117.347727188] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575122.351849141] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575127.343357896] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575132.349699637] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575137.347899016] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575142.351859055] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575147.344488377] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575152.344876467] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575157.347173257] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575162.348290058] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575167.342960982] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575172.344113416] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575177.349584346] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575182.350919881] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575187.344223875] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575192.344929780] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[map_localizer.py-4] [INFO] [1796575197.349675959] [hotel_map_localizer]: Capped lidar wall residual 0.0233 m
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[planner_server-8] [INFO] [1796575199.281670159] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[planner_server-8] [INFO] [1796575199.281768430] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-8] [INFO] [1796575199.281863227] [planner_server]: Deactivating
+[planner_server-8] [INFO] [1796575199.281915272] [global_costmap.global_costmap]: Deactivating
+[behavior_server-9] [INFO] [1796575199.281680061] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[behavior_server-9] [INFO] [1796575199.281839720] [behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[behavior_server-9] [INFO] [1796575199.281938582] [behavior_server]: Deactivating
+[behavior_server-9] [INFO] [1796575199.281984378] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[parameter_bridge-2] [INFO] [1796575199.281714268] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-7] [INFO] [1796575199.281738412] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-7] [INFO] [1796575199.281816348] [controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[controller_server-7] [INFO] [1796575199.281894517] [controller_server]: Deactivating
+[controller_server-7] [INFO] [1796575199.281920419] [controller_server]: Deactivating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796575199.281944438] [local_costmap.local_costmap]: Deactivating
+[lifecycle_manager-11] [INFO] [1796575199.281759896] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-11] [INFO] [1796575199.281873906] [hotel_lifecycle]: Running Nav2 LifecycleManager rcl preshutdown (hotel_lifecycle)
+[lifecycle_manager-11] [INFO] [1796575199.281926028] [hotel_lifecycle]: [34m[1mTerminating bond timer...[0m[0m
+[bt_navigator-10] [INFO] [1796575199.281785713] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[bt_navigator-10] [INFO] [1796575199.281865467] [bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[bt_navigator-10] [INFO] [1796575199.281938778] [bt_navigator]: Deactivating
+[bt_navigator-10] [INFO] [1796575199.281966426] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[map_server-6] [INFO] [1796575199.281829300] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-6] [INFO] [1796575199.282017267] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-6] [INFO] [1796575199.282117384] [map_server]: Deactivating
+[map_server-6] [INFO] [1796575199.282154868] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[bt_navigator-10] [INFO] [1796575199.292266176] [bt_navigator]: Cleaning up
+[behavior_server-9] [INFO] [1796575199.292484477] [behavior_server]: Cleaning up
+[map_server-6] [INFO] [1796575199.292628795] [map_server]: Cleaning up
+[map_server-6] [INFO] [1796575199.292708665] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[behavior_server-9] [INFO] [1796575199.299205823] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[map_server-6] [INFO] [1796575199.299492725] [map_server]: Destroying
+[controller_server-7] [INFO] [1796575199.306531362] [controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[behavior_server-9] [INFO] [1796575199.309097844] [behavior_server]: Destroying
+[controller_server-7] [INFO] [1796575199.317032964] [controller_server]: Cleaning up
+[controller_server-7] [INFO] [1796575199.317104285] [controller_server]: Cleaning up controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796575199.317193356] [local_costmap.local_costmap]: Cleaning up
+[controller_server-7] [INFO] [1796575199.328248816] [controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[controller_server-7] [INFO] [1796575199.331164353] [local_costmap.local_costmap]: Destroying
+[controller_server-7] [INFO] [1796575199.335794352] [controller_server]: Destroying
+[bt_navigator-10] [INFO] [1796575199.336085214] [bt_navigator]: Completed Cleaning up
+[bt_navigator-10] [INFO] [1796575199.336142905] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[bt_navigator-10] [INFO] [1796575199.339563319] [bt_navigator]: Destroying
+[lifecycle_manager-11] [INFO] [1796575199.350389351] [hotel_lifecycle]: Destroying hotel_lifecycle
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing scene information on [[0m[1;32m/world/hotel_ground/scene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing entity deletions on [[0m[1;32m/world/hotel_ground/scene/deletion[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing state changes on [[0m[1;32m/world/hotel_ground/state[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing pose messages on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mpose/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPublishing dynamic pose messages on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mdynamic_pose/info[0m[1;32m][0m[1;32m[0m
+[INFO] [ign-1]: process has finished cleanly [pid 70763]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 70765]
+[INFO] [map_server-6]: process has finished cleanly [pid 70773]
+[INFO] [behavior_server-9]: process has finished cleanly [pid 70779]
+[planner_server-8] [INFO] [1796575199.436742340] [planner_server]: Deactivating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796575199.436840569] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1796575199.447075679] [planner_server]: Cleaning up
+[INFO] [controller_server-7]: process has finished cleanly [pid 70775]
+[INFO] [bt_navigator-10]: process has finished cleanly [pid 70781]
+[planner_server-8] [INFO] [1796575199.452372252] [global_costmap.global_costmap]: Cleaning up
+[planner_server-8] [INFO] [1796575199.455438347] [planner_server]: Cleaning up plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796575199.455505713] [planner_server]: Destroying plugin GridBased of type NavfnPlanner
+[INFO] [lifecycle_manager-11]: process has finished cleanly [pid 70783]
+[planner_server-8] [INFO] [1796575199.458685686] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-8] [INFO] [1796575199.461287630] [global_costmap.global_costmap]: Destroying
+[INFO] [robot_io.py-3]: process has finished cleanly [pid 70767]
+[planner_server-8] [INFO] [1796575199.465208448] [planner_server]: Destroying
+[INFO] [map_localizer.py-4]: process has finished cleanly [pid 70769]
+[INFO] [mission_controller.py-5]: process has finished cleanly [pid 70771]
+[INFO] [planner_server-8]: process has finished cleanly [pid 70777]

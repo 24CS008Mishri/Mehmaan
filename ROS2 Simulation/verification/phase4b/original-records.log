@@ -1,0 +1,4 @@
+Hotel payload SHA-256 2f71a8bb6ef4b313cb0380a55159ad46a0339ad4b9005966c3f961a761db6815
+34672e60-b3e2-4bc5-a36a-f052e8c96762 102 DONE paid
+29a8f903-da85-4391-a5ad-126c06b1770e 102 QUEUED paid
+PASS original hotel payload matches preflight

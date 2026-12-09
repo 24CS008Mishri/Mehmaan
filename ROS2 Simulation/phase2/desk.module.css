@@ -1,0 +1,15 @@
+.desk { max-width: 48rem; color: #392c23; }
+.desk > header { background: #392b24; color: #fff6e7; border-radius: 1rem 1rem 0 0; padding: 1.5rem; display: flex; gap: 1rem; align-items: center; }
+.plaque { display: inline-block; border: 1px solid #cda86f; color: #f3d89f; border-radius: .35rem; padding: .55rem; font: 1.5rem Georgia,serif; }
+.desk h2, .desk h3 { font-family: Georgia, serif; margin: 0; }
+.desk header p, .ticket p { margin: .35rem 0; }
+.ticket, .desk > p { background: #fffcf6; padding: 1.35rem; border: 1px solid #dfd4c3; }
+.ticket h3 { font-size: 1.45rem; }
+.heading, .route { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.heading { font-size: .85rem; margin-bottom: .85rem; color: #644e3d; }
+.ticket small { display: block; margin-top: 1rem; overflow-wrap: anywhere; color: #695b4a; }
+.ticket button { margin-top: .8rem; }
+.route { padding: 0; list-style: none; margin: 1rem 0 0; }
+.route li { flex: 1; border-top: 2px solid #dbd3c7; padding-top: .35rem; color: #685c4f; font-size: .82rem; }
+.route li[aria-current] { border-color: #986b27; color: #64410e; font-weight: 650; }
+.notice { margin: 0; }

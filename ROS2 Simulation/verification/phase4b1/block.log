@@ -1,0 +1,44 @@
+{"destination": "108", "event": "mission_complete", "mission_id": "b5aff49e471f44789e20ef4ae7488aa8", "phase": "DOCKED", "sim_s": 296.376, "step": "idle", "target": "dock"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='b5aff49e471f44789e20ef4ae7488aa8', phase='DOCKED', message='idle (ready)')
+SERVICE start/108 
+{"destination": "108", "event": "mission_started", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "room": "108", "sim_s": 301.224, "step": "idle"}
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "sim_s": 301.224, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='1da62d66544e4d81804d483a657ae09f', phase='DOCKED', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "sim_s": 301.256, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": -0.02136966638888798, "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "sim_s": 301.256, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "nav2_result", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "sim_s": 309.652, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "sim_s": 309.652, "step": "settling"}
+{"destination": "108", "event": "pose_verified", "heading_error_rad": 0.03703, "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "DOCKED", "position_error_m": 0.06132, "sim_s": 310.204, "step": "settling", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "WAITING_FOR_LOAD", "sim_s": 310.204, "step": "opening"}
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "WAITING_FOR_LOAD", "sim_s": 310.5, "step": "waiting"}
+{"destination": "108", "event": "bin_open", "lid_rad": 1.2143279382245902, "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "WAITING_FOR_LOAD", "sim_s": 310.5, "step": "waiting", "target": "loading"}
+SERVICE load 1da62d66544e4d81804d483a657ae09f
+{"destination": "108", "event": "load_confirmed", "lid_rad": 1.219434145121246, "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "WAITING_FOR_LOAD", "sim_s": 310.524, "step": "waiting"}
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 310.524, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='1da62d66544e4d81804d483a657ae09f', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 310.756, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": 0.04090084565027772, "mission_id": "1da62d66544e4d81804d483a657ae09f", "phase": "NAVIGATING_TO_ROOM", "sim_s": 310.756, "step": "navigating", "target": "room108"}
+$ ign service -s /world/hotel_ground/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 4500 --req sdf: "<sdf version=\"1.8\"><model name=\"gallery_visitor\"><static>true</static><pose>8.0 6.8 0 0 0 0</pose><link name=\"body\"><visual name=\"cases\"><pose>0 0 .49 0 0 0</pose><geometry><box><size>.64 1.76 .90</size></box></geometry><material><ambient>.17 .37 .39 1</ambient><diffuse>.17 .37 .39 1</diffuse></material></visual><visual name=\"wheel_-0.22_-0.8\"><pose>-0.22 -0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_-0.22_0.8\"><pose>-0.22 0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_0.22_-0.8\"><pose>0.22 -0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_0.22_0.8\"><pose>0.22 0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"handle\"><pose>.28 0 1.0 0 0 0</pose><geometry><box><size>.06 .5 .35</size></box></geometry><material><ambient>.6 .5 .32 1</ambient><diffuse>.6 .5 .32 1</diffuse></material></visual><collision name=\"solid\"><pose>0 0 .49 0 0 0</pose><geometry><box><size>.64 1.76 .90</size></box></geometry></collision><sensor name=\"touch\" type=\"contact\"><always_on>true</always_on><topic>/gallery/touch</topic><contact><collision>solid</collision></contact></sensor></link></model></sdf>"
+data: true
+$ ign service -s /world/hotel_ground/remove --reqtype ignition.msgs.Entity --reptype ignition.msgs.Boolean --timeout 4500 --req name:"gallery_visitor" type:MODEL
+Service call timed out
+
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/phase4b1/scenarios.py", line 158, in encounter
+    self.until(lambda: self.xy and self.xy[0]> (6.75 if self.kind=='crossing' else 4.9) and self.xy[1]>6)
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 99, in event
+    return self.until(lambda: next((record for record in self.reports[after:]
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 79, in until
+    raise RuntimeError("Timed out. Latest mission event: " + repr(self.reports[-1:]))
+RuntimeError: Timed out. Latest mission event: [{'destination': '108', 'event': 'lid_closed', 'lid_rad': 0.04090084565027772, 'mission_id': '1da62d66544e4d81804d483a657ae09f', 'phase': 'NAVIGATING_TO_ROOM', 'sim_s': 310.756, 'step': 'navigating', 'target': 'room108'}]
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/phase4b1/scenarios.py", line 188, in <module>
+    'robot_contacts',self.contacts,'contact_messages',self.contact_messages,
+  File "/home/jenil/Mhemaan/ROS2 Simulation/phase4b1/scenarios.py", line 161, in encounter
+    try:
+  File "/home/jenil/Mhemaan/ROS2 Simulation/verify-phase1.py", line 40, in world_service
+    assert "data: true" in output, output
+AssertionError

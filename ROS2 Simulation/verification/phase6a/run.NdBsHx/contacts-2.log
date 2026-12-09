@@ -1,0 +1,5 @@
+monitored sensors 13
+messages 236375
+78129 delivery_robot::caster::collision / stone_floor::structure::slab_0_collision
+79123 delivery_robot::left_wheel::collision / stone_floor::structure::slab_0_collision
+79123 delivery_robot::right_wheel::collision / stone_floor::structure::slab_0_collision
