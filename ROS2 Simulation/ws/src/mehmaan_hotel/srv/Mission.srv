@@ -1,0 +1,7 @@
+string command
+string mission_id
+---
+bool accepted
+string mission_id
+string phase
+string message

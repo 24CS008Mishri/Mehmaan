@@ -1,0 +1,3 @@
+PASS no-login playback, motion, pause, seek, follow, zero PAL writes
+PASS real Gazebo dock pose [ -0.8799999999999999, -0.4, 3.141592653589793 ]
+PASS Reception Fleet inline live/replay switching, no browser physics worker, no Robot 2, old WASM returns 404

@@ -1,0 +1,2 @@
+PASS stale bridge returns offline with no robot pose
+PASS fresh telemetry restores the verified dock pose

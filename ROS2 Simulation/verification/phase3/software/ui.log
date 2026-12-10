@@ -1,0 +1,13 @@
+ORDER 4743abec-aaed-41c8-93ed-7137d137f0e6 MISSION dba8a16ff0ab41eea29432574334bb79
+GAZEBO loading dba8a16ff0ab41eea29432574334bb79 [ 0.059361, 0.026306, -0.011071 ] goal error m 0.06216601931119605
+RENDERED loading [ 0.0589, 0.0275, -0.0115, 1.2429 ] position / heading delta 0.0012799050746051435 0.00042900000000000056
+PASS bridge outage froze the measured transform and disabled confirmation; same mission reconnected
+RELOAD dba8a16ff0ab41eea29432574334bb79 [ 3.6531789840405775, 1.6940536073214134, 1.1851878795628068 ] resumed {
+  drawn: [ 5.1318, 3.9667, 0.4581, -0.0213 ],
+  sample: [ 5.267601404734943, 4.03419065466313, 0.4342446682667393 ]
+}
+GAZEBO room dba8a16ff0ab41eea29432574334bb79 [ 5.35878, 4.09498, -0.01989 ] goal error m 0.06142547354314781
+RENDERED room [ 5.4055, 4.0913, -0.0189, 1.2429 ] position / heading delta 0.046864707403332435 0.0009900000000000013
+GAZEBO dock dba8a16ff0ab41eea29432574334bb79 [ -0.824564, -0.387648, 3.10316 ] goal error m 0.056795439957799475
+Captured sequence frames 12
+PASS guest/staff scope, live handoff and return, static room after docking, WebGL fallback, zero physics workers

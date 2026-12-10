@@ -1,0 +1,63 @@
+node:internal/modules/cjs/loader:1433
+  throw err;
+  ^
+
+Error: Cannot find module 'tooling/block-pal-network.cjs'
+Require stack:
+- internal/preload
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+    at defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+    at Function._load (node:internal/modules/cjs/loader:1216:25)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Module.require (node:internal/modules/cjs/loader:1527:12)
+    at node:internal/modules/cjs/loader:2071:12
+    at loadPreloadModules (node:internal/process/pre_execution:756:5)
+    at setupUserModules (node:internal/process/pre_execution:231:5)
+    at prepareExecution (node:internal/process/pre_execution:159:5) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ 'internal/preload' ]
+}
+
+Node.js v22.23.5
+
+file:///home/jenil/Mhemaan/ROS2%20Simulation/verify-room-1002.mjs:33
+    if (server.exitCode !== null || attempt === 80) throw new Error('Demo server did not start.');
+                                                          ^
+
+Error: Demo server did not start.
+    at file:///home/jenil/Mhemaan/ROS2%20Simulation/verify-room-1002.mjs:33:59
+
+Node.js v22.23.5
+
+=== Retry after fixing the verifier preload path ===
+Ordered two water bottles for Room 1002 and added ₹40 to the room bill. 2f69a533-c133-4d01-8fce-7d18b91cee87
+▲ Next.js 16.3.4
+- Local:         http://127.0.0.1:3014
+- Network:       http://127.0.0.1:3014
+✓ Ready in 72ms
+✓ Running next.config.mjs took 9ms
+(node:28665) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('row').filter({ hasText: '2f69a533-c133-4d01-8fce-7d18b91cee87' }).getByRole('button', { name: 'Select order', exact: true })[22m
+
+    at /home/jenil/Mhemaan/ROS2 Simulation/verify-room-1002.mjs:64:86 {
+  log: [
+    "  - waiting for getByRole('row').filter({ hasText: '2f69a533-c133-4d01-8fce-7d18b91cee87' }).getByRole('button', { name: 'Select order', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5
+
+=== Retry with Guest and Staff in one local demo session ===
+Ordered two water bottles for Room 1002 and added ₹40 to the room bill. 705a02e4-7d2d-4377-8a0f-5e81d765ca61
+Staff assigned Robot 1 and confirmed the bin was loaded.
+Guest saw the robot en route and at the door, confirmed collection, and saw Delivered.

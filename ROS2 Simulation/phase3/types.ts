@@ -1,0 +1,21 @@
+import type { Connection, Stage } from '../phase2/profile';
+export type Role = 'guest' | 'staff';
+export type CameraMode = 'overview' | 'door' | 'follow' | 'onboard';
+export type Journey = {id:string; room:string; items:string; created:number; arrived?:number; status:string; collected?:number};
+export type Snapshot = {
+  journeys?: Journey[];
+  people?: ['gallery_guest'|'service_cart',number,number,number,0|1][];
+  kitchen?: boolean;
+  inspection?: 'collected' | 'undelivered';
+  fleet?: {id:string;label:string;room?:string;battery?:number;active?:{room:string;stage?:Stage;reason?:string};
+    pending:{id:string;room:string;items:string;reason:string}[]}[];
+  floorRobot?: import('../phase4b/routes').RobotId;
+  corridorWait?: boolean;
+  lidarAllowed?: boolean;
+  lidar?: { recent?: 'Stopped'|'Slowing'; replanned?: boolean; hits: [number,number][]; path: [number,number][]; pose: [number,number,number] | null; stamp: number; behavior: string };
+  destination?: string;
+  standalone?: 'docked' | 'running';
+  actor: string; canLoad: boolean; role: Role; link: Connection;
+  order: null | { id: string; room: string; items: string; stage: Stage | 'queued'; mission: string | null };
+  robot: null | { sequence: number; time: number; pose: [number, number, number]; lid: number; robotId: string; ageMs: number };
+};

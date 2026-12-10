@@ -1,7 +1,6 @@
-import routes from '../public/hotel-world/room-routes.json';
+import { robotId, room as deliveryRoom } from '../ROS2 Simulation/phase2/profile';
 import { rooms, type Room } from '../workflows/guest-data/property-guide';
 import { menu } from '../workflows/guest-data/room-service-menu';
-import { estimateTravelSeconds, type Pt } from '../workflows/robotics/delivery-controller';
 
 export const catalog = new Map(menu.map((item) => [item.id, item]));
 const legacyNames = new Map(menu.map((item) => [item.englishName.toLowerCase(), item.id]));
@@ -31,19 +30,12 @@ export function displayOrderItems(order: { items: readonly string[]; lines?: rea
   }).join(', ') ?? displayItems(order.items);
 }
 
-export function hasRobotRoute(room: string): room is keyof typeof routes {
-  return Object.hasOwn(routes, room) && routes[room as keyof typeof routes].length >= 2;
-}
-
-export function roomEta(room: keyof typeof routes) {
-  return `${Math.ceil(estimateTravelSeconds(routes[room] as Pt[]))} s`;
+export function hasRobotRoute(room: string) {
+  return room === deliveryRoom;
 }
 
 export function validRoom(value?: string): Room | undefined {
   return rooms.find((room) => room === value);
 }
 
-export const robotRoster = Array.from(
-  { length: process.env.NEXT_PUBLIC_MEHMAAN_ROBOT_COUNT === '1' ? 1 : 2 },
-  (_, index) => ({ id: `robot_${index + 1}`, name: `Robot ${index + 1}` }),
-);
+export const robotRoster = [{ id: robotId, name: 'Robot 1' }];

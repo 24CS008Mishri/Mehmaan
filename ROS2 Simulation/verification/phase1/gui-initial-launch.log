@@ -1,0 +1,475 @@
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-21-07-44-097131-hp-victus-50149
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [50166]
+[INFO] [parameter_bridge-2]: process started with pid [50168]
+[INFO] [robot_io.py-3]: process started with pid [50170]
+[INFO] [mission_controller.py-4]: process started with pid [50172]
+[INFO] [map_server-5]: process started with pid [50174]
+[INFO] [amcl-6]: process started with pid [50176]
+[INFO] [controller_server-7]: process started with pid [50178]
+[INFO] [planner_server-8]: process started with pid [50180]
+[INFO] [behavior_server-9]: process started with pid [50182]
+[INFO] [bt_navigator-10]: process started with pid [50184]
+[INFO] [lifecycle_manager-11]: process started with pid [50186]
+[amcl-6] [INFO] [1796571464.235240915] [amcl]: 
+[amcl-6] 	amcl lifecycle node launched. 
+[amcl-6] 	Waiting on external lifecycle transitions to activate
+[amcl-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-6] [INFO] [1796571464.236337213] [amcl]: Creating
+[controller_server-7] [INFO] [1796571464.246757445] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-11] [INFO] [1796571464.248053922] [hotel_lifecycle]: Creating
+[planner_server-8] [INFO] [1796571464.250546610] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571464.252049315] [planner_server]: Creating
+[bt_navigator-10] [INFO] [1796571464.253411342] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796571464.253529457] [bt_navigator]: Creating
+[behavior_server-9] [INFO] [1796571464.254879498] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571464.255103450] [controller_server]: Creating controller server
+[lifecycle_manager-11] [INFO] [1796571464.256701989] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-5] [INFO] [1796571464.261633478] [map_server]: 
+[map_server-5] 	map_server lifecycle node launched. 
+[map_server-5] 	Waiting on external lifecycle transitions to activate
+[map_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-5] [INFO] [1796571464.261774829] [map_server]: Creating
+[planner_server-8] [INFO] [1796571464.269480465] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-11] [INFO] [1796571464.269641780] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796571464.269682138] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[planner_server-8] [INFO] [1796571464.270228336] [global_costmap.global_costmap]: Creating Costmap
+[map_server-5] [INFO] [1796571464.270659971] [map_server]: Configuring
+[map_server-5] [INFO] [1796571464.270726278] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-3pob9qsz/hotel.yaml
+[map_server-5] [INFO] [1796571464.271003136] [map_io]: resolution: 0.05
+[map_server-5] [INFO] [1796571464.271014643] [map_io]: origin[0]: -2
+[map_server-5] [INFO] [1796571464.271019648] [map_io]: origin[1]: -1.6
+[map_server-5] [INFO] [1796571464.271024013] [map_io]: origin[2]: 0
+[map_server-5] [INFO] [1796571464.271028606] [map_io]: free_thresh: 0.25
+[map_server-5] [INFO] [1796571464.271033254] [map_io]: occupied_thresh: 0.65
+[map_server-5] [INFO] [1796571464.271038260] [map_io]: mode: trinary
+[map_server-5] [INFO] [1796571464.271043145] [map_io]: negate: 0
+[map_server-5] [INFO] [1796571464.271471986] [map_io]: Loading image_file: /tmp/mehmaan-hotel-3pob9qsz/hotel.pgm
+[controller_server-7] [INFO] [1796571464.272623725] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571464.273381488] [local_costmap.local_costmap]: Creating Costmap
+[map_server-5] [INFO] [1796571464.276348698] [map_io]: Read map /tmp/mehmaan-hotel-3pob9qsz/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[parameter_bridge-2] [INFO] [1796571464.280570612] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571464.282412405] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796571464.283093714] [hotel_lifecycle]: [34m[1mConfiguring amcl[0m[0m
+[amcl-6] [INFO] [1796571464.283355071] [amcl]: Configuring
+[amcl-6] [INFO] [1796571464.283431248] [amcl]: initTransforms
+[parameter_bridge-2] [INFO] [1796571464.284214487] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571464.286319685] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571464.287597004] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571464.288693466] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[amcl-6] [INFO] [1796571464.292132584] [amcl]: initPubSub
+[amcl-6] [INFO] [1796571464.295148188] [amcl]: Subscribed to map topic.
+[lifecycle_manager-11] [INFO] [1796571464.298387313] [hotel_lifecycle]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-7] [INFO] [1796571464.298605893] [controller_server]: Configuring controller interface
+[controller_server-7] [INFO] [1796571464.298737152] [controller_server]: getting goal checker plugins..
+[controller_server-7] [INFO] [1796571464.298839660] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-7] [INFO] [1796571464.298882655] [local_costmap.local_costmap]: Configuring
+[controller_server-7] [INFO] [1796571464.304304482] [local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571464.307710406] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-7] [INFO] [1796571464.310512145] [local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571464.310550856] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571464.310858000] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571464.317422710] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-7] [INFO] [1796571464.317828284] [controller_server]: Created goal checker : goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-7] [INFO] [1796571464.318125713] [controller_server]: Controller Server has goal_checker  goal checkers available.
+[controller_server-7] [INFO] [1796571464.318624416] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571464.321749197] [controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-11] [INFO] [1796571464.327035074] [hotel_lifecycle]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-8] [INFO] [1796571464.327330788] [planner_server]: Configuring
+[planner_server-8] [INFO] [1796571464.327568579] [global_costmap.global_costmap]: Configuring
+[planner_server-8] [INFO] [1796571464.333302219] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-8] [INFO] [1796571464.336628951] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-8] [INFO] [1796571464.337840753] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-8] [INFO] [1796571464.337873250] [global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571464.338123296] [global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-8] [INFO] [1796571464.340186940] [global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571464.340214236] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571464.340588990] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571464.346915789] [planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner/NavfnPlanner
+[planner_server-8] [INFO] [1796571464.346952924] [planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571464.347168199] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-11] [INFO] [1796571464.353311824] [hotel_lifecycle]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571464.353595386] [behavior_server]: Configuring
+[behavior_server-9] [INFO] [1796571464.361865118] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-9] [INFO] [1796571464.362639882] [behavior_server]: Configuring wait
+[lifecycle_manager-11] [INFO] [1796571464.366329266] [hotel_lifecycle]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571464.366632658] [bt_navigator]: Configuring
+[lifecycle_manager-11] [INFO] [1796571464.398391859] [hotel_lifecycle]: [34m[1mActivating map_server[0m[0m
+[map_server-5] [INFO] [1796571464.398532768] [map_server]: Activating
+[map_server-5] [INFO] [1796571464.398667836] [map_server]: Creating bond (map_server) to lifecycle manager.
+[amcl-6] [INFO] [1796571464.398812146] [amcl]: Received a 171 X 144 map @ 0.050 m/pix
+[planner_server-8] [INFO] [1796571464.398816902] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 171 X 144 at 0.050000 m/pix
+[lifecycle_manager-11] [INFO] [1796571464.501917007] [hotel_lifecycle]: Server map_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571464.501964574] [hotel_lifecycle]: [34m[1mActivating amcl[0m[0m
+[amcl-6] [INFO] [1796571464.502229912] [amcl]: Activating
+[amcl-6] [INFO] [1796571464.502276986] [amcl]: initialPoseReceived
+[amcl-6] [INFO] [1796571464.502375962] [amcl]: Setting pose (0.000000): -0.880 -0.400 3.142
+[amcl-6] [INFO] [1796571464.502893856] [amcl]: Creating bond (amcl) to lifecycle manager.
+[ign-1] Warning: Ignoring XDG_SESSION_TYPE=wayland on Gnome. Use QT_QPA_PLATFORM=wayland to run on Wayland anyway.
+[lifecycle_manager-11] [INFO] [1796571464.606331253] [hotel_lifecycle]: Server amcl connected with bond.
+[lifecycle_manager-11] [INFO] [1796571464.606394925] [hotel_lifecycle]: [34m[1mActivating controller_server[0m[0m
+[controller_server-7] [INFO] [1796571464.607486853] [controller_server]: Activating
+[controller_server-7] [INFO] [1796571464.607548939] [local_costmap.local_costmap]: Activating
+[controller_server-7] [INFO] [1796571464.607570151] [local_costmap.local_costmap]: Checking transform
+[controller_server-7] [INFO] [1796571464.607607971] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[mission_controller.py-4] [INFO] [1796571464.777213926] [hotel_mission]: {"event": "initialized", "localization": "AMCL", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[controller_server-7] [INFO] [1796571465.107666162] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/Gazebo/GazeboDrawer.qml:242:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/EntityContextMenuPlugin/EntityContextMenuPlugin.qml:56:5: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/Spawn/Spawn.qml:32:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo GUI    v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCopied installed config [[0m[1;32m/usr/share/ignition/ignition-gazebo6/gui/gui.config[0m[1;32m] to default config [[0m[1;32m/home/jenil/.ignition/gazebo/6/gui.config[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoading config [[0m[1;32m/home/jenil/.ignition/gazebo/6/gui.config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32m3D View[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mMinimalScene[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libMinimalScene.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mEntity Context Menu[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mEntityContextMenuPlugin[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libEntityContextMenuPlugin.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mScene Manager[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mGzSceneManager[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libGzSceneManager.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera view controller topic advertised on [[0m[1;32m/gui/camera/view_control[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera reference visual topic advertised on [[0m[1;32m/gui/camera/view_control/reference_visual[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera view control sensitivity advertised on [[0m[1;32m/gui/camera/view_control/sensitivity[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mInteractive view control[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mInteractiveViewControl[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libInteractiveViewControl.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mCamera tracking[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mCameraTracking[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libCameraTracking.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/hotel_ground/stats[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mMarker Manager[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mMarkerManager[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libMarkerManager.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mSelect entities[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mSelectEntities[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libSelectEntities.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mSpawn[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mSpawn[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libSpawn.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView as transparent service on [[0m[1;32m/gui/view/transparent[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView as wireframes service on [[0m[1;32m/gui/view/wireframes[0m[1;32m][0m[1;32m[0m
+[controller_server-7] [INFO] [1796571465.607655442] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/TransformControl/TransformControl.qml:104:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/TransformControl/TransformControl.qml:99:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/TransformControl/TransformControl.qml:94:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/TransformControl/TransformControl.qml:89:3: QML Connections: Implicitly defined onFoo properties in Connections are deprecated. Use this syntax instead: function onFoo(<arguments>) { ... }[0m[1;33m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView center of mass service on [[0m[1;32m/gui/view/com[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView inertia service on [[0m[1;32m/gui/view/inertia[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView collisions service on [[0m[1;32m/gui/view/collisions[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView joints service on [[0m[1;32m/gui/view/joints[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView frames service on [[0m[1;32m/gui/view/frames[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mVisualization capabilities[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mVisualizationCapabilities[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libVisualizationCapabilities.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mUsing world control service [[0m[1;32m/world/hotel_ground/control[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/hotel_ground/stats[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mWorld control[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mWorldControl[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libWorldControl.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/hotel_ground/stats[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mWorld stats[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mWorldStats[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libWorldStats.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mShapes[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mShapes[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libShapes.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mLights[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mLights[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libLights.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mTransform control[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mTransformControl[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libTransformControl.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mScreenshot service on [[0m[1;32m/gui/screenshot[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mScreenshot[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mScreenshot[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gui-6/plugins/libScreenshot.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mCopy/Paste[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mCopyPaste[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libCopyPaste.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mComponent inspector[0m[1;32m] to main window[0m[1;32m[0m
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mComponentInspector[0m[1;32m] from path [[0m[1;32m/usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins/gui/libComponentInspector.so[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;33m[GUI] [Wrn] [Application.cc:802] [0m[1;33m[QT] file::/WorldStats/WorldStats.qml:53:3: QML RowLayout: Binding loop detected for property "x"[0m[1;33m[0m
+[controller_server-7] [INFO] [1796571466.107663350] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mEntity tree[0m[1;[1;32m[Msg] [0m[1;32mReceived world [[0m[1;32m/tmp/mehmaan-hotel-3pob9qsz/hotel.sdf[0m[1;32m] from the GUI.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-3pob9qsz/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;33m[Wrn] [Component.hh:144] [0m[1;33mTrying to serialize component with data type [[0m[1;33mSt6vectorIdSaIdEE[0m[1;33m], which doesn't have [0m[1;33m`operator<<`. Component will not be serialized.[0m[1;33m[0m
+[controller_server-7] [INFO] [1796571466.607691682] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[parameter_bridge-2] [INFO] [1796571466.758621787] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[parameter_bridge-2] [INFO] [1796571466.758762405] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[amcl-6] [INFO] [1796571466.826631072] [amcl]: createLaserObject
+[controller_server-7] [INFO] [1796571467.107790731] [local_costmap.local_costmap]: start
+[ign-1] [1;33m[GUI] [Wrn] [Component.hh:189] [0m[1;33mTrying to deserialize component with data type [[0m[1;33mSt6vectorIdSaIdEE[0m[1;33m], which doesn't have [0m[1;33m`operator>>`. Component will not be deserialized.[0m[1;33m[0m
+[controller_server-7] [INFO] [1796571467.258661152] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571467.258744308] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571467.363294480] [hotel_lifecycle]: Server controller_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571467.363345183] [hotel_lifecycle]: [34m[1mActivating planner_server[0m[0m
+[planner_server-8] [INFO] [1796571467.363626872] [planner_server]: Activating
+[planner_server-8] [INFO] [1796571467.363679036] [global_costmap.global_costmap]: Activating
+[planner_server-8] [INFO] [1796571467.363693960] [global_costmap.global_costmap]: Checking transform
+[planner_server-8] [INFO] [1796571467.363758781] [global_costmap.global_costmap]: Timed out waiting for transform from base_link to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 0.640000 but the earliest data is at time 1.084000, when looking up transform from frame [base_link] to frame [map]
+[planner_server-8] [INFO] [1796571467.863916848] [global_costmap.global_costmap]: start
+[planner_server-8] [INFO] [1796571468.164707574] [planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571468.165708520] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571468.272645011] [hotel_lifecycle]: Server planner_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571468.272701816] [hotel_lifecycle]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571468.273022991] [behavior_server]: Activating
+[behavior_server-9] [INFO] [1796571468.273074729] [behavior_server]: Activating wait
+[behavior_server-9] [INFO] [1796571468.273109499] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571468.379874403] [hotel_lifecycle]: Server behavior_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571468.379956637] [hotel_lifecycle]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571468.380408574] [bt_navigator]: Activating
+[bt_navigator-10] [INFO] [1796571468.407768674] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571468.512398491] [hotel_lifecycle]: Server bt_navigator connected with bond.
+[lifecycle_manager-11] [INFO] [1796571468.512521879] [hotel_lifecycle]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796571468.512542802] [hotel_lifecycle]: [34m[1mCreating bond timer...[0m[0m
+[mission_controller.py-4] [INFO] [1796571483.362575718] [hotel_mission]: {"event": "mission_started", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "room": "102", "sim_s": 16.652, "step": "idle"}
+[mission_controller.py-4] [INFO] [1796571483.363506513] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "sim_s": 16.652, "step": "closing"}
+[mission_controller.py-4] [INFO] [1796571483.408780255] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "sim_s": 16.7, "step": "navigating"}
+[mission_controller.py-4] [INFO] [1796571483.409414346] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021369666388882953, "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "sim_s": 16.7, "step": "navigating", "target": "loading"}
+[bt_navigator-10] [INFO] [1796571483.412286075] [bt_navigator]: Begin navigating from current location (-0.88, -0.40) to (0.12, 0.04)
+[controller_server-7] [INFO] [1796571483.433894960] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796571483.434006132] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded goal_checker . This warning will appear once.
+[controller_server-7] [INFO] [1796571483.984113613] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571484.534123369] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571485.034118708] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571485.584118764] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571486.084111067] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571486.634136141] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571487.184123039] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571487.684124189] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571488.234115339] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571488.734125058] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571489.284122368] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571489.784118056] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571490.334123144] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571490.884129470] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571491.384163770] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571491.934132489] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571492.434234750] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571492.984113218] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571493.534152341] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571494.034117698] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571494.584127175] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571495.084111253] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571495.634135612] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571496.184114775] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571496.684131313] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571497.234149407] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571497.734122753] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571498.284112311] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571498.834214933] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571499.334130568] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571499.884116404] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571500.384136850] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571500.934155976] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571501.484131793] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571501.984129647] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571502.534134656] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571503.034117203] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571503.584126355] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571504.134133513] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571504.634114669] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571505.184121833] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571505.684124455] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571506.234114237] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571506.684408700] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796571506.722706708] [bt_navigator]: Goal succeeded
+[mission_controller.py-4] [INFO] [1796571506.725251156] [hotel_mission]: {"event": "nav2_result", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "sim_s": 40.016, "status": 4, "step": "navigating", "target": "loading"}
+[mission_controller.py-4] [INFO] [1796571506.727116327] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "sim_s": 40.016, "step": "settling"}
+[mission_controller.py-4] [INFO] [1796571507.307826350] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.0292, "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "DOCKED", "position_error_m": 0.0589, "sim_s": 40.6, "step": "settling", "target": "loading"}
+[mission_controller.py-4] [INFO] [1796571507.308424364] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "WAITING_FOR_LOAD", "sim_s": 40.6, "step": "opening"}
+[mission_controller.py-4] [INFO] [1796571507.607399530] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "WAITING_FOR_LOAD", "sim_s": 40.9, "step": "waiting"}
+[mission_controller.py-4] [INFO] [1796571507.608138477] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2142373546399963, "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "WAITING_FOR_LOAD", "sim_s": 40.9, "step": "waiting", "target": "loading"}
+[mission_controller.py-4] [INFO] [1796571507.610545406] [hotel_mission]: {"command": "collect", "event": "command_rejected", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "sim_s": 40.9, "step": "waiting"}
+[mission_controller.py-4] [INFO] [1796571516.101379078] [hotel_mission]: {"event": "load_confirmed", "lid_rad": 1.2429109954696054, "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "WAITING_FOR_LOAD", "sim_s": 49.2, "step": "waiting"}
+[mission_controller.py-4] [INFO] [1796571516.102398866] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "NAVIGATING_TO_ROOM", "sim_s": 49.2, "step": "closing"}
+[mission_controller.py-4] [INFO] [1796571516.351151833] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "NAVIGATING_TO_ROOM", "sim_s": 49.452, "step": "navigating"}
+[mission_controller.py-4] [INFO] [1796571516.352109670] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.037226397304992144, "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "NAVIGATING_TO_ROOM", "sim_s": 49.452, "step": "navigating", "target": "room102"}
+[bt_navigator-10] [INFO] [1796571516.353343039] [bt_navigator]: Begin navigating from current location (0.11, -0.03) to (5.42, 4.10)
+[controller_server-7] [INFO] [1796571516.374225806] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [INFO] [1796571516.924474435] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571517.474506591] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571517.974654026] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571518.524478253] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571519.024457800] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571519.574457266] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571520.124475800] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571520.624458281] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571521.174460892] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571521.674555211] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571522.224457677] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571522.774480819] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571523.274512780] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571523.824466802] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571524.324460997] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571524.874467884] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571525.424450840] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571525.924452610] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571526.474465616] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571526.974453091] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571527.524464309] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571528.074462230] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571528.574463256] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571529.124462444] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571529.624460835] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571530.174459960] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571530.724455453] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571531.224453117] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571531.774457267] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571532.274472552] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571532.824462835] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571533.374461981] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571533.874459719] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571534.424465089] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571534.924452503] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571535.474416222] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571535.974466885] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571536.524460220] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571537.074468131] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571537.574774125] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571538.124472614] [controller_server]: Passing new path to controller.
+[planner_server-8] [WARN] [1796571538.604175756] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571538.604267552] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571538.604281423] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[controller_server-7] [INFO] [1796571538.624456579] [controller_server]: Goal was canceled. Stopping the robot.
+[controller_server-7] [INFO] [1796571538.624593651] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[behavior_server-9] [INFO] [1796571538.625503783] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571540.625707448] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571540.653997539] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571540.654059859] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571540.654070977] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571540.674004929] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571542.674155783] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571542.704029419] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571542.704120168] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571542.704140826] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571542.723820629] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571544.724016670] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571544.754263383] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571544.754336926] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571544.754351750] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571544.773953841] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571546.774177932] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571546.804357198] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571546.804443580] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571546.804457970] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571546.823987069] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571548.824250035] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571548.853942284] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571548.853999396] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571548.854010391] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571548.873852778] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571550.874057606] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571550.904177426] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571550.904282211] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571550.904302983] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571550.923864598] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571552.924115795] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571552.954213669] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571552.954323603] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571552.954350023] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571552.973960026] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571554.974171667] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571555.004167246] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571555.004240033] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571555.004252031] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571555.023903449] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571557.024169963] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571557.054165546] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571557.054230333] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571557.054248423] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571557.073968480] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571559.074169679] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571559.104244451] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571559.104320967] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571559.104331509] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571559.123981355] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571561.124171319] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571561.154350676] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571561.154425254] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571561.154439530] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571561.174162420] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571563.174337313] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571563.204087788] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571563.204165032] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571563.204174622] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571563.224018159] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571565.224304004] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571565.254127809] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571565.254190694] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571565.254201641] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571565.273871101] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571567.274059091] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571567.304019106] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571567.304121039] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571567.304136280] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571567.323870253] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571569.324066899] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571569.354009675] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571569.354071478] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571569.354080751] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571569.373836574] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571571.374055896] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571571.404181335] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571571.404274692] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571571.404285095] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571571.423891176] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571573.424112788] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571573.454294118] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571573.454368699] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571573.454388800] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571573.473960065] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571575.474183792] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571575.504103076] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571575.504170424] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571575.504185703] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571575.524075138] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571577.524302170] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571577.554076004] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571577.554159489] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571577.554210340] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[behavior_server-9] [INFO] [1796571577.573840458] [behavior_server]: Running wait
+[behavior_server-9] [INFO] [1796571579.574000125] [behavior_server]: wait completed successfully
+[planner_server-8] [WARN] [1796571579.604044309] [planner_server]: GridBased: failed to create plan with tolerance 0.08.
+[planner_server-8] [WARN] [1796571579.604119463] [planner_server]: Planning algorithm GridBased failed to generate a valid path to (5.42, 4.10)
+[planner_server-8] [WARN] [1796571579.604138884] [planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-10] [WARN] [1796571579.633544297] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-10] [ERROR] [1796571579.633699491] [bt_navigator]: Goal failed
+[mission_controller.py-4] [INFO] [1796571579.635616310] [hotel_mission]: {"event": "nav2_result", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "NAVIGATING_TO_ROOM", "sim_s": 112.736, "status": 6, "step": "navigating", "target": "room102"}
+[mission_controller.py-4] [INFO] [1796571579.636603051] [hotel_mission]: {"event": "transition", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "RECOVERY_REQUIRED", "sim_s": 112.736, "step": "halted"}
+[mission_controller.py-4] [INFO] [1796571579.637554322] [hotel_mission]: {"event": "recovery_required", "mission_id": "b89f5d5ab3c24ee8bcf5dbd8b2ef8307", "phase": "RECOVERY_REQUIRED", "pose_error": [0.8959181166673063, 2.8974488553742583], "reason": "Nav2 goal ended with status 6", "sim_s": 112.736, "step": "halted", "target": "room102"}

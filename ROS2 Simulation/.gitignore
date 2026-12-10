@@ -1,0 +1,7 @@
+.browsers/
+__pycache__/
+ws/build/
+ws/install/
+ws/log/
+verification/*.exit
+phase2/.runtime/

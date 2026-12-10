@@ -1,18 +1,29 @@
+import { hasDeliveryRoute } from '../ROS2 Simulation/phase4b/routes';
 import { chargeForOrder } from './billing';
 import { inventoryFor } from './inventory';
-import { catalog, hasRobotRoute, itemQuantities } from './order-details';
+import { catalog, itemQuantities } from './order-details';
 import { fleetStatus, orderPhase, type Assignment, type Escalation, type Order, type StoreState } from './operations';
 import { serviceCompletionError, type ServiceCompletion } from './service-resolution';
 
 type RequestStatus = 'Waiting' | 'Claimed' | 'On hold' | 'In progress' | 'Completed' | 'Cancelled';
 type RequestDetails = { id: string; room: string; createdAt: string; status: RequestStatus; claimedBy?: string };
 export type WorkerRequest = RequestDetails & (
-  { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; issue?: Order['fulfillmentIssue'];
+  { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; paymentPending: boolean; issue?: Order['fulfillmentIssue'];
     preferences?: Order['preferences']; packingUnverified?: true;
     delivery?: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'binOpen' | 'loadConfirmed' | 'interrupted'> & { label: string } } |
   { type: 'service'; description: string; urgency: string; relatedOrderId?: string; access?: Escalation['access'];
     resolution?: { note: string; resolvedAt: string } }
 );
+export function dispatchStatus(row: Extract<WorkerRequest, { type: 'order' }>, robot?: { available: boolean; unavailableReason?: string }) {
+  if (row.paymentPending) return 'Pending payment choice.';
+  if (row.issue) return 'Missing items reported.';
+  if (!row.hasRoute) return 'No verified robot route.';
+  if (row.status === 'Waiting') return 'Needs Worker claim';
+  if (row.status === 'Claimed') return robot?.available ? 'Ready for assignment' :
+    robot?.unavailableReason ?? 'ROS offline.';
+  return row.delivery?.label ?? row.status;
+}
+
 export type WorkerUpdate = { kind: 'claim' | 'release' | 'complete' | 'report-missing' | 'clear-issue'; type: WorkerRequest['type']; id: string;
   completion?: ServiceCompletion };
 
@@ -37,7 +48,7 @@ function orderRequestStatus(state: StoreState, order: Order, claimedBy?: string)
   return claimedBy ? 'Claimed' : 'Waiting';
 }
 
-export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, string>): WorkerRequest[] {
+export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, string>, hotelSimulation = false): WorkerRequest[] {
   const currentOwner = (owner?: string) => owner && accounts.has(owner) ? owner : undefined;
   const inventory = inventoryFor(state);
   const packingName = (itemId: string, name: string) => {
@@ -53,10 +64,10 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
     const items = lines?.length ? lines.map(({ itemId, name, quantity }) => ({ name: packingName(itemId, name), quantity })) :
       Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: packingName(item, catalog.get(item)?.englishName ?? item), quantity }));
     const assignment = order.assignment;
-    return [{ type: 'order', id, room, createdAt, claimedBy, status, items, hasRoute: hasRobotRoute(room),
+    return [{ type: 'order', id, room, createdAt, claimedBy, status, items, hasRoute: hotelSimulation && hasDeliveryRoute(room),
       ...(order.preferences?.length && { preferences: order.preferences }),
       ...(!lines?.length && { packingUnverified: true as const }),
-      issue: order.fulfillmentIssue, delivery: assignment && {
+      paymentPending: chargeForOrder(state.billing, id)?.status === 'choice', issue: order.fulfillmentIssue, delivery: assignment && {
         id: assignment.id, robotId: assignment.robotId, phase: assignment.phase, binOpen: assignment.binOpen,
         loadConfirmed: assignment.loadConfirmed, interrupted: assignment.interrupted, label: fleetStatus(order),
       } }];

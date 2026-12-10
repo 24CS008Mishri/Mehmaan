@@ -1,0 +1,9 @@
+
+$ rosdep check --from-paths src --ignore-src
+All system dependencies have been satisfied
+
+$ colcon build --packages-select mehmaan_phase0
+Starting >>> mehmaan_phase0
+Finished <<< mehmaan_phase0 [0.28s]
+
+Summary: 1 package finished [0.42s]

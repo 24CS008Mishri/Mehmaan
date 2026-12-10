@@ -1,3 +1,6 @@
+import { hasDeliveryRoute, robotForRoom } from '../../../ROS2 Simulation/phase4b/routes';
+import * as ros from '../../../ROS2 Simulation/phase2/server';
+import { room as simulationRoom } from '../../../ROS2 Simulation/phase2/profile';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { currentStay } from '../../../lib/billing';
@@ -11,18 +14,17 @@ import { applyHotelCommand } from '../../../lib/pal/hotel-access';
 import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
 import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-mail-service';
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
-import { projectHotelFleet, runWorkerDelivery, syncWorkerFleet, workerFleetOwner } from '../../../lib/pal/worker-fleet';
+import { projectHotelFleet, runWorkerDelivery } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
 import { recoverLastReply } from '../../../lib/pal/conversation-recovery';
 import { applyTurn } from '../../../lib/pal/conversation';
 import { guestEmergency } from '../../../lib/pal/guest-emergency';
 import { noStore, type AssistantActor, type LiveDiagnostic } from '../../../lib/pal/contracts';
-import { inDemo, withDatabase, type RecordState, type Session } from '../../../lib/pal/database';
+import { demoKey, inDemo, withDatabase, type RecordState, type Session } from '../../../lib/pal/database';
 import { createTavusClient, liveAvailable, TavusRequestError, TavusStartError } from '../../../lib/pal/provider';
 import { hotelCommand, requestBody } from '../../../lib/pal/validation';
 import { interpretLanguage, translateReply, understandDispatch, understandGuestOrder, understandGuestWrapUp, understandInventory } from '../../../lib/pal/language';
 import { dispatchSpeech } from '../../../lib/pal/dispatch-speech';
-import { fleetMissions, localFleetOwner, updateLocalFleet } from '../../../lib/pal/local-fleet';
 import { tavusLanguage } from '../../../lib/voice/languages';
 
 export const runtime = 'nodejs';
@@ -35,18 +37,22 @@ function liveProblem(diagnostic: LiveDiagnostic, status: number, cleanupRequired
 const liveAuthProblem = (status: number, message: string, cleanupRequired = false) =>
   liveProblem({ stage: 'app-authorization', status, message }, status, cleanupRequired);
 const sessionKey = (request: Request) => {
-  const token = request.headers.get('cookie')?.match(/(?:^|;\s*)mehmaan_pal=([A-Za-z0-9_-]{43})(?:;|$)/u)?.[1];
+  const name = ros.enabled() && !hotelAccess() ? 'mehmaan_ros' : SESSION_COOKIE;
+  const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${name}=([A-Za-z0-9_-]{43})(?:;|$)`, 'u'))?.[1];
   return token && digest(token);
 };
 function view(doc: RecordState, session: Session, recover = false) {
   const localDemo = !hotelAccess();
   const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
   const state = hotelFleet?.state ?? doc.state;
+  const actorState = viewState(state, session.actor);
+  const hotelSimulation = ros.hotelEnabled() && (session.actor.role !== 'guest' || hasDeliveryRoute(session.actor.room));
   return {
-    state: viewState(state, session.actor), revision: doc.revision, actor: session.actor,
+    state: hotelSimulation ? ros.dashboard(actorState, ros.hotelScope, session.actor.role === 'guest' ? robotForRoom(session.actor.room) : undefined) :
+      state.simulation ? ros.dashboard(actorState, demoKey()!) : actorState, revision: doc.revision, actor: session.actor,
     live: liveAvailable(session.actor.role), last: recover ? recoverLastReply(state, session) : session.conversation.last, localDemo,
     ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
-    ...(session.actor.role === 'worker' && { workerRequests: workerRequests(state, workerAccounts()) }),
+    ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation) }),
     ...(!localDemo && session.actor.role === 'staff' && { guestEmails: guestEmailStatuses(doc), emailConfigured: Boolean(guestMailSettings()) }),
   };
 }
@@ -57,17 +63,19 @@ function scheduleGuestEmails() {
 const SESSION_SECONDS = 12 * 3600;
 function cookie(request: Request, token: string, maxAge: number) {
   const secure = new URL(request.url).protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  return `${ros.enabled() && !hotelAccess() ? 'mehmaan_ros' : SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
 function newSession(doc: RecordState, key: string, role: AssistantActor['role'], previous?: Session): Session {
+  if (!previous && ros.enabled() && !hotelAccess()) doc.state = ros.seed();
+  const room = doc.state.simulation ? simulationRoom : LOCAL_DEMO_ROOM;
   const actor = role === 'guest'
-    ? { role, room: LOCAL_DEMO_ROOM, stayId: currentStay(doc.state.billing, LOCAL_DEMO_ROOM).id }
+    ? { role, room, stayId: currentStay(doc.state.billing, room).id }
     : { role };
   const session: Session = {
     actor: { ...actor, id: randomUUID() }, expiresAt: previous?.expiresAt ?? Date.now() + SESSION_SECONDS * 1000,
     conversation: { receipts: [], turns: {} }, writes: {}, localDemo: true,
-    fleetSession: previous?.fleetSession ?? randomUUID(), lastStart: previous?.lastStart,
+    lastStart: previous?.lastStart,
   };
   doc.sessions[key] = session;
   return session;
@@ -80,6 +88,7 @@ async function endLive(session?: Session) {
 }
 
 export async function GET(request: Request) {
+  if (ros.enabled() && !ros.localRequest(request)) return json({ error: 'Loopback only' }, 403);
   try {
     const existing = sessionKey(request);
     if (hotelAccess()) {
@@ -120,6 +129,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (ros.enabled() && !ros.localRequest(request)) return json({ error: 'Loopback only' }, 403);
   const origin = request.headers.get('origin');
   if (!request.headers.get('content-type')?.startsWith('application/json') ||
       request.headers.get('sec-fetch-site') === 'cross-site' ||
@@ -128,6 +138,7 @@ export async function POST(request: Request) {
   const raw = await request.text();
   if (raw.length > 50_000) return json({ error: 'Invalid request.' }, 400);
   const payload = await Promise.resolve().then(() => JSON.parse(raw)).catch(() => null);
+  if (ros.enabled() && payload?.op === 'ros-tick') return ros.bridgeTick(request, payload.snapshot);
   const key = sessionKey(request);
   const hotel = hotelAccess();
   if (hotel) {
@@ -161,26 +172,8 @@ export async function POST(request: Request) {
         await endLive(previous);
         return response;
       }
-      if (command.op === 'local-fleet') {
-        return await withDatabase((doc) => {
-          const session = sessionForRequest(doc, key, request);
-          const owner = session && localFleetOwner(session, request);
-          if (!owner) return unauthorized();
-          updateLocalFleet(doc, owner, command.action, command.close);
-          return json({ missions: command.action || command.close ? [] : fleetMissions(doc.state, owner) });
-        }, Boolean(command.action || command.close));
-      }
-      if (command.op === 'worker-fleet') {
-        const write = Boolean(command.ready || command.action || command.close);
-        return await withDatabase((doc) => {
-          const session = sessionForRequest(doc, key, request);
-          if (!session) return unauthorized();
-          const owner = workerFleetOwner(session, request);
-          if (!owner) return json({ error: 'Sign in as a Worker to operate the fleet.' }, 403);
-          if (write) syncWorkerFleet(doc, session, owner, command);
-          return json({ missions: write ? [] : fleetMissions(projectHotelFleet(doc).state, owner) });
-        }, write);
-      }
+      if (command.op === 'local-fleet' || command.op === 'worker-fleet')
+        return json({ error: 'Delivery telemetry is supplied by the ROS bridge.' }, 403);
       if (command.op === 'worker-request') {
         return await withDatabase((doc) => {
           const session = sessionForRequest(doc, key, request);
@@ -303,33 +296,34 @@ export async function POST(request: Request) {
         const session = sessionForRequest(doc, key, request);
         if (!session) return;
         if (command.op === 'manual') {
-          const applied = session.writes[command.requestId];
+          const writeKey = doc.state.simulation ? JSON.stringify([command.requestId, command.action]) : command.requestId;
+          const applied = session.writes[writeKey];
           if (applied !== undefined) return { body: { applied, ...view(doc, session) } };
           const current = hotel && session.actor.role !== 'worker' ? projectHotelFleet(doc).state : doc.state;
           if (session.actor.role === 'staff' && command.action.type === 'INVENTORY' && command.action.action.kind === 'delete') {
             const inventory = inventoryFor(current);
             const item = inventory.items[command.action.action.id];
             if (item && mayaDeletionBlock(current, inventory, item, pendingCatalogProducts(doc))) {
-              session.writes[command.requestId] = false;
+              session.writes[writeKey] = false;
               return { body: { applied: false, ...view(doc, session) } };
             }
           }
-          const next = session.actor.role === 'worker' ? runWorkerDelivery(doc, session, request, command.action) :
-            runAction(current, session.actor, command.action, new Date().toISOString(), randomUUID, localFleetOwner(session, request));
+          if (current.simulation && ros.sameDispatch(current, session.actor, command.action))
+            return { body: { applied: true, ...view(doc, session) } };
+          const next = session.actor.role === 'worker' ? runWorkerDelivery(doc, session, command.action) :
+            runAction(current, session.actor, command.action, new Date().toISOString(), randomUUID);
           const changed = next !== current;
           if (changed) {
             if (hotel) commitStayChanges(doc, next);
             else { doc.state = next; doc.revision++; }
           }
-          session.writes[command.requestId] = changed;
+          if (changed || !current.simulation) session.writes[writeKey] = changed;
           return { body: { applied: changed, ...view(doc, session) }, mailDue: hotel && changed && guestMailDue(doc) };
         }
         if (session.actor.role === 'worker') {
           const dashboard = view(doc, session);
-          const owner = workerFleetOwner(session, request);
-          const assignableRobots = new Set(owner ? projectHotelFleet(doc).leases[owner]?.ready ?? [] : []);
           const result = answerWorkerTurn({ workerId: session.actor.workerId, requests: dashboard.workerRequests ?? [],
-            fleet: dashboard.fleet ?? [], assignableRobots }, session.conversation, command.turn, interpretation);
+            fleet: dashboard.fleet ?? [] }, session.conversation, command.turn, interpretation);
           return { body: { ...dashboard, last: session.conversation.last, result }, role: session.actor.role };
         }
         const activeLive = command.video && mode() === 'live' && session.live && session.live.expiresAt > Date.now()
@@ -343,7 +337,7 @@ export async function POST(request: Request) {
         const hotelFleet = hotel ? projectHotelFleet(doc) : undefined;
         const current = hotelFleet?.state ?? doc.state;
         const { state, result } = applyTurn(current, session.actor, session.conversation, turn, {
-          hint, interpretation, guestHint, dispatchHint, wrapUp, fleetOwner: localFleetOwner(session, request), hotelFleet: hotelFleet?.fleet,
+          hint, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet: hotelFleet?.fleet,
           pendingCatalog: session.actor.role === 'staff' ? pendingCatalogProducts(doc) : undefined,
         });
         if (current !== state) {

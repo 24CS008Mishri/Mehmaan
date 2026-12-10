@@ -1,0 +1,669 @@
+{
+  "performance": {
+    "docked": {
+      "windows": 32,
+      "median_rtf": [
+        0.613,
+        0.734,
+        0.714
+      ]
+    },
+    "all_three_moving": {
+      "windows": 3,
+      "median_rtf": [
+        0.436,
+        0.766,
+        0.643
+      ]
+    }
+  },
+  "deliveries": [
+    {
+      "room": "108",
+      "robot": "robot_1",
+      "poses": {
+        "room108": {
+          "sim_s": 88.952,
+          "truth": [
+            88.992,
+            14.27104,
+            7.1455,
+            1.52884
+          ],
+          "position_error_m": 0.0617,
+          "heading_error_rad": 0.042
+        },
+        "dock": {
+          "sim_s": 170.852,
+          "truth": [
+            170.808,
+            -0.81946,
+            -0.38404,
+            3.1352
+          ],
+          "position_error_m": 0.0626,
+          "heading_error_rad": 0.0064
+        }
+      },
+      "world_robot_z_range_m": [
+        -0.00057,
+        0.00552
+      ],
+      "mission": "07353d7f979e457586bbe3a24ce1c53a",
+      "contact_messages": 160700,
+      "unexpected_contact_pairs": [],
+      "arrival_and_dock_pass": true
+    },
+    {
+      "room": "206",
+      "robot": "robot_2",
+      "poses": {
+        "room206": {
+          "sim_s": 85.056,
+          "truth": [
+            85.092,
+            4.21941,
+            7.15178,
+            1.58056
+          ],
+          "position_error_m": 0.0582,
+          "heading_error_rad": 0.0098
+        },
+        "dock": {
+          "sim_s": 130.92,
+          "truth": [
+            130.928,
+            -4.57768,
+            6.81533,
+            -0.0238
+          ],
+          "position_error_m": 0.0234,
+          "heading_error_rad": 0.0238
+        }
+      },
+      "world_robot_z_range_m": [
+        -0.00057,
+        0.0053
+      ],
+      "mission": "348a2affe3a84f0d85da6907fd74351b",
+      "contact_messages": 190704,
+      "unexpected_contact_pairs": [],
+      "arrival_and_dock_pass": true
+    },
+    {
+      "room": "308",
+      "robot": "robot_3",
+      "poses": {
+        "room308": {
+          "sim_s": 144.252,
+          "truth": [
+            144.264,
+            14.26969,
+            7.15254,
+            1.52036
+          ],
+          "position_error_m": 0.065,
+          "heading_error_rad": 0.0504
+        },
+        "dock": {
+          "sim_s": 244.352,
+          "truth": [
+            244.352,
+            -4.57698,
+            6.78982,
+            -0.02273
+          ],
+          "position_error_m": 0.0198,
+          "heading_error_rad": 0.0227
+        }
+      },
+      "world_robot_z_range_m": [
+        -0.00056,
+        0.00547
+      ],
+      "mission": "d844b1a8ed8247e289fe2097eb7412c7",
+      "contact_messages": 184729,
+      "unexpected_contact_pairs": [],
+      "arrival_and_dock_pass": true
+    }
+  ],
+  "crossing": {
+    "mission": "07353d7f979e457586bbe3a24ce1c53a",
+    "actor_waypoints": [
+      [
+        56.064,
+        8.0,
+        6.05
+      ],
+      [
+        56.372,
+        8.0,
+        6.25
+      ],
+      [
+        56.664,
+        8.0,
+        6.45
+      ],
+      [
+        56.872,
+        8.0,
+        6.65
+      ],
+      [
+        57.18,
+        8.0,
+        6.8
+      ],
+      [
+        59.176,
+        8.0,
+        7.0
+      ],
+      [
+        59.468,
+        8.0,
+        7.2
+      ],
+      [
+        59.676,
+        8.0,
+        7.4
+      ],
+      [
+        59.876,
+        8.0,
+        7.65
+      ]
+    ],
+    "scan_hits": 1169,
+    "clearance_lower_bound_m": 0.4886324844747516,
+    "actor_contacts": 0,
+    "stationary_wall_s": 2.968,
+    "resumed_outbound": {
+      "sim": 65.768,
+      "phase": "NAVIGATING_TO_ROOM",
+      "step": "navigating",
+      "mission": "07353d7f979e457586bbe3a24ce1c53a",
+      "pose": [
+        8.665170164808373,
+        6.661330104462675,
+        0.185439363864353
+      ],
+      "behavior": "Following the Nav2 path"
+    },
+    "minimum_sampled_surface_gap_m": 0.4907,
+    "world_samples": [
+      {
+        "sim_s": 56.064,
+        "pedestrian_xy": [
+          8.0,
+          6.05
+        ],
+        "robot_xy": [
+          6.88874,
+          6.51259
+        ]
+      },
+      {
+        "sim_s": 56.168,
+        "pedestrian_xy": [
+          8.0,
+          6.05
+        ],
+        "robot_xy": [
+          6.93242,
+          6.51287
+        ]
+      },
+      {
+        "sim_s": 56.276,
+        "pedestrian_xy": [
+          8.0,
+          6.05
+        ],
+        "robot_xy": [
+          6.97778,
+          6.51299
+        ]
+      },
+      {
+        "sim_s": 56.372,
+        "pedestrian_xy": [
+          8.0,
+          6.25
+        ],
+        "robot_xy": [
+          7.0181,
+          6.51316
+        ]
+      },
+      {
+        "sim_s": 56.472,
+        "pedestrian_xy": [
+          8.0,
+          6.25
+        ],
+        "robot_xy": [
+          7.0593,
+          6.5128
+        ]
+      },
+      {
+        "sim_s": 56.568,
+        "pedestrian_xy": [
+          8.0,
+          6.25
+        ],
+        "robot_xy": [
+          7.06178,
+          6.51259
+        ]
+      },
+      {
+        "sim_s": 56.664,
+        "pedestrian_xy": [
+          8.0,
+          6.45
+        ],
+        "robot_xy": [
+          7.06183,
+          6.51259
+        ]
+      },
+      {
+        "sim_s": 56.768,
+        "pedestrian_xy": [
+          8.0,
+          6.45
+        ],
+        "robot_xy": [
+          7.06156,
+          6.51257
+        ]
+      },
+      {
+        "sim_s": 56.872,
+        "pedestrian_xy": [
+          8.0,
+          6.65
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 56.976,
+        "pedestrian_xy": [
+          8.0,
+          6.65
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.076,
+        "pedestrian_xy": [
+          8.0,
+          6.65
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.18,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.28,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.38,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.48,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.58,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.676,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.772,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.868,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 57.968,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.072,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.168,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.272,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.372,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.468,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.564,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.664,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.764,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.872,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 58.976,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 59.076,
+        "pedestrian_xy": [
+          8.0,
+          6.8
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 59.176,
+        "pedestrian_xy": [
+          8.0,
+          7.0
+        ],
+        "robot_xy": [
+          7.05678,
+          6.51237
+        ]
+      },
+      {
+        "sim_s": 59.272,
+        "pedestrian_xy": [
+          8.0,
+          7.0
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51211
+        ]
+      },
+      {
+        "sim_s": 59.372,
+        "pedestrian_xy": [
+          8.0,
+          7.0
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.468,
+        "pedestrian_xy": [
+          8.0,
+          7.2
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.572,
+        "pedestrian_xy": [
+          8.0,
+          7.2
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.676,
+        "pedestrian_xy": [
+          8.0,
+          7.4
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.78,
+        "pedestrian_xy": [
+          8.0,
+          7.4
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.876,
+        "pedestrian_xy": [
+          8.0,
+          7.65
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 59.976,
+        "pedestrian_xy": [
+          8.0,
+          7.65
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      },
+      {
+        "sim_s": 60.076,
+        "pedestrian_xy": [
+          8.0,
+          7.65
+        ],
+        "robot_xy": [
+          7.05679,
+          6.51207
+        ]
+      }
+    ],
+    "gate_events": [
+      {
+        "sim_s": 56.452,
+        "event": "lidar_stop"
+      },
+      {
+        "sim_s": 59.204,
+        "event": "lidar_stop_released"
+      },
+      {
+        "sim_s": 59.268,
+        "event": "lidar_stop"
+      },
+      {
+        "sim_s": 61.7,
+        "event": "lidar_stop_released"
+      }
+    ],
+    "pass": true
+  }
+}

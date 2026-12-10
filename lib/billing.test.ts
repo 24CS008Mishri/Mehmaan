@@ -6,11 +6,12 @@ import { demoPaymentProvider } from './payment-provider';
 import { restoreOrders, storeReducer, type Order, type StoreState } from './store';
 
 const now = '2026-11-29T12:30:00.000Z';
-const room = '1002';
+const room = '102';
 const initial = `initial-${room}`;
 
 function harness() {
-  let state: StoreState = { orders: [], stock: {}, escalations: [] };
+  let state: StoreState = { orders: [], stock: {}, escalations: [],
+    billing: { stays: { [room]: { room, id: initial } }, charges: {}, attempts: {} } };
   const apply = (action: BillingAction) => { state = storeReducer(state, { type: 'BILLING', action }); };
   const place = (id: string, items: string[], destination = room) => {
     const order: Order = { id, room: destination, items, total: 0, phase: 'QUEUED', eta: '—', createdAt: now };
@@ -128,8 +129,9 @@ test('cancelled online attempt is retryable and settled online coverage deactiva
 test('voids unpaid cancellations, leaves historical orders debt-free, and isolates a new stay', () => {
   const bill = harness();
   const historical = { id: 'old', room, items: ['chai'], total: 25, phase: 'Delivered', eta: '—', createdAt: now };
-  expect(restoreOrders({ ...bill.state, orders: [historical] }).billing).toBeUndefined();
-  const historicalSummary = accountingStays({ ...bill.state, orders: [historical] })[0];
+  const legacyState = { orders: [historical], stock: {}, escalations: [] };
+  expect(restoreOrders(legacyState).billing).toBeUndefined();
+  const historicalSummary = accountingStays(legacyState)[0];
   expect(accountingStatus(historicalSummary)).toBe('Payment status unknown');
   expect(historicalSummary).toMatchObject({ totalCharges: 0, due: 0 });
   bill.place('free', ['towel']);

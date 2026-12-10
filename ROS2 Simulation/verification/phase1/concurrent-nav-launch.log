@@ -1,0 +1,606 @@
+[INFO] [launch]: All log files can be found below /home/jenil/.ros/log/2026-12-06-21-12-48-389551-hp-victus-53591
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [ign-1]: process started with pid [53608]
+[INFO] [parameter_bridge-2]: process started with pid [53610]
+[INFO] [robot_io.py-3]: process started with pid [53612]
+[INFO] [map_localizer.py-4]: process started with pid [53614]
+[INFO] [mission_controller.py-5]: process started with pid [53616]
+[INFO] [map_server-6]: process started with pid [53618]
+[INFO] [controller_server-7]: process started with pid [53620]
+[INFO] [planner_server-8]: process started with pid [53622]
+[INFO] [behavior_server-9]: process started with pid [53624]
+[INFO] [bt_navigator-10]: process started with pid [53626]
+[INFO] [lifecycle_manager-11]: process started with pid [53628]
+[controller_server-7] [INFO] [1796571768.829288193] [controller_server]: 
+[controller_server-7] 	controller_server lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571768.850298360] [controller_server]: Creating controller server
+[lifecycle_manager-11] [INFO] [1796571768.883282964] [hotel_lifecycle]: Creating
+[lifecycle_manager-11] [INFO] [1796571768.912313005] [hotel_lifecycle]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[controller_server-7] [INFO] [1796571768.917446265] [local_costmap.local_costmap]: 
+[controller_server-7] 	local_costmap lifecycle node launched. 
+[controller_server-7] 	Waiting on external lifecycle transitions to activate
+[controller_server-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-7] [INFO] [1796571768.918152105] [local_costmap.local_costmap]: Creating Costmap
+[parameter_bridge-2] [INFO] [1796571768.966027364] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (ignition.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[map_server-6] [INFO] [1796571768.972928081] [map_server]: 
+[map_server-6] 	map_server lifecycle node launched. 
+[map_server-6] 	Waiting on external lifecycle transitions to activate
+[map_server-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-6] [INFO] [1796571768.973147336] [map_server]: Creating
+[parameter_bridge-2] [INFO] [1796571768.993298265] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/cmd_vel (geometry_msgs/msg/Twist) -> /hotel/cmd_vel (ignition.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571769.005984703] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/wheel_odom (ignition.msgs.Odometry) -> /hotel/wheel_odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[bt_navigator-10] [INFO] [1796571769.051966586] [bt_navigator]: 
+[bt_navigator-10] 	bt_navigator lifecycle node launched. 
+[bt_navigator-10] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-10] [INFO] [1796571769.052188509] [bt_navigator]: Creating
+[planner_server-8] [INFO] [1796571769.081779561] [planner_server]: 
+[planner_server-8] 	planner_server lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571769.084594183] [planner_server]: Creating
+[behavior_server-9] [INFO] [1796571769.114497275] [behavior_server]: 
+[behavior_server-9] 	behavior_server lifecycle node launched. 
+[behavior_server-9] 	Waiting on external lifecycle transitions to activate
+[behavior_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1796571769.121369949] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/scan_raw (ignition.msgs.LaserScan) -> /hotel/scan_raw (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[lifecycle_manager-11] [INFO] [1796571769.147480103] [hotel_lifecycle]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-11] [INFO] [1796571769.147566681] [hotel_lifecycle]: [34m[1mConfiguring map_server[0m[0m
+[map_server-6] [INFO] [1796571769.155034202] [map_server]: Configuring
+[map_server-6] [INFO] [1796571769.155168324] [map_io]: Loading yaml file: /tmp/mehmaan-hotel-nbkpbtnb/hotel.yaml
+[map_server-6] [INFO] [1796571769.155554073] [map_io]: resolution: 0.05
+[map_server-6] [INFO] [1796571769.155569946] [map_io]: origin[0]: -2
+[map_server-6] [INFO] [1796571769.155575161] [map_io]: origin[1]: -1.6
+[map_server-6] [INFO] [1796571769.155579707] [map_io]: origin[2]: 0
+[map_server-6] [INFO] [1796571769.155584167] [map_io]: free_thresh: 0.25
+[map_server-6] [INFO] [1796571769.155588529] [map_io]: occupied_thresh: 0.65
+[map_server-6] [INFO] [1796571769.155593900] [map_io]: mode: trinary
+[map_server-6] [INFO] [1796571769.155600941] [map_io]: negate: 0
+[map_server-6] [INFO] [1796571769.163758618] [map_io]: Loading image_file: /tmp/mehmaan-hotel-nbkpbtnb/hotel.pgm
+[map_server-6] [INFO] [1796571769.193620014] [map_io]: Read map /tmp/mehmaan-hotel-nbkpbtnb/hotel.pgm: 171 X 144 map @ 0.05 m/cell
+[planner_server-8] [INFO] [1796571769.199534511] [global_costmap.global_costmap]: 
+[planner_server-8] 	global_costmap lifecycle node launched. 
+[planner_server-8] 	Waiting on external lifecycle transitions to activate
+[planner_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-8] [INFO] [1796571769.200125872] [global_costmap.global_costmap]: Creating Costmap
+[lifecycle_manager-11] [INFO] [1796571769.214252644] [hotel_lifecycle]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-7] [INFO] [1796571769.218109148] [controller_server]: Configuring controller interface
+[controller_server-7] [INFO] [1796571769.218347788] [controller_server]: getting goal checker plugins..
+[controller_server-7] [INFO] [1796571769.218432872] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-7] [INFO] [1796571769.218470950] [local_costmap.local_costmap]: Configuring
+[parameter_bridge-2] [INFO] [1796571769.229621614] [ros_gz_bridge]: Creating ROS->GZ Bridge: [/hotel/lid_target (std_msgs/msg/Float64) -> /hotel/lid_target (ignition.msgs.Double)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796571769.239497971] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/hotel/lid_joints (ignition.msgs.Model) -> /hotel/lid_joints (sensor_msgs/msg/JointState)] (Lazy 0)
+[controller_server-7] [INFO] [1796571769.242792283] [local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571769.256322196] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-7] [INFO] [1796571769.267527817] [local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-7] [INFO] [1796571769.267589240] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571769.268073824] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-7] [INFO] [1796571769.298718450] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-7] [INFO] [1796571769.299504480] [controller_server]: Created goal checker : goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-7] [INFO] [1796571769.299683374] [controller_server]: Controller Server has goal_checker  goal checkers available.
+[controller_server-7] [INFO] [1796571769.302208231] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571769.317945009] [controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-11] [INFO] [1796571769.342223955] [hotel_lifecycle]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-8] [INFO] [1796571769.346522850] [planner_server]: Configuring
+[planner_server-8] [INFO] [1796571769.346586690] [global_costmap.global_costmap]: Configuring
+[planner_server-8] [INFO] [1796571769.367734176] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-8] [INFO] [1796571769.376650995] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-8] [INFO] [1796571769.381501831] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-8] [INFO] [1796571769.381579190] [global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571769.385447894] [global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-8] [INFO] [1796571769.398978356] [global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-8] [INFO] [1796571769.399083204] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571769.399889054] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-8] [INFO] [1796571769.428990198] [planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner/NavfnPlanner
+[planner_server-8] [INFO] [1796571769.429856725] [planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571769.430152623] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-11] [INFO] [1796571769.458972328] [hotel_lifecycle]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571769.459433578] [behavior_server]: Configuring
+[behavior_server-9] [INFO] [1796571769.495823406] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-9] [INFO] [1796571769.498500982] [behavior_server]: Configuring wait
+[lifecycle_manager-11] [INFO] [1796571769.528342455] [hotel_lifecycle]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571769.529351287] [bt_navigator]: Configuring
+[lifecycle_manager-11] [INFO] [1796571769.700267775] [hotel_lifecycle]: [34m[1mActivating map_server[0m[0m
+[map_server-6] [INFO] [1796571769.700930362] [map_server]: Activating
+[map_server-6] [INFO] [1796571769.702958405] [map_server]: Creating bond (map_server) to lifecycle manager.
+[planner_server-8] [INFO] [1796571769.703294434] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 171 X 144 at 0.050000 m/pix
+[lifecycle_manager-11] [INFO] [1796571769.814932582] [hotel_lifecycle]: Server map_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571769.815103674] [hotel_lifecycle]: [34m[1mActivating controller_server[0m[0m
+[controller_server-7] [INFO] [1796571769.816249366] [controller_server]: Activating
+[controller_server-7] [INFO] [1796571769.816317569] [local_costmap.local_costmap]: Activating
+[controller_server-7] [INFO] [1796571769.816342193] [local_costmap.local_costmap]: Checking transform
+[controller_server-7] [INFO] [1796571769.816389323] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571770.320164995] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[mission_controller.py-5] [INFO] [1796571770.490877387] [hotel_mission]: {"event": "initialized", "localization": "lidar_to_occupancy_grid", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}
+[map_localizer.py-4] [INFO] [1796571770.518727268] [hotel_map_localizer]: Loaded occupancy distance field for lidar scan matching
+[controller_server-7] [INFO] [1796571770.816455360] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571771.316443884] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[ign-1] [1;32m[Msg] [0m[1;32mIgnition Gazebo Server v[0m[1;32m6.18.0[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/tmp/mehmaan-hotel-nbkpbtnb/hotel.sdf[0m[1;32m].[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mCreate service on [[0m[1;32m/world/hotel_ground/create[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mRemove service on [[0m[1;32m/world/hotel_ground/remove[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPose service on [[0m[1;32m/world/hotel_ground/set_pose_vector[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLight configuration service on [[0m[1;32m/world/hotel_ground/light_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mPhysics service on [[0m[1;32m/world/hotel_ground/set_physics[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mSphericalCoordinates service on [[0m[1;32m/world/hotel_ground/set_spherical_coordinates[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mEnable collision service on [[0m[1;32m/world/hotel_ground/enable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDisable collision service on [[0m[1;32m/world/hotel_ground/disable_collision[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/visual_config[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mMaterial service on [[0m[1;32m/world/hotel_ground/wheel_slip[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mDiffDrive subscribing to twist messages on [[0m[1;32m/hotel/cmd_vel[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32m3[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/hotel_ground[0m[1;32m/control], [[0m[1;32m/world/hotel_ground[0m[1;32m/control/state] and [[0m[1;32m/world/hotel_ground[0m[1;32m/playback/control][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mhotel_ground[0m[1;32m] initialized with [[0m[1;32mhotel_physics[0m[1;32m] physics profile.[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mLoading plugin [[0m[1;32mignition-rendering-ogre2[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[ign-1] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/hotel_ground[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[controller_server-7] [INFO] [1796571771.816448344] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[controller_server-7] [INFO] [1796571772.316445313] [local_costmap.local_costmap]: Timed out waiting for transform from base_link to odom to become available, tf error: Invalid frame ID "odom" passed to canTransform argument target_frame - frame does not exist
+[parameter_bridge-2] [INFO] [1796571772.368801945] [ros_gz_bridge]: Passing message from ROS std_msgs/msg/Float64 to Gazebo gz.msgs.Double (showing msg only once per type)
+[parameter_bridge-2] [INFO] [1796571772.369040749] [ros_gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[controller_server-7] [INFO] [1796571772.822297626] [local_costmap.local_costmap]: start
+[controller_server-7] [INFO] [1796571772.980390013] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-7] [INFO] [1796571772.980475614] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571773.109219339] [hotel_lifecycle]: Server controller_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571773.109364079] [hotel_lifecycle]: [34m[1mActivating planner_server[0m[0m
+[planner_server-8] [INFO] [1796571773.111928849] [planner_server]: Activating
+[planner_server-8] [INFO] [1796571773.112006501] [global_costmap.global_costmap]: Activating
+[planner_server-8] [INFO] [1796571773.112024368] [global_costmap.global_costmap]: Checking transform
+[planner_server-8] [INFO] [1796571773.112176408] [global_costmap.global_costmap]: start
+[planner_server-8] [INFO] [1796571773.167938118] [planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-8] [INFO] [1796571773.183091453] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571773.313637364] [hotel_lifecycle]: Server planner_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571773.313747304] [hotel_lifecycle]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-9] [INFO] [1796571773.317980067] [behavior_server]: Activating
+[behavior_server-9] [INFO] [1796571773.318057948] [behavior_server]: Activating wait
+[behavior_server-9] [INFO] [1796571773.318094706] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571773.458156918] [hotel_lifecycle]: Server behavior_server connected with bond.
+[lifecycle_manager-11] [INFO] [1796571773.458266350] [hotel_lifecycle]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-10] [INFO] [1796571773.461900693] [bt_navigator]: Activating
+[bt_navigator-10] [INFO] [1796571773.762057371] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-11] [INFO] [1796571773.894760617] [hotel_lifecycle]: Server bt_navigator connected with bond.
+[lifecycle_manager-11] [INFO] [1796571773.894847966] [hotel_lifecycle]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-11] [INFO] [1796571773.894867484] [hotel_lifecycle]: [34m[1mCreating bond timer...[0m[0m
+[mission_controller.py-5] [INFO] [1796571774.164017976] [hotel_mission]: {"event": "mission_started", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "room": "102", "sim_s": 1.436, "step": "idle"}
+[mission_controller.py-5] [INFO] [1796571774.180841921] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "sim_s": 1.436, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796571774.227645733] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "sim_s": 1.488, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796571774.237614709] [hotel_mission]: {"event": "lid_closed", "lid_rad": -0.021369340205016192, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "sim_s": 1.488, "step": "navigating", "target": "loading"}
+[bt_navigator-10] [INFO] [1796571774.273039104] [bt_navigator]: Begin navigating from current location (-0.88, -0.40) to (0.12, 0.04)
+[bt_navigator-10] [WARN] [1796571774.293633129] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571774.293960646] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571774.316402526] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571774.321180343] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [WARN] [1796571774.321285442] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded goal_checker . This warning will appear once.
+[controller_server-7] [INFO] [1796571774.871462167] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571775.348356126] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571775.371412858] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571775.822085814] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571775.866435496] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571775.922110853] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571776.422984788] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571776.926894479] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571776.972029425] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571777.477090178] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571777.477304647] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571778.021402228] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571778.158143514] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571778.167727331] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571778.506455564] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571778.572141361] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796571778.630263612] [hotel_map_localizer]: Capped lidar wall residual 0.0277 m
+[bt_navigator-10] [WARN] [1796571779.056548601] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571779.074322440] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571779.623973331] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571779.717515474] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571780.121478986] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571780.310451157] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571780.671460185] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571781.171401975] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571781.477341752] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571781.497155878] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571781.579352504] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571781.697662071] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571781.721614539] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571782.273838838] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571782.737435346] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571782.759484318] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571782.771583310] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571782.876420722] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571783.322205838] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571783.823887938] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571784.168096984] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571784.181067839] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571784.321819994] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796571784.336038741] [hotel_map_localizer]: Capped lidar wall residual 0.0142 m
+[bt_navigator-10] [WARN] [1796571784.380306165] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571784.422018448] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796571784.459496116] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796571784.462014583] [hotel_mission]: {"event": "nav2_result", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "sim_s": 10.12, "status": 4, "step": "navigating", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571784.462895369] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "sim_s": 10.12, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796571785.131655824] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.00671, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "DOCKED", "position_error_m": 0.05427, "sim_s": 10.708, "step": "settling", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571785.155533810] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_LOAD", "sim_s": 10.708, "step": "opening"}
+[mission_controller.py-5] [INFO] [1796571785.503699862] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_LOAD", "sim_s": 11.0, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571785.507413348] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2123868121758334, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_LOAD", "sim_s": 11.0, "step": "waiting", "target": "loading"}
+[mission_controller.py-5] [INFO] [1796571785.520608399] [hotel_mission]: {"command": "collect", "event": "command_rejected", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_LOAD", "reason": "command is not valid in this phase", "requested_id": "d9b18aef9f854012b9e8ff30aeaa9946", "sim_s": 11.028, "step": "waiting"}
+[ign-1] [1;33m[Wrn] [Component.hh:144] [0m[1;33mTrying to serialize component with data type [[0m[1;33mSt6vectorIdSaIdEE[0m[1;33m], which doesn't have [0m[1;33m`operator<<`. Component will not be serialized.[0m[1;33m[0m
+[map_localizer.py-4] [INFO] [1796571790.326366601] [hotel_map_localizer]: Capped lidar wall residual 0.0077 m
+[mission_controller.py-5] [INFO] [1796571793.653080566] [hotel_mission]: {"event": "load_confirmed", "lid_rad": 1.2429109954705795, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_LOAD", "sim_s": 17.596, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571793.654115790] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "sim_s": 17.596, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796571793.982530281] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "sim_s": 17.856, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796571793.983381837] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.01788229995204868, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "sim_s": 17.856, "step": "navigating", "target": "room102"}
+[bt_navigator-10] [INFO] [1796571794.005653150] [bt_navigator]: Begin navigating from current location (0.06, 0.03) to (5.42, 4.10)
+[controller_server-7] [INFO] [1796571794.019676741] [controller_server]: Received a goal, begin computing control effort.
+[bt_navigator-10] [WARN] [1796571794.111744380] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.119857828] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.185928972] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.307844304] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.459115256] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.468256643] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571794.476957793] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571794.572180367] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571795.123739202] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571795.156503211] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571795.270023078] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571795.619939719] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571795.625015869] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571795.650850723] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571796.173570831] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571796.362171535] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571796.583522525] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571796.664146386] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571796.670885081] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796571796.815126584] [hotel_map_localizer]: Capped lidar wall residual 0.0119 m
+[bt_navigator-10] [WARN] [1796571796.951598130] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571797.176660485] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571797.191519796] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571797.219981183] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571797.717964885] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571797.722886376] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571797.729540732] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571797.732387176] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571798.276556225] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571798.652942469] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571798.711044111] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571798.776295132] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571798.931956013] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571799.007964453] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571799.302109560] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571799.319949713] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571799.635138514] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571799.651512826] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571799.831015526] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571799.869972489] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571800.211801235] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.241097000] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.300413907] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.306664875] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.310871414] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.352254119] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.366800673] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571800.372914826] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571800.650901012] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571800.741916216] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571800.921881811] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571801.432239178] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571801.481711676] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571801.840908739] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571801.872038983] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571801.970110635] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571802.373469165] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571802.375510116] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571802.484641091] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796571802.753199965] [hotel_map_localizer]: Capped lidar wall residual 0.0147 m
+[controller_server-7] [INFO] [1796571803.024538651] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571803.032554248] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.041339638] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.221330789] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.451665792] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.512809427] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.529943686] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571803.543623374] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571803.573944921] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571803.634412880] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571804.025995788] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571804.038961086] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571804.076377850] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571804.117476681] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571804.138206803] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571804.575436980] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571805.112862219] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571805.118131805] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571805.132301907] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571805.132413022] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571805.317229809] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571805.595561303] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571805.633042436] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571805.837728618] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571805.996150721] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571806.014058313] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571806.132373345] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571806.207688498] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571806.653550667] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571806.663933303] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571806.682462769] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571807.014974307] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571807.191271997] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571807.203941226] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571807.232391874] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571807.696568799] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571807.782381284] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571808.086384896] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571808.285050780] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571808.795180166] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571808.835581229] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571808.836603047] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571808.994999901] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[map_localizer.py-4] [INFO] [1796571809.149879755] [hotel_map_localizer]: Capped lidar wall residual 0.0078 m
+[controller_server-7] [INFO] [1796571809.334560351] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571809.464446130] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571809.795737602] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571809.882373968] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571810.162106363] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.164264239] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.364160533] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.395711443] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571810.433813585] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571810.877807571] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.894271735] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.921309921] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571810.926016975] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571810.932393757] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571810.933933084] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571811.217827129] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571811.427969627] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571811.435001149] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571811.482380113] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571811.734639612] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571811.988268767] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571812.498469698] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571812.514088481] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571812.519335879] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571812.519443843] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571813.083847808] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571813.582824686] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571813.925088765] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571814.129007444] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571814.321447348] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571814.625856998] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571814.934400293] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[controller_server-7] [INFO] [1796571815.140836335] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571815.500753668] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571815.507197791] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571815.516168519] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[map_localizer.py-4] [INFO] [1796571815.525924312] [hotel_map_localizer]: Capped lidar wall residual 0.0212 m
+[bt_navigator-10] [WARN] [1796571815.683937724] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571815.732860322] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571815.884135572] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571816.206670274] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571816.234496629] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571816.734813116] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571816.756384863] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571817.284481174] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571817.314334760] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571817.524370876] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571817.794160825] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571817.796571397] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571818.254332043] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571818.284125055] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571818.284178783] [bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for compute_path_to_pose
+[bt_navigator-10] [ERROR] [1796571818.311375547] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[behavior_server-9] [INFO] [1796571818.321115699] [behavior_server]: Running wait
+[bt_navigator-10] [WARN] [1796571818.322021061] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571818.334689650] [controller_server]: Goal was canceled. Stopping the robot.
+[controller_server-7] [INFO] [1796571818.334826501] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-10] [WARN] [1796571820.502407901] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[behavior_server-9] [INFO] [1796571820.621694315] [behavior_server]: wait completed successfully
+[controller_server-7] [INFO] [1796571820.673212066] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-7] [INFO] [1796571820.673507521] [controller_server]: Reached the goal!
+[bt_navigator-10] [INFO] [1796571820.720048892] [bt_navigator]: Goal succeeded
+[mission_controller.py-5] [INFO] [1796571820.723663494] [hotel_mission]: {"event": "nav2_result", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "sim_s": 39.4, "status": 4, "step": "navigating", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796571820.736013972] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "sim_s": 39.4, "step": "settling"}
+[mission_controller.py-5] [INFO] [1796571821.393604378] [hotel_mission]: {"event": "pose_verified", "heading_error_rad": 0.04372, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "NAVIGATING_TO_ROOM", "position_error_m": 0.06763, "sim_s": 39.952, "step": "settling", "target": "room102"}
+[mission_controller.py-5] [INFO] [1796571821.399943731] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_COLLECTION", "sim_s": 39.952, "step": "opening"}
+[map_localizer.py-4] [INFO] [1796571821.436333722] [hotel_map_localizer]: Capped lidar wall residual 0.0211 m
+[mission_controller.py-5] [INFO] [1796571821.868065736] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_COLLECTION", "sim_s": 40.3, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571821.874572336] [hotel_mission]: {"event": "bin_open", "lid_rad": 1.2177606646229553, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_COLLECTION", "sim_s": 40.3, "step": "waiting", "target": "room102"}
+[map_localizer.py-4] [INFO] [1796571827.375794942] [hotel_map_localizer]: Capped lidar wall residual 0.0202 m
+[mission_controller.py-5] [INFO] [1796571831.623511015] [hotel_mission]: {"event": "collection_confirmed", "lid_rad": 1.2429109954695998, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "WAITING_FOR_COLLECTION", "sim_s": 48.376, "step": "waiting"}
+[mission_controller.py-5] [INFO] [1796571831.628722096] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RETURNING_TO_DOCK", "sim_s": 48.376, "step": "closing"}
+[mission_controller.py-5] [INFO] [1796571831.962941565] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RETURNING_TO_DOCK", "sim_s": 48.652, "step": "navigating"}
+[mission_controller.py-5] [INFO] [1796571831.964245469] [hotel_mission]: {"event": "lid_closed", "lid_rad": 0.010752546824888192, "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RETURNING_TO_DOCK", "sim_s": 48.652, "step": "navigating", "target": "dock"}
+[bt_navigator-10] [INFO] [1796571831.973214270] [bt_navigator]: Begin navigating from current location (5.38, 4.09) to (-0.88, -0.40)
+[controller_server-7] [INFO] [1796571832.001769392] [controller_server]: Received a goal, begin computing control effort.
+[bt_navigator-10] [WARN] [1796571832.007883664] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571832.026575293] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571832.522031612] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571832.541394701] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571832.558948609] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571832.626477827] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571832.927928094] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571833.053806269] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571833.361660453] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[map_localizer.py-4] [INFO] [1796571833.478153677] [hotel_map_localizer]: Capped lidar wall residual 0.0199 m
+[controller_server-7] [INFO] [1796571833.602079564] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571833.819476125] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571834.152035679] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571834.309910205] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571834.556206416] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571834.653918382] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571834.746607446] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571834.885099879] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571835.157627458] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571835.204499998] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571835.408923114] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.428782131] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.507672715] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.607758029] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.638979164] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.662828815] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571835.704309443] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571835.707689322] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571835.998734251] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.131480546] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.142586145] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.210203090] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.229538215] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.248580515] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571836.252033512] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571836.718262709] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571836.752952772] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571836.850741937] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571836.872639259] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571837.290173806] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571837.302577372] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571837.807476528] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571837.809727198] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571837.818101687] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571837.853239519] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571838.128901170] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571838.218867713] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571838.352649594] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571838.838396182] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571838.888524085] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571838.902381982] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571838.978132431] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571839.011448762] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571839.103210947] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571839.402618669] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571839.403896325] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571839.491724696] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571839.617810361] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[map_localizer.py-4] [INFO] [1796571839.647276751] [hotel_map_localizer]: Capped lidar wall residual 0.0159 m
+[bt_navigator-10] [WARN] [1796571839.909054183] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571839.933432511] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571839.953308840] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571840.506804587] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571840.688848021] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571841.046820901] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571841.046908996] [bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for follow_path
+[behavior_server-9] [INFO] [1796571841.051074286] [behavior_server]: Running wait
+[controller_server-7] [INFO] [1796571841.054100817] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571841.636888575] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [WARN] [1796571842.184992880] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571842.247466477] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[behavior_server-9] [INFO] [1796571843.453337933] [behavior_server]: wait completed successfully
+[controller_server-7] [INFO] [1796571843.507404247] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571843.513592310] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571843.936843497] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571844.018905559] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571844.055542486] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571844.163693848] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571844.218919038] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571844.337865176] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571844.602020868] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571844.912524730] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571845.089138134] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571845.104674747] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571845.479361148] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[map_localizer.py-4] [INFO] [1796571845.592638729] [hotel_map_localizer]: Capped lidar wall residual 0.0107 m
+[controller_server-7] [INFO] [1796571845.647578547] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571846.130082585] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571846.627386905] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571846.679464001] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571846.930282446] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571847.182942492] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571847.649324545] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571847.729440671] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571848.040133062] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571848.229650822] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571848.729818466] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571849.279438892] [controller_server]: Passing new path to controller.
+[controller_server-7] [WARN] [1796571849.742498568] [controller_server]: Control loop missed its desired rate of 20.0000Hz
+[bt_navigator-10] [WARN] [1796571849.777110158] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571849.799808271] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571850.342919507] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571850.400686920] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571850.457962503] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571850.496905659] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571850.842685986] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571850.842807011] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571851.393259085] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571851.438882507] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[map_localizer.py-4] [INFO] [1796571851.598454164] [hotel_map_localizer]: Capped lidar wall residual 0.0090 m
+[bt_navigator-10] [WARN] [1796571851.877192228] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571851.893328936] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571852.435331121] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571852.444485051] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571852.446549766] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.449795439] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.487823913] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.757354802] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.788510637] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.847914717] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.946682370] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571852.960931225] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571852.993393229] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571853.031986690] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571853.091903534] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571853.542593478] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571854.023912781] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571854.043303391] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571854.080950933] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571854.528283161] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571854.532120406] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571854.544628921] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571854.599874752] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571854.612075593] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571854.652357552] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571854.690942848] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571855.093303395] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571855.578612888] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571855.581373667] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571855.616737963] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571855.626813768] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571855.643903507] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571856.044125415] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571856.100941803] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571856.143956040] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571856.641075348] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571856.694158423] [controller_server]: Passing new path to controller.
+[controller_server-7] [INFO] [1796571857.192576675] [controller_server]: Passing new path to controller.
+[map_localizer.py-4] [INFO] [1796571857.534413678] [hotel_map_localizer]: Capped lidar wall residual 0.0150 m
+[bt_navigator-10] [WARN] [1796571857.612324145] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571857.696215517] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571857.702494594] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571857.743576250] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571857.883267403] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571857.947460425] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571857.984846459] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.000397266] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.043656818] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.062945320] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.182398009] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.219426200] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571858.243140124] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571858.243937767] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.474485539] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571858.494309909] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571858.792571926] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571859.286730819] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[controller_server-7] [INFO] [1796571859.292631296] [controller_server]: Passing new path to controller.
+[bt_navigator-10] [WARN] [1796571859.297399719] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571859.297477526] [bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for follow_path
+[behavior_server-9] [INFO] [1796571859.303383594] [behavior_server]: Running wait
+[bt_navigator-10] [WARN] [1796571859.322536116] [BehaviorTreeEngine]: Behavior Tree tick rate 100.00 was exceeded!
+[bt_navigator-10] [WARN] [1796571859.322583544] [bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for wait
+[bt_navigator-10] [WARN] [1796571859.335357036] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-10] [ERROR] [1796571859.340822496] [bt_navigator]: Goal failed
+[mission_controller.py-5] [INFO] [1796571859.352999168] [hotel_mission]: {"event": "nav2_result", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RETURNING_TO_DOCK", "sim_s": 71.58, "status": 6, "step": "navigating", "target": "dock"}
+[mission_controller.py-5] [INFO] [1796571859.354575254] [hotel_mission]: {"event": "transition", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RECOVERY_REQUIRED", "sim_s": 71.58, "step": "halted"}
+[mission_controller.py-5] [INFO] [1796571859.355617196] [hotel_mission]: {"event": "recovery_required", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RECOVERY_REQUIRED", "pose_error": [0.2393285612103072, 0.5213575875603919], "reason": "Nav2 goal ended with status 6", "sim_s": 71.58, "step": "halted", "target": "dock"}

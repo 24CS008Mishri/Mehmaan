@@ -1,0 +1,6 @@
+{"event": "recovery_required", "mission_id": "d9b18aef9f854012b9e8ff30aeaa9946", "phase": "RECOVERY_REQUIRED", "pose_error": [0.2393285612103072, 0.5213575875603919], "reason": "Nav2 goal ended with status 6", "sim_s": 71.58, "step": "halted", "target": "dock"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d9b18aef9f854012b9e8ff30aeaa9946', phase='RECOVERY_REQUIRED', message='halted (ready)')
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d9b18aef9f854012b9e8ff30aeaa9946', phase='RECOVERY_REQUIRED', message='halted (ready)')
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d9b18aef9f854012b9e8ff30aeaa9946', phase='RECOVERY_REQUIRED', message='halted (ready)')
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='d9b18aef9f854012b9e8ff30aeaa9946', phase='RECOVERY_REQUIRED', message='halted (ready)')
+{"event": "initialized", "localization": "lidar_to_occupancy_grid", "mission_id": "", "phase": "DOCKED", "sim_s": 0.0, "step": "idle"}

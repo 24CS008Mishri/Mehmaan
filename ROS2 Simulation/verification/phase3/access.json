@@ -1,0 +1,86 @@
+[
+  {
+    "request": "guest",
+    "session": "unrelated",
+    "status": 200,
+    "response": {
+      "actor": "[omitted]",
+      "role": "guest",
+      "link": "busy",
+      "order": null,
+      "robot": null
+    }
+  },
+  {
+    "request": "guest?order=<other-session-order>",
+    "session": "unrelated",
+    "status": 200,
+    "response": {
+      "actor": "[omitted]",
+      "role": "guest",
+      "link": "busy",
+      "order": null,
+      "robot": null
+    }
+  },
+  {
+    "request": "staff",
+    "session": "unrelated",
+    "status": 200,
+    "response": {
+      "actor": "[omitted]",
+      "role": "staff",
+      "link": "busy",
+      "order": null,
+      "robot": null
+    }
+  },
+  {
+    "request": "staff?order=<other-session-order>",
+    "session": "unrelated",
+    "status": 200,
+    "response": {
+      "actor": "[omitted]",
+      "role": "staff",
+      "link": "busy",
+      "order": null,
+      "robot": null
+    }
+  },
+  {
+    "request": "guest",
+    "session": "owner",
+    "status": 200,
+    "response": {
+      "actor": "[omitted]",
+      "role": "guest",
+      "link": "ready",
+      "order": {
+        "id": "9247a64f-b9fe-46f4-b2e9-ae5f95d46e03",
+        "items": "2 × Water bottle",
+        "stage": "collection",
+        "mission": "84c6ec70e0b346549ec5cce52bd40083"
+      },
+      "robot": {
+        "sequence": 598,
+        "time": 182.63600000000002,
+        "pose": [
+          5.406541234715547,
+          4.092339079438109,
+          -0.033082847312171704
+        ],
+        "lid": 1.242912990737257,
+        "robotId": "robot_1",
+        "ageMs": 194
+      }
+    }
+  },
+  {
+    "request": "staff",
+    "session": "owner acting as guest",
+    "code": 403,
+    "data": {
+      "error": "Simulation unavailable for this session."
+    }
+  }
+]

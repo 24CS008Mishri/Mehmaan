@@ -1,10 +1,10 @@
 'use client';
 
+import { hasDeliveryRoute } from '../ROS2 Simulation/phase4b/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatINR, outstanding, stayCharges } from '../lib/billing';
-import { hasRobotRoute } from '../lib/order-details';
 import { guestInviteCode, guestInviteLink } from '../lib/pal/guest-links';
 import { useStore } from '../lib/store';
 import { useGuestInviteHash } from './useGuestInviteHash';
@@ -264,7 +264,7 @@ export function Rooms() {
         const awaitingChoice = charges.some(({ status }) => status === 'choice');
         return <tr key={stay.room}>
         <td>{stay.room}</td><td><span className={`tag ${stay.checkedOutAt ? 'tag-neutral' : 'tag-accent'}`}>{stay.checkedOutAt ? 'Vacant' : 'Occupied'}</span></td>
-        <td>{hasRobotRoute(stay.room) ? 'Configured' : 'Route needed'}</td>
+        <td>{state.hotelSimulation && hasDeliveryRoute(stay.room) ? 'Configured' : 'Route needed'}</td>
         <td>{stay.checkedOutAt ? '—' : <>
           <Link className="folio-link" href={`?tab=accounting&ledgerRoom=${encodeURIComponent(stay.room)}`}
             aria-label={`Open room ${stay.room} account`}>{formatINR(outstanding(charges))}</Link>

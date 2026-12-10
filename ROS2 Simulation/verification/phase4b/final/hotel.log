@@ -1,0 +1,15 @@
+PASS three separate paid stays; idle robot available
+PASS Reception orders and Fleet screenshot
+PASS idle Fleet with queued order; unsupported upper-floor dispatch rejected
+ASSIGN 108 c2d6bd75-4e85-4931-b203-85bb0d66b202
+HANDOFF 108 c2d6bd75-4e85-4931-b203-85bb0d66b202 5f931f31823b4422b5b874a7c6d0811c [ 14.2835, 7.1515, 1.6291, 1.2429 ]
+PASS authenticated mission 108 c2d6bd75-4e85-4931-b203-85bb0d66b202 5f931f31823b4422b5b874a7c6d0811c other worker denied assignment and load; other stay denied read and collection
+ASSIGN 102 d7b1ac1b-6d24-47b5-9512-786ed1cceb8f
+HANDOFF 102 d7b1ac1b-6d24-47b5-9512-786ed1cceb8f f630f1f585804074a93b22b8bb21cbf3 [ 5.4024, 4.0927, -0.034, 1.2429 ]
+PASS authenticated mission 102 d7b1ac1b-6d24-47b5-9512-786ed1cceb8f f630f1f585804074a93b22b8bb21cbf3 other worker denied assignment and load; other stay denied read and collection
+PASS verified dock after both deliveries [ -0.8250009335342874, -0.382615201443091, 3.095211234171838 ]
+PASS order, stay, charge and stock audit [
+  'c2d6bd75-4e85-4931-b203-85bb0d66b202',
+  'd7b1ac1b-6d24-47b5-9512-786ed1cceb8f',
+  '6b09a163-cb0c-4a7f-b708-b39e611e0d4e'
+]

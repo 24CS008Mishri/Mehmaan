@@ -1,22 +1,23 @@
 'use client';
+import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
 
+import DeliveryDesk from '../ROS2 Simulation/phase2/DeliveryDesk';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { orderPhase, orderStatus, StoreProvider, useStore, type Order } from '../lib/store';
+import { dispatchStatus } from '../lib/worker-requests';
 import { guestOrders, guestOrderStatus } from '../lib/guest-tracking';
 import { belongsToStay, chargeForOrder, currentStay, type BillLine } from '../lib/billing';
 import { assistantName } from '../lib/pal/contracts';
-import { displayOrderItems, robotRoster } from '../lib/order-details';
+import { displayOrderItems } from '../lib/order-details';
 import { inventoryFor, lineTotal, orderLines } from '../lib/inventory';
-import { FleetOverview, FleetSimulations, OrderQueue, RobotFleet } from './DeliveryOperations';
-import GuestDeliveryTracker from './GuestDeliveryTracker';
+import GroundFloorPreview from '../ROS2 Simulation/phase3/GroundFloorPreview';
 import { CashConfirmations, ChargeStatus, Checkout, OrderPayment, RoomBill } from './RoomBilling';
 import Accounting from './Accounting';
 import InventoryOperations from './InventoryOperations';
 import GuestMenu, { OrderReview } from './GuestMenu';
 import Pal from './Pal';
-import { useFleet } from './useFleet';
 import { GuestInviteSignIn, Rooms, SignOut, StaySignIn } from './StayAccess';
 import { useGuestInviteHash } from './useGuestInviteHash';
 import WorkerDashboard from './WorkerDashboard';
@@ -64,22 +65,14 @@ function Desk({ hotel }: { hotel: boolean }) {
 }
 
 function FleetDesk({ hotel }: { hotel: boolean }) {
-  const { actor, localDemo, storageIssue } = useStore();
-  const [started, setStarted] = useState(!hotel && actor?.role === 'staff');
-  if (!hotel && !started && actor?.role === 'staff') setStarted(true);
-  const fleet = useFleet(started || actor?.role === 'worker');
-  if (actor?.role === 'worker') return <>
-    <FleetSimulations key={`fleet:${actor.id}`} fleet={fleet} />
-    <WorkerDashboard key={`dashboard:${actor.id}`} workerId={actor.workerId} fleet={fleet} />
-  </>;
-  return <>
-    {started && localDemo && <FleetSimulations fleet={fleet} />}
-    {actor ? <Dashboard key={actor.id} fleet={fleet} hotel={hotel} /> : hotel && !storageIssue ? <StaySignIn /> : <DeskLoading issue={storageIssue} />}
-  </>;
+  const { actor, storageIssue } = useStore();
+  if (actor?.role === 'worker') return <WorkerDashboard key={actor.id} workerId={actor.workerId} />;
+  if (actor) return <Dashboard key={actor.id} hotel={hotel} />;
+  return hotel && !storageIssue ? <StaySignIn /> : <DeskLoading issue={storageIssue} />;
 }
 
-function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel: boolean }) {
-  const { state, dispatch: apply, getState, hydrated, storageIssue, actor, switchRole } = useStore();
+function Dashboard({ hotel }: { hotel: boolean }) {
+  const { state, dispatch: apply, getState, hydrated, storageIssue, actor, switchRole, workerRequests, robotStatuses } = useStore();
   const search = useSearchParams();
   const staff = actor?.role === 'staff';
   const view: View = staff ? 'Staff' : 'Guest';
@@ -146,7 +139,7 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
     });
   }
   const navCounts: Partial<Record<Tab, number>> = {
-    fleet: robotRoster.length, queue: state.orders.filter(({ id, phase }) =>
+    queue: state.orders.filter(({ id, phase }) =>
       orderPhase(phase) === 'QUEUED' && chargeForOrder(state.billing, id)?.status !== 'choice').length,
     cash: Object.values(state.billing?.attempts ?? {}).filter(({ method, status }) => method === 'cash' && status === 'pending').length,
     orders: state.orders.length, escalations: state.escalations.filter(({ status }) => status !== 'Resolved').length,
@@ -157,7 +150,8 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
     : !staff && tab === 'orders' ? 'My orders'
     : !staff && tab === 'fleet' ? 'My Fleet' : navigationItems.find(({ id }) => id === tab)?.label;
   const stockOrder = staff && tab === 'orders' ? search.get('stockOrder') : null;
-  const visibleOrders = staff ? state.orders.filter(({ id }) => !stockOrder || id === stockOrder).reverse() :
+  const showQueue = staff && !hotel && !state.simulation && tab === 'queue';
+  const visibleOrders = showQueue ? state.orders.filter(o => orderPhase(o.phase) === 'QUEUED') : staff ? state.orders.filter(({ id }) => !stockOrder || id === stockOrder).reverse() :
     guestOrders(state.orders, room, state.billing);
   const paymentOrder = !staff && state.orders.find((order) =>
     order.id === search.get('payment') && belongsToStay(state.billing, order, room));
@@ -189,6 +183,7 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
               {staff && navCounts[id] !== undefined && <span className="ops-nav-count">{navCounts[id]}</span>}
               </Link>;
             })}
+            <Link href={state.simulation || state.hotelSimulation ? `/simulation/${staff ? 'staff' : 'guest'}` : '/simulation/preview'} prefetch={false}>Simulation</Link>
           </nav>
         </aside>}
 
@@ -220,7 +215,7 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
           {!staff && tab === 'menu' && <GuestMenu room={room} onReview={reviewMenuOrder} />}
           {tab === 'voice' && <Pal onNavigate={openReceipt} onLiveChange={updateLiveCall} paymentCard={voiceCall ? paymentPanel : undefined}
             onPayment={(payment) => { setVoicePayment(payment); setGuestContext('payment', payment.orderId); }} />}
-          {staff && !hotel && tab === 'queue' && <OrderQueue fleet={fleet} />}
+          {(state.simulation || state.hotelSimulation && !staff) && (tab === 'queue' || tab === 'fleet') && <DeliveryDesk />}
           {staff && hotel && tab === 'rooms' && <Rooms />}
           {staff && tab === 'cash' && hydrated && <CashConfirmations />}
           {staff && tab === 'accounting' && hydrated && <Accounting initialRoom={search.get('ledgerRoom') ?? ''} />}
@@ -229,22 +224,21 @@ function Dashboard({ fleet, hotel }: { fleet: ReturnType<typeof useFleet>; hotel
           {!staff && hydrated && room && tab === 'checkout' && <Checkout room={room}
             onChoice={(id) => goGuest('orders', id)} onBill={() => goGuest('bill')} />}
           {!voiceCall && paymentPanel}
-          {tab === 'fleet' && (staff ? (hotel ? <FleetOverview showSimulator /> : <RobotFleet fleet={fleet} />) :
-            <GuestDeliveryTracker fleet={fleet} room={room} orderId={search.get('order')}
-              onOrderChange={(value) => setGuestContext('order', value)} />)}
-
-          {tab === 'orders' && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
+          {tab === 'fleet' && <GroundFloorPreview />}
+          {(tab === 'orders' || showQueue) && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
             {stockOrder && <div className="ops-toolbar"><button type="button" className="btn btn-secondary"
               onClick={() => window.history.replaceState(null, '', tabHref('orders', 'Staff'))}>Show all orders</button></div>}
             {visibleOrders.length ? <table className="table">
               <thead><tr><th>Room</th><th>Items</th><th>Phase</th><th>ETA</th><th>Payment</th></tr></thead>
               <tbody>{visibleOrders.map((row) => {
                 const charge = chargeForOrder(state.billing, row.id);
+                const deliveryRequest = staff && hotel ? workerRequests.find(r => r.type === 'order' && r.id === row.id) : undefined;
                 return <tr key={row.id}>
                 <td>{row.room}<br /><small className="ops-order-id text-muted">{row.id}</small></td>
                 <td>{displayOrderItems(row)}</td><td>
                   <span className="tag tag-accent">{charge?.status === 'choice' ? 'Awaiting payment choice' :
-                    staff ? orderStatus(row) : guestOrderStatus(row, state.billing)}</span>
+                    staff ? (deliveryRequest?.type === 'order' && orderPhase(row.phase) === 'QUEUED' ?
+                      dispatchStatus(deliveryRequest, robotStatuses.find(r => r.id === robotForRoom(deliveryRequest.room))) : orderStatus(row)) : guestOrderStatus(row, state.billing)}</span>
                 </td><td>{row.eta}</td><td>
                   {charge ? <ChargeStatus charge={charge} billing={state.billing} /> :
                     <span>{row.total === 0 && row.stayId ? 'Complimentary' : 'Historical order'}</span>}

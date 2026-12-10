@@ -202,7 +202,8 @@ function languageOf(original: string, text: string): ParsedRequest['language'] {
   return /[a-z]/u.test(text) ? 'english' : 'unknown';
 }
 
-export function interpretUtterance(text: string, catalog: readonly CatalogName[] = defaultCatalog): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
+export function interpretUtterance(text: string, catalog: readonly CatalogName[] = defaultCatalog,
+  roomsInUse: readonly string[] = availableRooms): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
   const normalized = normalize(text);
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
@@ -237,7 +238,7 @@ export function interpretUtterance(text: string, catalog: readonly CatalogName[]
     index = match.end - 1;
   }
   const requestedRoom = (intent === 'change_room' ? rooms[rooms.length - 1] : rooms[0])?.value;
-  const room = availableRooms.find((available) => available === requestedRoom) ?? '';
+  const room = roomsInUse.find((available) => available === requestedRoom) ?? '';
 
   const aliases = itemAliases(catalog);
   const aliasSizes = [...new Set(aliases.map(({ size }) => size))].sort((a, b) => b - a);

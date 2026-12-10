@@ -1,14 +1,14 @@
 'use client';
+import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useStore } from '../lib/store';
-import { workerRequestNeedsAttention, type WorkerRequest, type WorkerUpdate } from '../lib/worker-requests';
+import { dispatchStatus, workerRequestNeedsAttention, type WorkerRequest, type WorkerUpdate } from '../lib/worker-requests';
+import GroundFloorPreview from '../ROS2 Simulation/phase3/GroundFloorPreview';
 import { resolutionNoteLimit, serviceCompletionError, serviceWorkOutstanding, type ServiceCompletion } from '../lib/service-resolution';
-import { FleetOverview } from './DeliveryOperations';
 import Pal from './Pal';
 import { SignOut } from './StayAccess';
-import type { useFleet } from './useFleet';
 import { WorkerDeliveryControls, WorkerDeliveryRecovery } from './WorkerDeliveryControls';
 
 const tabs = { voice: 'Assistant', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries', completed: 'Completed' } as const;
@@ -53,8 +53,8 @@ function ServiceResolution({ id, busy, onComplete }: { id: string; busy: boolean
   </form>;
 }
 
-export default function WorkerDashboard({ workerId, fleet }: { workerId: string; fleet: ReturnType<typeof useFleet> }) {
-  const { workerRequests, request, storageIssue } = useStore();
+export default function WorkerDashboard({ workerId }: { workerId: string }) {
+  const { workerRequests, request, storageIssue, robotStatuses } = useStore();
   const [tab, setTab] = useState<keyof typeof tabs>('queue');
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [focusedRequest, setFocusedRequest] = useState<string>();
@@ -127,10 +127,7 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
         {(issue || storageIssue) && <p role="alert">{issue || storageIssue}</p>}
         {tab === 'voice' ? <Pal onNavigate={(destination, options) => navigate(destination, options?.reference)} /> :
           tab === 'fleet' ? <div className="ops-delivery-sections">
-          <FleetOverview />
-          {Object.entries(fleet.robots).map(([id, runtime]) => runtime.error && <div className="ops-delivery-actions" key={id}>
-            <span>{runtime.error}</span><button type="button" className="btn btn-secondary" onClick={() => fleet.reset(id)}>Retry simulator</button>
-          </div>)}
+          <GroundFloorPreview />
           {interrupted.length > 0 && <section className="ops-delivery-sections" aria-label="Interrupted deliveries">
             <h2 className="card-title">Needs attention</h2>
             {interrupted.map((order) => order.type === 'order' && <WorkerDeliveryRecovery key={order.id} order={order} />)}
@@ -153,7 +150,7 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void update(row.issue ? 'clear-issue' : 'report-missing', row)}>
                   {row.issue ? 'Clear missing items' : 'Report missing items'}
                 </button>}
-              <WorkerDeliveryControls order={row} fleet={fleet} />
+              <WorkerDeliveryControls order={row} />
             </>}
             {row.status === 'Claimed' && <>
               {row.type === 'service' && <ServiceResolution id={row.id} busy={busy} onComplete={(completion) => void update('complete', row, completion)} />}
@@ -193,7 +190,7 @@ export default function WorkerDashboard({ workerId, fleet }: { workerId: string;
                 <small className="ops-order-id text-muted ops-record-meta">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></td>
               {tab === 'queue' && <td>{timeWaiting(row.createdAt, now)}</td>}
               <td><span className={`tag ${workerRequestNeedsAttention(row) && row.status !== 'Completed' ? 'tag-accent-2' :
-                row.status === 'Claimed' || row.status === 'In progress' ? 'tag-accent' : 'tag-neutral'}`}>{row.status}</span></td>
+                row.status === 'Claimed' || row.status === 'In progress' ? 'tag-accent' : 'tag-neutral'}`}>{row.type === 'order' ? dispatchStatus(row, robotStatuses.find(r => r.id === robotForRoom(row.room))) : row.status}</span></td>
               <td>{row.claimedBy === workerId ? 'You' : row.claimedBy ?? '—'}</td>
               {tab === 'queue' && <td>{row.status === 'Waiting' ? <button type="button" className="btn btn-secondary" disabled={busy}
                 onClick={() => void update('claim', row)}>Claim request</button> : row.claimedBy === workerId &&

@@ -1,0 +1,47 @@
+PASS Nav2 round-trip plan 201
+PASS Nav2 round-trip plan 202
+PASS Nav2 round-trip plan 203
+PASS Nav2 round-trip plan 204
+PASS Nav2 round-trip plan 205
+PASS Nav2 round-trip plan 206
+PASS Nav2 round-trip plan 207
+PASS Nav2 round-trip plan 208
+GROUND_TRUTH 6826538f419248fdb511481a7017c39b loading position_error_m=0.063800 heading_error_rad=0.000001
+GROUND_TRUTH 6826538f419248fdb511481a7017c39b room208 position_error_m=0.065950 heading_error_rad=0.014804
+GROUND_TRUTH 6826538f419248fdb511481a7017c39b dock position_error_m=0.020995 heading_error_rad=0.059987
+PASS physical mission 208 6826538f419248fdb511481a7017c39b
+PASS Nav2 round-trip plan 301
+PASS Nav2 round-trip plan 302
+PASS Nav2 round-trip plan 303
+PASS Nav2 round-trip plan 304
+PASS Nav2 round-trip plan 305
+PASS Nav2 round-trip plan 306
+PASS Nav2 round-trip plan 307
+PASS Nav2 round-trip plan 308
+GROUND_TRUTH 9dfcbe722a0141559fb11bcf7d1765ff loading position_error_m=0.059240 heading_error_rad=0.000001
+GROUND_TRUTH 9dfcbe722a0141559fb11bcf7d1765ff room308 position_error_m=0.062818 heading_error_rad=0.004556
+GROUND_TRUTH 9dfcbe722a0141559fb11bcf7d1765ff dock position_error_m=0.019880 heading_error_rad=0.069447
+PASS physical mission 308 9dfcbe722a0141559fb11bcf7d1765ff
+PASS Nav2 round-trip plan 101
+PASS Nav2 round-trip plan 102
+PASS Nav2 round-trip plan 103
+PASS Nav2 round-trip plan 104
+PASS Nav2 round-trip plan 105
+PASS Nav2 round-trip plan 106
+PASS Nav2 round-trip plan 107
+PASS Nav2 round-trip plan 108
+GROUND_TRUTH 5f9f8e57c1ba40d78f5c96c54dd486f9 loading position_error_m=0.060751 heading_error_rad=0.024597
+GROUND_TRUTH 5f9f8e57c1ba40d78f5c96c54dd486f9 room108 position_error_m=0.060700 heading_error_rad=0.045454
+GROUND_TRUTH 5f9f8e57c1ba40d78f5c96c54dd486f9 dock position_error_m=0.061836 heading_error_rad=0.035323
+PASS physical mission 108 5f9f8e57c1ba40d78f5c96c54dd486f9
+PASS automatic assignment, gated loading, collection, docking 301 robot_3 ee4b970b2422403a87052cc620c0a2d0
+PASS automatic assignment, gated loading, collection, docking 201 robot_2 8a02e0d87e07408ea645cc5b6c3531dc
+PASS automatic assignment, gated loading, collection, docking 101 robot_1 3d46bcd0651d42a69dc8ef630ec2d06a
+PASS three Fleet cutaways, fresh LiDAR, correct charge and stock movements
+Moving before scan interruption (0.22830064540249276, -0.56)
+PASS stale scan hold 34 zero twists 41 stationary odometry samples
+HOLD during encounter wall_s 2.032
+ENCOUNTER crossing 6b40f273fb9f407b96f3bed88b00ab01 hit_count 2011 clearance_lower_bound 0.3672829339942003 robot_contacts 0 contact_messages 26238 path_y_range (6.259892346940324, 7.31265179976514)
+GROUND_TRUTH 6b40f273fb9f407b96f3bed88b00ab01 room308 position_error_m=0.062283 heading_error_rad=0.002144
+GROUND_TRUTH 6b40f273fb9f407b96f3bed88b00ab01 dock position_error_m=0.022622 heading_error_rad=0.028490
+CONTACTS messages 113121 floor 113121 actor 0

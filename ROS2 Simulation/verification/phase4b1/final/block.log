@@ -1,0 +1,57 @@
+{"destination": "108", "event": "mission_complete", "mission_id": "ac06528a887c457a83b4d003a7ca78ec", "phase": "DOCKED", "sim_s": 438.152, "step": "idle", "target": "dock"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='ac06528a887c457a83b4d003a7ca78ec', phase='DOCKED', message='idle (ready)')
+SERVICE start/108 
+{"destination": "108", "event": "mission_started", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "room": "108", "sim_s": 442.468, "step": "idle"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "sim_s": 442.468, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='3721e6ede00a42328d04ff13a9c95fa9', phase='DOCKED', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "sim_s": 442.5, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": -0.021369666388921578, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "sim_s": 442.5, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "nav2_result", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "sim_s": 450.544, "status": 4, "step": "navigating", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "sim_s": 450.544, "step": "settling"}
+{"destination": "108", "event": "pose_verified", "heading_error_rad": 0.0085, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "DOCKED", "position_error_m": 0.05793, "sim_s": 451.1, "step": "settling", "target": "loading"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "WAITING_FOR_LOAD", "sim_s": 451.1, "step": "opening"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "WAITING_FOR_LOAD", "sim_s": 451.4, "step": "waiting"}
+{"destination": "108", "event": "bin_open", "lid_rad": 1.2143274379678497, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "WAITING_FOR_LOAD", "sim_s": 451.4, "step": "waiting", "target": "loading"}
+SERVICE load 3721e6ede00a42328d04ff13a9c95fa9
+{"destination": "108", "event": "load_confirmed", "lid_rad": 1.216142352711541, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "WAITING_FOR_LOAD", "sim_s": 451.4, "step": "waiting"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 451.4, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='3721e6ede00a42328d04ff13a9c95fa9', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 451.652, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": 0.036888846341061376, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 451.652, "step": "navigating", "target": "room108"}
+$ ign service -s /world/hotel_ground/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 4500 --req sdf: "<sdf version=\"1.8\"><model name=\"gallery_visitor\"><static>true</static><pose>8.0 6.8 0 0 0 0</pose><link name=\"body\"><visual name=\"cases\"><pose>0 0 .49 0 0 0</pose><geometry><box><size>.64 1.76 .90</size></box></geometry><material><ambient>.17 .37 .39 1</ambient><diffuse>.17 .37 .39 1</diffuse></material></visual><visual name=\"wheel_-0.22_-0.8\"><pose>-0.22 -0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_-0.22_0.8\"><pose>-0.22 0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_0.22_-0.8\"><pose>0.22 -0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"wheel_0.22_0.8\"><pose>0.22 0.8 .075 0 0 0</pose><geometry><sphere><radius>.075</radius></sphere></geometry><material><ambient>.12 .13 .13 1</ambient><diffuse>.12 .13 .13 1</diffuse></material></visual><visual name=\"handle\"><pose>.28 0 1.0 0 0 0</pose><geometry><box><size>.06 .5 .35</size></box></geometry><material><ambient>.6 .5 .32 1</ambient><diffuse>.6 .5 .32 1</diffuse></material></visual><collision name=\"solid\"><pose>0 0 .49 0 0 0</pose><geometry><box><size>.64 1.76 .90</size></box></geometry></collision></link></model></sdf>"
+data: true
+{"destination": "108", "event": "nav2_result", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 517.144, "status": 6, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "RECOVERY_REQUIRED", "sim_s": 517.144, "step": "halted"}
+{"destination": "108", "event": "recovery_required", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "RECOVERY_REQUIRED", "pose_error": [9.08350886389254, 1.614556374113786], "reason": "Nav2 goal ended with status 6", "sim_s": 517.144, "step": "halted", "target": "room108"}
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [5.246010 6.509680 -0.000000]
+    [0.000000 -0.000000 -0.044752]
+$ ign model -m delivery_robot --pose
+Requesting state for world [hotel_ground]...
+
+Model: [606]
+  - Name: delivery_robot
+  - Pose [ XYZ (m) ] [ RPY (rad) ]:
+    [5.246010 6.509680 -0.000000]
+    [0.000000 -0.000000 -0.044752]
+HOLD duration_wall_s=1.0 position_drift_m=0.000000 yaw_drift_rad=0.000000
+$ ign service -s /world/hotel_ground/remove --reqtype ignition.msgs.Entity --reptype ignition.msgs.Boolean --timeout 4500 --req name:"gallery_visitor" type:MODEL
+data: true
+HOLD during encounter wall_s 44.751
+ENCOUNTER block 3721e6ede00a42328d04ff13a9c95fa9 hit_count 43463 clearance_lower_bound 2.1894001382621733 robot_contacts 0 contact_messages 59239 path_y_range (6.450060392197145, 6.757761669651153)
+SERVICE retry 3721e6ede00a42328d04ff13a9c95fa9
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 522.66, "step": "closing"}
+RESPONSE mehmaan_hotel.srv.Mission_Response(accepted=True, mission_id='3721e6ede00a42328d04ff13a9c95fa9', phase='NAVIGATING_TO_ROOM', message='closing')
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 522.704, "step": "navigating"}
+{"destination": "108", "event": "lid_closed", "lid_rad": -0.021369666388882973, "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "NAVIGATING_TO_ROOM", "sim_s": 522.704, "step": "navigating", "target": "room108"}
+{"destination": "108", "event": "transition", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "RECOVERY_REQUIRED", "sim_s": 522.728, "step": "halted"}
+{"destination": "108", "event": "recovery_required", "mission_id": "3721e6ede00a42328d04ff13a9c95fa9", "phase": "RECOVERY_REQUIRED", "pose_error": [9.08350886389254, 1.614556374113786], "reason": "Nav2 rejected the goal", "sim_s": 522.728, "step": "halted", "target": "room108"}
+Traceback (most recent call last):
+  File "/home/jenil/Mhemaan/ROS2 Simulation/phase4b1/scenarios.py", line 222, in <module>
+    assert outcome['event']=='bin_open',outcome
+AssertionError: {'destination': '108', 'event': 'recovery_required', 'mission_id': '3721e6ede00a42328d04ff13a9c95fa9', 'phase': 'RECOVERY_REQUIRED', 'pose_error': [9.08350886389254, 1.614556374113786], 'reason': 'Nav2 rejected the goal', 'sim_s': 522.728, 'step': 'halted', 'target': 'room108'}
