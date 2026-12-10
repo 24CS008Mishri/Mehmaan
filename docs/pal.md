@@ -1,5 +1,31 @@
 # Mehmaan PALs
 
+## Rooms 104 and 106 Marathi baseline
+
+The two authenticated guest sessions submitted their drafts concurrently. Room 104 received a ₹160 quote for two coffees with the sandwiches omitted. Room 106 was asked what it wanted to order. Both compound confirmations returned a ₹0 balance and neither created an order. Room 104's later standalone confirmation placed the incomplete ₹160 coffee order with payment choice pending. Room 106's read-back and MAYA's ground-floor queue question returned generic help. The guest's cross-room bill and redirect requests were rejected.
+
+An independent fixture placed the intended ₹460 and ₹250 orders using typed English setup turns. It verified worker claim ownership, separate Marathi packing lists, cross-stay handoff rejection, and two sequential Robot 1 missions through bridge test telemetry. The ledger showed ₹710 in refreshment charges, with both delivery records completed and the floor reservation released.
+
+The post-fix regression runs the original prompts with independent Marathi sessions and one Tea/Chai clarification. A partial order retains recognized lines and unresolved text without an actionable quote. Completing the missing item or explicitly dropping it produces a fresh preview. Robot 1 prioritizes the oldest eligible order by stored creation time. Equal timestamps retain the order in which the records were committed. The reverse-order race test uses Room 106 as the first committed order to check that room number does not affect priority.
+
+## Room 305 historical Gujarati baseline
+
+The original typed run assumed one Tea and one water bottle for ₹90. The breakfast question returned menu prices. The explicit two-tea and two-large-bottle request returned “I recognized part of that order.” The availability and substitution turns repeated the original confirmation reminder. Recap still returned ₹90 and the compound confirmation returned the ₹3,500 balance. The database had zero orders and zero 1-litre bottles. MAYA returned generic help for the stock, restocking and room-order queries, followed by a request to identify what to confirm.
+
+In the independent baseline, Robot 3 remained docked at 19% and 24% and accepted one assignment at 30% with test telemetry. Worker Assistant returned the open-request count for packing, then reported the battery gate in English. VAANI offered generic help during the delay, asked what the guest wanted to order when asked how to collect, and returned only the ₹3,720 balance when asked what had been added.
+
+The strict post-fix Room 305 test uses the original Gujarati prompts and one Gujarati clarification for the actual Tea and Chai catalog ambiguity. It verifies the ₹220 order and charge, the 20-unit receipt against the 1-litre SKU, worker ownership, Robot 3 loading and handoff, and the ₹3,720 balance.
+
+## Room 203 regression baseline
+
+The original typed run reached a ₹310 draft and reduced it to ₹230. Asking to add two small water bottles returned “Which item in the quote should I change?” The check about the second coffee got an open-quote reminder. “Okay, confirm this order” returned the stored clarification. The database contained zero orders and only the ₹3,500 room charge.
+
+An independent baseline stay exposed additional gaps. The refreshments question returned generic help, “Has the robot started coming?” missed the unpaid order, “Just charge everything to my room” found no matching order, and MAYA redirected the dispatch question to Orders. MAYA recognized “outstanding balance” but missed “outstanding bill.” During injected controller wait telemetry, VAANI only reported that the order was on its way.
+
+`npx vitest run lib/pal/scenario-203.test.ts` now asserts the original conversation through the ₹270 order, payment gate, room billing, and Robot 2 handoff on one authenticated stay. Bridge ticks verify mission state transitions and distinguish a current controller-reported path hold from a retained LiDAR reaction. Live Gazebo, Nav2 collision avoidance, microphone recognition, and speech playback require separate verification.
+
+The post-fix robustness audit also checks that an out-of-order arrival cannot open handoff, stale scans cannot imply a current obstacle, expired telemetry cannot support a live movement claim, and docking clears the Robot 2 reservation in SQLite. A separate Room 202 stay uses a new catalog item to check stock limits and revision quantities. The browser runner accepts an optional `--verify-webgl` flag to check Fleet's canvas and WebGL drawing buffer independently of live navigation.
+
 Both roles submit the same turn contract to `POST /api/pal`. The transaction loads the authenticated actor, the current hotel state, and that session’s pending instruction. It either reads, asks for details, proposes a change, or commits an explicitly confirmed proposal. The response contains the exact reply to speak and any action receipts. Dashboard buttons call the same endpoint with the manual action contract and use the same authorization and reducer.
 
 ## Run the free demo
@@ -12,7 +38,7 @@ $env:PAL_MODE = 'demo'
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 1002. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
+Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 102. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
 
 Each browser starts with its own server-side sample hotel. The session cookie preserves orders, inventory and the ledger across refreshes. Guest and Staff share that hotel in the same browser. A separate browser profile starts with fresh sample data.
 
@@ -42,9 +68,9 @@ Give the generated password to the worker. Set `PAL_WORKER_ACCOUNTS` to a JSON o
 
 For live Room 102 deliveries, start the local hotel with `npm run dev:hotel`. Claim the order, choose **Assign food robot**, open the live view and confirm loading. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order.
 
-Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. Other rooms can receive bookings and orders while their robot routes are under development.
+Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. In the live hotel, Reception can check guests into rooms listed by connected ROS 2 controllers.
 
-Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 1002?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
+Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 102?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
 
 ## Verification
 
@@ -118,6 +144,16 @@ Mehmaan uses [Tavus Echo Mode](https://docs.tavus.io/sections/conversational-vid
 
 ## Guest instructions and evaluation
 
+### Room 102 Hindi regression
+
+Run `node tooling/verify-worker-flow.mjs --family-hindi` against a production build. The browser selects Hindi for all three assistants and types the conversational turns. It uses a disposable hotel database, automatic Robot 1 dispatch through the test ROS bridge, and simulated settlement. The browser stops if conversational confirmation requires a dashboard workaround. The worker and guest still use the physical handoff controls.
+
+The pre-fix run quoted ₹165 after selecting the ₹25 Chai SKU, displayed a generic pending prompt for the quote recap and order confirmation, read ₹2,450 when asked to post the order, and changed the AC symptom to the shorter second message. The arrival question was treated as a menu inquiry. MAYA returned its generic help for both Hindi room questions, the Worker Assistant returned its generic help for packing, and VAANI showed only the ₹2,660 balance for the full-bill question. The earlier run reached checkout after English and dashboard recovery. Those recoveries do not count as passing the Hindi test.
+
+The post-fix robustness audit reran the Hindi and English browser journeys on the existing build. The Hindi run required no English recovery. It asserted the original order lines and unit prices, a single room charge, the original maintenance description and separate resolution note, the same Robot 1 mission through loading and docking, one settlement covering both ledger entries, and a closed stay. No live Gazebo, microphone, playback or WebGL verification was performed for this audit.
+
+Independent API fixtures reproduced two remaining defects. A polite Hindi cancellation left the draft pending, and repeating a room-charge instruction could select a different unpaid order introduced by another session. The source regressions now cover both cases, including retaining a pending maintenance action when only the order is cancelled. The browser build was kept intact, so these two changes are verified through source-level tests rather than through the browser build.
+
 Accept requests for the signed-in stay. Use the live menu for quantities and prices and the property guide for hotel information. Offer available items when a selection is unavailable. Quote before creating or amending an order. Report the committed order or complaint reference separately. Use the payment screen for immediate simulated online payment. Redirect unrelated questions to hotel services.
 
 | Manual workflow | PAL example | Verification |
@@ -128,19 +164,19 @@ Accept requests for the signed-in stay. Use the live menu for quantities and pri
 | Property guide and locale | “चेकआउट का समय क्या है?”, “વાઈફાઈ શું છે?” | Existing localized guide and parser logic |
 | Balance, room charge and cash request | “Add the order to my room bill”, “Pay cash at reception” | API and browser verify cash stays pending until reception receives it |
 | Immediate or folio online payment, checkout | “Pay now”, “Can I check out?”, “Complete checkout” | Payment link uses the existing explicit demo payment sheet |
-| Room privacy | “Show my bill for room 2013” from room 1002 | API and browser reject the request |
+| Room privacy | “Show my bill for room 203” from room 102 | API and browser reject the request |
 
 ## Staff instructions and evaluation
 
 ### Assignment by voice
 
-In **MAYA**, say “Assign first order to the robot one of room 1002.” The prompt asks whether to assign room 1002’s first waiting order to Robot 1. The preview shows the items and exact order reference. Say “Actually, use robot two” to revise the robot while retaining the order, or say “yes” to confirm the current preview. Confirm loading separately in **Order Queue** or **Fleet**.
+In **MAYA**, say “Assign first order to the robot one of room 102.” The prompt asks whether to assign room 102’s first waiting order to Robot 1. The preview shows the items and exact order reference. Say “Actually, use robot two” to revise the robot while retaining the order, or say “yes” to confirm the current preview. Confirm loading separately in **Order Queue** or **Fleet**.
 
 | Manual activity | Example spoken request | Shared operation | Verification |
 | --- | --- | --- | --- |
-| Choose an eligible order and robot | “Give robot two the second waiting order for room one zero zero two.” | Queue eligibility, creation time, and order ID tie-breaker | Endpoint tests include another room’s older order and a payment-blocked order |
+| Choose an eligible order and robot | “Give robot two the second waiting order for room one zero two.” | Queue eligibility, creation time, and order ID tie-breaker | Endpoint tests include another room’s older order and a payment-blocked order |
 | Assign the selected order | “Yes” after reviewing the assignment preview | `ASSIGN_ORDER` | Endpoint replay and stale-order and busy-robot tests |
-| Confirm loading | “Load order for room 1002” after the bin opens | `CONFIRM_LOAD` | Browser smoke checks loading before the guest sees movement |
+| Confirm loading | “Load order for room 102” after the bin opens | `CONFIRM_LOAD` | Browser smoke checks loading before the guest sees movement |
 
 Read the current stock, order or ledger. Confirm every write with the actual quantity or amount first. Require a named item, room, or order when multiple records qualify. Acknowledging loading or cash requires a staff session. Keep replies short. Redirect unrelated questions to hotel operations.
 
@@ -149,9 +185,9 @@ Read the current stock, order or ledger. Confirm every write with the actual qua
 | Create and edit stock entries | “Add burger in stock with price 50 rupees and quantity 50”, “Rename Burger to House Burger”, “Set unit for House Burger to piece” | Create, corrections, missing fields, replay and transport parity tested |
 | Receive, correct, waste and reprice | “Add 20 cups of chai”, “Chai ka stock 20 kar do because I counted the shelf”, “Record two damaged water bottles”, “Set chai price to 35 rupees” | Inventory parser and reducer regressions |
 | Archive, restore, pause, resume, delete | “Archive Burger”, “Restore Burger”, “Pause Burger”, “Delete unused Burger” | Shared reducer enforces revision and unused-item deletion |
-| Queue and Fleet | “Which orders are waiting?”, “Assign order for room 1002 to robot 1”, “Load order for room 1002”, “Release order for room 1002”, “Handover for room 1002” | Browser assignment, PAL loading confirmation and guest tracker |
-| Requests | “Show complaints”, “Resolve request for room 1002” | Shared request records. Provide the ticket ID if the room has several open requests. |
-| Cash and accounting | “Confirm cash received for room 1002”, “What does room 1002 still owe?” | API verifies PAL cash and replay. Browser verifies manual cash and guest ledger. |
+| Queue and Fleet | “Which orders are waiting?”, “Assign order for room 102 to robot 1”, “Load order for room 102”, “Release order for room 102”, “Handover for room 102” | Browser assignment, PAL loading confirmation and guest tracker |
+| Requests | “Show complaints”, “Resolve request for room 102” | Shared request records. Provide the ticket ID if the room has several open requests. |
+| Cash and accounting | “Confirm cash received for room 102”, “What does room 102 still owe?” | API verifies PAL cash and replay. Browser verifies manual cash and guest ledger. |
 | Stay turnover and simulator recovery | Accounting and Fleet buttons | Kept as explicit dashboard controls |
 
-The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 1002 में दो तौलिये भेजिए”, and “રૂમ 1002 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits.
+The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 102 में दो तौलिये भेजिए”, and “રૂમ 102 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits.

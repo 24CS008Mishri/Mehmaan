@@ -129,7 +129,7 @@ async function verifyGuestTransactionContinuity() {
     });
     const page = await ctx.newPage();
     await page.goto(base);
-    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    await page.getByText('Room 102', { exact: true }).first().waitFor();
     await page.evaluate(() => { window.talkAudio.denied = false; window.talkAudio.autoFinish = true; });
     const panel = page.getByRole('region', { name: 'PAL actions' });
     const snapshot = async () => (await (await ctx.request.get(base + '/api/pal')).json()).state;
@@ -190,7 +190,7 @@ async function verifyVoiceFailureRecovery() {
       { contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
     const page = await ctx.newPage();
     await page.goto(base);
-    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    await page.getByText('Room 102', { exact: true }).first().waitFor();
     const panel = page.getByRole('region', { name: 'PAL actions' });
     const type = async (text) => {
       await button(page, 'Type instead').click();
@@ -244,7 +244,7 @@ async function verifyServerRestart() {
     await ctx.route('**/api/tts', (route) => route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
     const page = await ctx.newPage();
     await page.goto(base);
-    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    await page.getByText('Room 102', { exact: true }).first().waitFor();
     const snapshot = async () => (await (await ctx.request.get(base + '/api/pal')).json());
     const initial = await snapshot();
     async function type(text) {
@@ -321,7 +321,7 @@ try {
   await button(page, 'Tap to speak').waitFor();
   assert.equal(await button(page, 'Start video call').isDisabled(), true);
   await button(page, 'Start video call').evaluate((node) => node.click());
-  await page.locator('.talk-top').getByText('Room 1002', { exact: true }).waitFor();
+  await page.locator('.talk-top').getByText('Room 102', { exact: true }).waitFor();
   await button(page, 'Order room service').waitFor();
   assert.equal(await page.locator('.talk-draft').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

@@ -52,7 +52,7 @@ try{
   for(const [i,room] of ['108','206','308'].entries()){
     const guest=await page(),n=i+1;
     const existing=resume?(await read(staff)).state.orders.find(o=>o.room===room):null;
-    if(!resume)await fixture(staff,{op:'add-room',room});
+    await until(async()=>(await read(staff)).state.roomDirectory.rooms.some(stay=>stay.room===room));
     const {code}=await fixture(staff,{op:resume?'guest-invite':'check-in',room,stayId:existing?.stayId,email:'fixture@example.invalid'});
     await fixture(guest,{op:'guest-login',code}); await guest.goto(url+'/?tab=menu');
     if(!resume)await until(async()=>(await read(staff,'/api/simulation/staff?robot=robot_'+n)).standalone==='docked');

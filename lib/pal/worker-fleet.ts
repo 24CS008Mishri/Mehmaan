@@ -1,5 +1,5 @@
 import { hasDeliveryRoute, robots, floorNames } from '../../ROS2 Simulation/phase4b/routes';
-import { dispatchBlock, deliveryAction, hotelEnabled, hotelScope } from '../../ROS2 Simulation/phase2/server';
+import { deliveryMotion, dispatchBlock, deliveryAction, hotelEnabled, hotelScope, queueOverview } from '../../ROS2 Simulation/phase2/server';
 import { fleetStatus, storeReducer, type StoreAction, type StoreState } from '../operations';
 import type { RobotStatus } from './contracts';
 import type { RecordState, Session } from './database';
@@ -14,6 +14,8 @@ export function projectHotelFleet(doc: RecordState) {
     const order = orders.find(o => o.assignment?.robotId === robotId);
     const unavailableReason = dispatchBlock(state, robotId);
     fleet.push({ id: robotId, name: 'Robot ' + robotId.slice(-1) + ' · ' + floorNames[robotId], room: order?.room, available: !unavailableReason, unavailableReason,
+      motion: order?.ros?.stage === 'outbound' ? deliveryMotion(hotelScope, order) : undefined,
+      battery: queueOverview(state, robotId).battery,
       label: order ? (unavailableReason?.startsWith('ROS offline') ? 'Offline · reservation held' :
         order.ros?.stage === 'recovery' ? 'Recovery · reservation held' : fleetStatus(order)) : unavailableReason ?? 'At charging dock' });
   }

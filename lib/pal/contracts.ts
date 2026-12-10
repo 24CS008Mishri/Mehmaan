@@ -44,5 +44,5 @@ const liveStages: Record<LiveStage, string> = {
 };
 export const liveDiagnosticText = ({ stage, status, message }: LiveDiagnostic) =>
   `${liveStages[stage]}${status ? ` (HTTP ${status})` : ''}. ${message}`;
-export type RobotStatus = { id: string; name: string; available: boolean; unavailableReason?: string; label: string; room?: string; progress?: number; scene?: Assignment['scene'] };
+export type RobotStatus = { id: string; name: string; available: boolean; unavailableReason?: string; label: string; room?: string; progress?: number; battery?: number; scene?: Assignment['scene']; motion?: 'waiting-for-path' | 'stationary' | 'unverified' };
 export const noStore = { 'Cache-Control': 'no-store' };

@@ -1,6 +1,5 @@
 'use client';
 
-import { hasDeliveryRoute } from '../ROS2 Simulation/phase4b/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -168,10 +167,12 @@ export function Rooms() {
   const checkoutHeading = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const rooms = Object.values(state.billing?.stays ?? {}).sort((a, b) => a.room.localeCompare(b.room, undefined, { numeric: true }));
+  const { rooms, formerRooms } = state.roomDirectory ?? { rooms: [], formerRooms: [] };
+  const available = new Set(rooms.map(stay => stay.room));
   const vacant = rooms.filter(({ checkedOutAt }) => checkedOutAt).length;
-  const visible = rooms.filter(({ room, checkedOutAt }) => room.includes(search.trim()) &&
-    (filter === 'all' || Boolean(checkedOutAt) === (filter === 'vacant')));
+  const visible = [...rooms, ...formerRooms].filter(({ room, checkedOutAt }) => room.includes(search.trim()) &&
+    (filter === 'all' || Boolean(checkedOutAt) === (filter === 'vacant')))
+    .sort((a, b) => a.room.localeCompare(b.room, undefined, { numeric: true }));
 
   useEffect(() => { if (checkout) checkoutHeading.current?.focus(); }, [checkout]);
   useEffect(() => { if (issuance) emailInput.current?.focus(); }, [issuance]);
@@ -187,7 +188,6 @@ export function Rooms() {
       setIssuance(undefined);
       setInvite({ room, code: result.code, expiresAt: result.expiresAt, guestOrigin: result.guestOrigin, sharedDatabase: result.sharedDatabase });
     }
-    else if (op === 'add-room') setNotice(`Room ${room} added.`);
     else if (op === 'close-stay') {
       setCheckout(undefined);
       if (invite?.room === room) setInvite(undefined);
@@ -202,17 +202,9 @@ export function Rooms() {
         <div className="ops-panel ops-stat" key={label}><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}
     </div>
     <section className="ops-panel stay-panel" aria-label="Manage rooms">
-    <form className="stay-actions" onSubmit={async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const room = String(new FormData(form).get('room') ?? '');
-      if (await update('add-room', room)) form.reset();
-    }}>
-      <div className="field"><label htmlFor="new-room">Room number</label>
-        <input className="input" id="new-room" name="room" inputMode="numeric" pattern="[0-9]{1,6}" maxLength={6} required />
-      </div>
-      <button type="submit" className="btn btn-primary" disabled={busy}>Add room</button>
-    </form>
+    <p role="status">{state.hotelSimulation
+      ? rooms.length ? 'Room directory synced with ROS 2.' : 'Waiting for a room list from ROS 2.'
+      : 'Room directory loaded from the hotel layout.'}</p>
     {issue && !checkout && !issuance && <p className="stay-form-error" role="alert">{issue}</p>}
     {notice && <p role="status">{notice}</p>}
     </section>
@@ -229,7 +221,7 @@ export function Rooms() {
             ref={emailInput} defaultValue={issuance.email} />
         </div>
         <div className="ops-delivery-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !available.has(issuance.room)}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setIssuance(undefined); setIssue(''); }}>Cancel</button>
         </div>
         {issue && <p className="stay-form-error" role="alert">{issue}</p>}
@@ -264,7 +256,7 @@ export function Rooms() {
         const awaitingChoice = charges.some(({ status }) => status === 'choice');
         return <tr key={stay.room}>
         <td>{stay.room}</td><td><span className={`tag ${stay.checkedOutAt ? 'tag-neutral' : 'tag-accent'}`}>{stay.checkedOutAt ? 'Vacant' : 'Occupied'}</span></td>
-        <td>{state.hotelSimulation && hasDeliveryRoute(stay.room) ? 'Configured' : 'Route needed'}</td>
+        <td>{!available.has(stay.room) ? 'Unavailable' : state.hotelSimulation ? 'Reported by ROS 2' : 'In hotel layout'}</td>
         <td>{stay.checkedOutAt ? '—' : <>
           <Link className="folio-link" href={`?tab=accounting&ledgerRoom=${encodeURIComponent(stay.room)}`}
             aria-label={`Open room ${stay.room} account`}>{formatINR(outstanding(charges))}</Link>
@@ -272,8 +264,8 @@ export function Rooms() {
         </>}</td>
         <td>{stay.checkedOutAt ? <button type="button" className="btn btn-secondary" disabled={busy}
           onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room }); }}>Check in</button> : <>
-          <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>{' '}
+          <div className="ops-delivery-actions">{available.has(stay.room) && <button type="button" className="btn btn-secondary" disabled={busy}
+            onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>}
           <button type="button" className="btn btn-secondary" disabled={busy}
             onClick={() => { setIssue(''); setIssuance(undefined); setCheckout({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Check out</button></div>
         </>}</td>

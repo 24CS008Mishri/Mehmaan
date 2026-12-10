@@ -98,7 +98,7 @@ test('disambiguates catalog prices and applies a relative change only to the cho
 
 test('MAYA price edits preserve confirmed prices and reject stale guest consent', () => {
   const initial = fixture();
-  const guest: AssistantActor = { id: 'guest', role: 'guest', room: '1002', stayId: currentStay(initial.billing, '1002').id };
+  const guest: AssistantActor = { id: 'guest', role: 'guest', room: '102', stayId: currentStay(initial.billing, '102').id };
   const guest1 = conversation();
   say(initial, guest1, 'Send me one coffee.', guest);
   const confirmed = say(initial, guest1, 'Confirm it.', guest);
@@ -118,7 +118,7 @@ test('MAYA price edits preserve confirmed prices and reject stale guest consent'
 
 test('guest sessions cannot prepare or commit a MAYA inventory update', () => {
   const state = fixture();
-  const guest: AssistantActor = { id: 'guest', role: 'guest', room: '1002', stayId: currentStay(state.billing, '1002').id };
+  const guest: AssistantActor = { id: 'guest', role: 'guest', room: '102', stayId: currentStay(state.billing, '102').id };
   const text = 'Change the coffee price from ₹90 to ₹110.';
   const ctx = conversation();
   expect(say(state, ctx, text, guest).state).toBe(state);

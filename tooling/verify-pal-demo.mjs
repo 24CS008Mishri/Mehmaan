@@ -75,7 +75,7 @@ try {
   async function openDemo(page) {
     await page.goto(base);
     await dashboard(page, 'guest');
-    await page.locator('.talk-top').getByText('Room 1002', { exact: true }).waitFor();
+    await page.locator('.talk-top').getByText('Room 102', { exact: true }).waitFor();
   }
   await openDemo(s);
   await button(s, 'Staff').click();
@@ -125,11 +125,11 @@ try {
   await s.locator('.inventory-list li').filter({ hasText: 'Burger' }).getByText('48 pieces', { exact: true }).waitFor();
   await s.getByRole('link', { name: /^Cash confirmations/ }).click();
   await button(s, 'Confirm cash received').click();
-  await s.getByText('Recorded ₹100 cash for room 1002.').waitFor();
+  await s.getByText('Recorded ₹100 cash for room 102.').waitFor();
   await button(s, 'Guest').click();
   await s.getByRole('link', { name: 'Room bill' }).click();
   await s.locator('.folio-balance .folio-money').getByText('₹0', { exact: true }).waitFor();
-  await send(g, 'Show my bill for room 2013');
+  await send(g, 'Show my bill for room 203');
   await say(g, 'I can only help with your current stay.');
   await send(g, 'Send two towels and the AC is leaking');
   await button(g, 'Confirm').click();

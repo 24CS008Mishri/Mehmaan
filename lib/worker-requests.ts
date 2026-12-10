@@ -83,12 +83,18 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
       ...(row.fulfillment && { relatedOrderId: row.fulfillment.orderId }),
       ...(status === 'Completed' && row.resolution && { resolution: { note: row.resolution.note, resolvedAt: row.resolution.resolvedAt } }) }];
   });
-  const sorted = [...orders, ...services].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const sorted = [...orders, ...services].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const history = sorted.filter(({ status }) => status === 'Completed' || status === 'Cancelled').slice(-50);
   const emergency = (row: WorkerRequest) => row.type === 'service' && row.urgency === 'emergency';
   const active = sorted.filter(({ status }) => status !== 'Completed' && status !== 'Cancelled');
   active.sort((a, b) => Number(emergency(b)) - Number(emergency(a)));
   return [...active, ...history];
+}
+
+export function preparationQueue(requests: readonly WorkerRequest[], workerId: string) {
+  return requests.filter((row): row is Extract<WorkerRequest, { type: 'order' }> =>
+    row.type === 'order' && !row.issue && !row.paymentPending &&
+    (row.status === 'Waiting' || row.status === 'Claimed' && row.claimedBy === workerId));
 }
 
 export function updateWorkerRequest(state: StoreState, accounts: ReadonlyMap<string, string>, workerId: string,

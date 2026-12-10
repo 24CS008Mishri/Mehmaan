@@ -12,7 +12,7 @@ function harness(stock: StoreState['stock'] = {}) {
     get state() { return state; },
     dispatch: (action) => { state = storeReducer(state, action); },
     send: (_robot, _order, command) => { sent.push(command); },
-    room: '1002',
+    room: '102',
     makeId: () => 'order-1',
     now: () => new Date('2026-11-29T06:30:00.000Z'),
   };
@@ -54,9 +54,9 @@ test('answers availability and sends polite item requests to order review', () =
 
 test('looks up the named item in the guest room without changing orders', () => {
   const { ctx } = harness({ chai: 3, towel: 3 });
-  handleUtterance('Send chai to room 1002', ctx);
+  handleUtterance('Send chai to room 102', ctx);
   ctx.makeId = () => 'order-2';
-  handleUtterance('Send a towel to room 1002', ctx);
+  handleUtterance('Send a towel to room 102', ctx);
   const latest = handleUtterance('Where is my order?', ctx);
   const named = handleUtterance('Where’s my chai?', ctx);
   expect(latest.reply).not.toContain('payment choice');
@@ -66,8 +66,8 @@ test('looks up the named item in the guest room without changing orders', () => 
 
 test('acknowledges a queued order with quantities and deducts stock once', () => {
   const { ctx, sent } = harness({ chai: 4 });
-  const result = handleUtterance('1002 mein do chai bhej do', ctx);
-  handleUtterance('1002 mein do chai bhej do', ctx);
+  const result = handleUtterance('102 mein do chai bhej do', ctx);
+  handleUtterance('102 mein do chai bhej do', ctx);
   expect(sent).toEqual([]);
   expect(inventoryFor(ctx.state).items.chai.quantity).toBe(2);
   expect(ctx.state.orders).toHaveLength(1);
@@ -81,7 +81,7 @@ test('rejects invalid explicit rooms and out-of-stock orders without effects', (
   const { ctx, sent } = harness({ chai: 0 });
   for (const room of ['1204', '42', '10002']) {
     const result = handleUtterance(`Send chai to room ${room}`, ctx);
-    expect(result.reply).toContain('3005');
+    expect(result.reply).toMatch(/hotel|होटल|હોટલ/iu);
     expect(result.actions).toEqual([]);
   }
   expect(handleUtterance('Send chai', ctx).actions).toEqual([]);
@@ -94,9 +94,9 @@ test('looks up, amends, and cancels an unassigned order by room or ID', () => {
   ctx.send = () => { throw new Error('worker closed'); };
   handleUtterance('Send chai', ctx);
   expect(handleUtterance('Where is my order?', ctx).reply).toContain('waiting for your payment choice');
-  handleUtterance('Change order order-1 to room 2013', ctx);
-  expect(ctx.state.orders[0]).toMatchObject({ room: '2013', phase: 'QUEUED' });
-  expect(handleUtterance('Cancel my order in room 2013', ctx).reply).toContain('cancelled');
+  handleUtterance('Change order order-1 to room 203', ctx);
+  expect(ctx.state.orders[0]).toMatchObject({ room: '203', phase: 'QUEUED' });
+  expect(handleUtterance('Cancel my order in room 203', ctx).reply).toContain('cancelled');
   expect(handleUtterance('Status of order-1', ctx).reply).toContain('cancelled');
   handleUtterance('Cancel order-1', ctx);
   expect(inventoryFor(ctx.state).items.chai.quantity).toBe(4);
@@ -109,8 +109,8 @@ test('escalates complaints and unanswered hotel questions', () => {
   expect(complaint.reply).toContain('मैनेजर');
   expect(handleUtterance('What time does breakfast start?', ctx).reply).toContain('manager will respond');
   expect(ctx.state.escalations.map(({ originalText, room, status }) => ({ originalText, room, status }))).toEqual([
-    { originalText: 'AC खराब है', room: '1002', status: 'Open' },
-    { originalText: 'What time does breakfast start?', room: '1002', status: 'Open' },
+    { originalText: 'AC खराब है', room: '102', status: 'Open' },
+    { originalText: 'What time does breakfast start?', room: '102', status: 'Open' },
   ]);
   expect(sent).toEqual([]);
 });
@@ -118,14 +118,14 @@ test('escalates complaints and unanswered hotel questions', () => {
 test.each([
   ['AC खराब है', 'The air conditioner is not working.', 'मैं मैनेजर को बता देता हूँ।'],
   ['Geyser kharab hai', 'The water heater is not working.', 'Main manager ko bata deta hoon.'],
-  ['રૂમ 2013 માં પાણી આવતું નથી', 'There is no running water.', 'હું મેનેજરને જણાવી દઉં છું.'],
-  ['No running water in room 3014', 'No running water in room 3014', 'I’ll let the manager know. The manager will respond.'],
+  ['રૂમ 203 માં પાણી આવતું નથી', 'There is no running water.', 'હું મેનેજરને જણાવી દઉં છું.'],
+  ['No running water in room 304', 'No running water in room 304', 'I’ll let the manager know. The manager will respond.'],
 ])('prioritizes critical complaints and translates %s offline', (text, translation, reply) => {
   const { ctx } = harness();
   expect(handleUtterance(text, ctx).reply).toBe(reply);
   expect(ctx.state.escalations[0]).toMatchObject({
     originalText: text, englishTranslation: translation, urgency: 'high',
-    room: text.includes('2013') ? '2013' : text.includes('3014') ? '3014' : '1002', status: 'Open',
+    room: text.includes('203') ? '203' : text.includes('304') ? '304' : '102', status: 'Open',
   });
 });
 

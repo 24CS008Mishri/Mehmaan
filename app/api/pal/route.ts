@@ -10,7 +10,7 @@ import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForReq
 import { inventoryFor } from '../../../lib/inventory';
 import { mayaDeletionBlock, pendingCatalogProducts } from '../../../lib/pal/maya-operations';
 import { hotelAccess } from '../../../lib/pal/hotel-mode';
-import { applyHotelCommand } from '../../../lib/pal/hotel-access';
+import { applyHotelCommand, receptionRooms } from '../../../lib/pal/hotel-access';
 import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
 import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-mail-service';
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
@@ -45,7 +45,9 @@ function view(doc: RecordState, session: Session, recover = false) {
   const localDemo = !hotelAccess();
   const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
   const state = hotelFleet?.state ?? doc.state;
-  const actorState = viewState(state, session.actor);
+  const scoped = viewState(state, session.actor);
+  const actorState = !localDemo && session.actor.role === 'staff'
+    ? { ...scoped, roomDirectory: receptionRooms(scoped.billing) } : scoped;
   const hotelSimulation = ros.hotelEnabled() && (session.actor.role !== 'guest' || hasDeliveryRoute(session.actor.room));
   return {
     state: hotelSimulation ? ros.dashboard(actorState, ros.hotelScope, session.actor.role === 'guest' ? robotForRoom(session.actor.room) : undefined) :

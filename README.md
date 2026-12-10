@@ -8,7 +8,7 @@ Built for the **Scaler × Wispr Flow Hackathon** · **Small Business track**.
 
 [Run the demo](#running-it) · [Architecture](#architecture) · Live Link in submission
 
-![VAANI, the Mehmaan Guest Front Desk for room 1002](assets/guest-front-desk.png)
+![VAANI, the Mehmaan Guest Front Desk](assets/guest-front-desk.png)
 
 ## Why
 
@@ -27,7 +27,7 @@ Guests and staff can speak or type. **Tap to speak** uses browser speech recogni
 
 ## Authenticated hotel with ROS 2
 
-On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and open [Mehmaan locally](http://127.0.0.1:3000). Reception allocates Room 102 through the room directory. The signed-in Worker claims the guest’s order and dispatches the Gazebo robot. The guest can follow the delivery in 3D and confirm collection. The hotel database holds the stay, order and bill throughout the trip. [Setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
+On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and open [Mehmaan locally](http://127.0.0.1:3000). Reception can check guests into vacant rooms reported by the ROS 2 controllers. The signed-in Worker claims the guest’s order and dispatches the Gazebo robot. The guest can follow the delivery in 3D and confirm collection. The hotel database holds the stay, order and bill throughout the trip. [Setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
 
 ## Delivery simulator
 
@@ -40,11 +40,11 @@ flowchart LR
     UI["VAANI and MAYA dashboards"] --> API["Next.js hotel API"]
     API --> Workflows["Stay permissions, confirmations, and hotel workflows"]
     Workflows --> DB[("SQLite or PostgreSQL")]
-    API <-->|Room 102 mission and pose| Bridge["Local ROS bridge"]
+    API <-->|Room routes, mission and pose| Bridge["Local ROS bridge"]
     Bridge <--> Gazebo["Nav2 and Gazebo Fortress"]
 ```
 
-Voice, typed requests, and dashboard controls share the same [hotel API](app/api/pal/route.ts). It checks stay permissions, quotes from current stock, and records confirmed changes. For the local Room 102 route, the ROS bridge reports measured pose, lid state and mission results to the same API.
+Voice, typed requests, and dashboard controls share the same [hotel API](app/api/pal/route.ts). It checks stay permissions, quotes from current stock, and records confirmed changes. The ROS bridge supplies each controller’s room routes, measured pose, lid state and mission results.
 
 ### Tech stack
 
@@ -64,7 +64,7 @@ From the repository root, run:
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **1002**. It requires no login, API keys, or `.env` file.
+Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **102**. It requires no login, API keys, or `.env` file.
 
 1. In **Guest**, choose **Type instead** and send `Two 500 ml water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
 2. In **My Fleet**, play the ground-floor delivery recording. The local ROS launch above enables live deliveries to all three supported room ranges through the claiming Worker.

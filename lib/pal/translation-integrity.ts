@@ -40,6 +40,10 @@ export function translationConflict(source: string, translated: string, catalog:
   const payment = readGuestPayment(translated);
   if (proposed?.kind !== 'order' && originalOrder?.kind !== 'order' && payment?.kind !== 'method') return false;
   if (negation.test(normalize(source)) !== negation.test(normalize(translated))) return true;
+  // A translation can suggest wording, but it cannot authorize discarding
+  // part of a source request the local catalog parser could not resolve.
+  if (originalOrder?.kind === 'order' && originalOrder.incomplete &&
+      proposed?.kind === 'order' && !proposed.incomplete) return true;
   if (competingOrderTranscripts(source, translated, catalog)) return true;
   const before = values(original.wording);
   const after = values(candidate.wording);

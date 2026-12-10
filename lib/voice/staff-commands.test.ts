@@ -9,7 +9,7 @@ function order(id: string, room: string, phase = 'Queued'): Order {
 
 function setup(staffMode = true) {
   let state: StoreState = {
-    orders: [order('old', '1002', 'Delivered'), order('pending', '1002'), order('other', '2013', 'En route')],
+    orders: [order('old', '102', 'Delivered'), order('pending', '102'), order('other', '203', 'En route')],
     escalations: [],
     stock: { chai: 7 },
   };
@@ -25,13 +25,13 @@ function setup(staffMode = true) {
 
 test('requires arrival and routes staff handover to the assigned robot and mission', () => {
   const { context, sent } = setup();
-  expect(handleUtterance('1002 ka order pahunch gaya', context).actions).toEqual([]);
+  expect(handleUtterance('102 ka order pahunch gaya', context).actions).toEqual([]);
   context.state.orders[1].assignment = { id: 'mission-1', robotId: 'robot_1', phase: 'COLLECTING', progress: 0 };
   context.dispatch({
     type: 'SYNC_MISSION', id: 'pending', robotId: 'robot_1', missionId: 'mission-1', phase: 'ARRIVED',
     progress: 100, atDesk: false, binOpen: false,
   });
-  expect(handleUtterance('1002 ka order pahunch gaya', context).reply).toContain('delivered mark');
+  expect(handleUtterance('102 ka order pahunch gaya', context).reply).toContain('delivered mark');
   expect(sent).toEqual([{ robotId: 'robot_1', orderId: 'pending', command: { cmd: 'complete', task_id: 'mission-1' } }]);
   expect(context.state.orders[2].phase).toBe('En route');
 });
@@ -39,11 +39,11 @@ test('requires arrival and routes staff handover to the assigned robot and missi
 test('lists pending rooms, items and phases without including completed orders', () => {
   const { context } = setup();
   const result = handleUtterance('ab kya pending hai', context);
-  expect(result.reply).toBe('Pending orders:\nRoom 1002: chai, staff assignment ka intezaar.\nRoom 2013: chai, Staff ko delivery check karni hai. Pichhla status: raaste mein.');
+  expect(result.reply).toBe('Pending orders:\nRoom 102: chai, staff assignment ka intezaar.\nRoom 203: chai, Staff ko delivery check karni hai. Pichhla status: raaste mein.');
   expect(result.replyLang).toBe('hinglish');
   expect(result.actions).toEqual([]);
-  handleUtterance('Cancel my order in room 1002', context);
-  expect(handleUtterance('What is pending for room 1002?', context).reply).toBe('No pending orders.');
+  handleUtterance('Cancel my order in room 102', context);
+  expect(handleUtterance('What is pending for room 102?', context).reply).toBe('No pending orders.');
 });
 
 test('reads current stock and uses catalog stock for a supply with no override', () => {
@@ -53,7 +53,7 @@ test('reads current stock and uses catalog stock for a supply with no override',
   expect(handleUtterance('What is the stock?', context).reply).toBe('Which menu item should I check?');
 });
 
-test.each(['1002 ka order pahunch gaya', 'ab kya pending hai', 'chai ka stock kitna hai'])(
+test.each(['102 ka order pahunch gaya', 'ab kya pending hai', 'chai ka stock kitna hai'])(
   'keeps staff command %s unavailable in Guest mode',
   (text) => {
     const { context, sent } = setup(false);

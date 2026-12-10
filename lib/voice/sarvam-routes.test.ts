@@ -9,7 +9,7 @@ import { parseRequest } from './parse';
 const json = (body: object) => new Request('http://localhost/', {
   method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
 });
-const speech = '1002 mein do chai bhej do';
+const speech = '102 mein do chai bhej do';
 
 function mockUpstream(body: object) {
   vi.stubEnv('SARVAM_API_KEY', 'mock-server-key');
@@ -122,7 +122,7 @@ test('understanding sends the transcript and catalog and accepts strict JSON', a
 
 test('cloud understanding accepts a catalog item created in the browser', async () => {
   const catalog = [{ id: 'masala-chaas', englishName: 'Masala chaas', unit: 'bottle', aliases: ['masala buttermilk'] }];
-  const text = 'Send 3 bottles of masala buttermilk to room 1002';
+  const text = 'Send 3 bottles of masala buttermilk to room 102';
   const parsed = parseRequest(text, catalog);
   const fetcher = mockUpstream({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(parsed) } }] });
   const response = await understand(json({ text, catalog }));
@@ -151,7 +151,7 @@ test.each([
   { items: [{ id: 'pizza', qty: 1 }] },
   { items: [{ id: 'chai', qty: '-1' }] },
   { room: '1204' },
-  { room: '2013' },
+  { room: '203' },
   { confidence: 2 },
   { extra: true },
 ])('falls back to the local parse for invalid model fields %j', async (changes) => {

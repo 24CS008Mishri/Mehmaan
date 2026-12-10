@@ -1,10 +1,12 @@
-export const rooms = ['1002', '2013', '3014', '3005'] as const;
-export type Room = (typeof rooms)[number];
+import { configuredRooms, type DeliveryRoom } from '../../ROS2 Simulation/phase4b/routes';
+
+export { configuredRooms as rooms, type DeliveryRoom as Room };
 
 export interface HotelFacts {
-  rooms: readonly Room[];
+  rooms: readonly DeliveryRoom[];
   checkIn: string;
   checkOut: string;
+  breakfastHours?: string;
   earlyCheckIn: string;
   lateCheckout: readonly string[];
   wifi: { network: string; password: string };
@@ -15,7 +17,7 @@ export interface HotelFacts {
 }
 
 export const hotel: HotelFacts = {
-  rooms,
+  rooms: configuredRooms,
   checkIn: '2 PM',
   checkOut: '11 AM',
   earlyCheckIn: 'You may arrive at the hotel earlier. Early room access depends on availability and reception approval.',

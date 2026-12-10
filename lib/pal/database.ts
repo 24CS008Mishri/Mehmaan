@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Pool } from 'pg';
-import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
+import { hotelAccess } from './hotel-mode';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
 import type { ActionReceipt, ActionSummary, Actor, TurnResult } from './contracts';
@@ -47,6 +47,7 @@ export type Conversation = {
   orderChoice?: { ids: string[]; quantity: number; expiresAt: number; draft?: DraftOrderLine[]; index?: number; condition?: OrderCondition;
     paymentPreference?: OrderPaymentPreference };
   guestOffer?: GuestOffer & { expiresAt: number; paymentPreference?: OrderPaymentPreference };
+  partialOrder?: { lines: DraftOrderLine[]; unresolved: import('./guest-order').UnresolvedOrderLine[]; expiresAt: number };
   allergyContext?: { allergens: FoodAllergen[]; expiresAt: number };
   guestOrderFocus?: GuestLifecycleFocus;
   serviceDraft?: ServiceDraft & { expiresAt: number };
@@ -68,7 +69,7 @@ export const inDemo = <T>(key: string, work: () => T, create = false) => demoSco
 const initial = (): RecordState => ({ state: restoreOrders(createDemoState()), revision: 0, sessions: {}, rates: {} });
 const initialHotel = (): RecordState => ({
   state: { orders: [], escalations: [], stock: {}, billing: {
-    stays: { [HOTEL_FIRST_ROOM]: { id: `initial-${HOTEL_FIRST_ROOM}`, room: HOTEL_FIRST_ROOM, checkedOutAt: new Date(0).toISOString() } },
+    stays: {},
     charges: {}, attempts: {},
   } },
   revision: 0, sessions: {}, rates: {},

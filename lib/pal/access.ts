@@ -1,4 +1,5 @@
-import { hasDeliveryRoute } from '../../ROS2 Simulation/phase4b/routes';
+import { configuredRooms, hasDeliveryRoute } from '../../ROS2 Simulation/phase4b/routes';
+import { room } from '../../ROS2 Simulation/phase2/profile';
 import { deliveryAction, hotelEnabled, hotelScope } from '../../ROS2 Simulation/phase2/server';
 import { demoKey } from './database';
 import { createHash, randomUUID } from 'node:crypto';
@@ -8,14 +9,14 @@ import { holdStayDeliveries, storeReducer, type StoreAction, type StoreState } f
 import { findRoomTickets } from './guest-service';
 import type { Actor } from './contracts';
 import type { Session, RecordState } from './database';
-import { hotelAccess, HOTEL_FIRST_ROOM } from './hotel-mode';
+import { hotelAccess } from './hotel-mode';
 import { workerAccounts } from './worker-accounts';
 import { guestAmendmentBlock, guestCancellationBlock } from '../guest-order-policy';
 
 export const mode = () => process.env.PAL_MODE?.trim() === 'live' ? 'live' : 'demo';
 export const SESSION_COOKIE = 'mehmaan_pal';
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-export const LOCAL_DEMO_ROOM = HOTEL_FIRST_ROOM;
+export const LOCAL_DEMO_ROOM = room;
 
 export function isReception(actor: Actor) {
   return actor.role === 'staff' && hotelAccess();
@@ -34,6 +35,7 @@ export function activeSession(doc: RecordState, sessionKey: string | undefined, 
   if (actor.role === 'worker' && (!hotelAccess() || !session.workerCredential ||
     workerAccounts().get(actor.workerId) !== session.workerCredential)) return;
   if (actor.role === 'guest') {
+    if (session.localDemo && !configuredRooms.some(room => room === actor.room)) return;
     const stay = guestStayScope(doc.state, actor);
     if (!stay || (hotelAccess() && stay.checkedOutAt)) return;
   }

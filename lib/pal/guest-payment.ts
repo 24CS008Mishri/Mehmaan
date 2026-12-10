@@ -81,7 +81,7 @@ export function paymentReference(text: string, orderIds: string[], charges: read
   const words = normalize(text);
   const otherNamed = /\b(?:for|put|charge|add|bill) ([\p{L}][\p{L} ]{1,60}?)\s+(?:online\b|(?:on|to) (?:my|our|the) (?:room|bill)\b|(?:in|by|with) cash\b|order$)/u.exec(words)?.[1];
   const target = otherNamed?.trim();
-  const hasUnknownName = Boolean(target && !/^(?:it|this|that|(?:this|that|the|my|our)(?: order)?|order)$/u.test(target));
+  const hasUnknownName = Boolean(target && !/^(?:it|this|that|everything|all of (?:it|this|that)|(?:this|that|the|my|our)(?: order)?|order)$/u.test(target));
   if (!products.length && amount === undefined && !hasUnknownName) return { named: false, matches: [] };
   const normalized = normalize(withoutPaymentAmounts(text));
   const matches = charges.filter((charge) => (amount === undefined || charge.amountPaise === amount) &&

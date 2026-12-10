@@ -3,6 +3,7 @@ import type { InventoryItem } from '../inventory';
 import { normalize, spokenNumber } from '../voice/parse';
 import type { Turn } from './contracts';
 import { catalogMentions, orderRequest } from './guest-order';
+import { normalizePackageWording } from './operational-products';
 
 export type OrderPaymentPreference = 'room' | 'deferred';
 
@@ -11,15 +12,18 @@ const phrase = (source: string) => new RegExp(`(?<!${edge})(?:${source})(?!${edg
 const substitutions: [RegExp, string][] = [
   [phrase('(?:पानी की (?:सबसे )?छोटी बोतल(?:ें|ों)?|छोटी पानी की बोतल(?:ें|ों)?|(?:chh?oti|chh?oti wali) (?:paani|pani) (?:ki )?bottles?|(?:paani|pani) ki chh?oti bottles?|પાણીની નાની બોટલ(?:ો)?|નાની પાણીની બોટલ(?:ો)?)'), 'small water bottle'],
   [phrase('पानी की बड़ी बोतल(?:ें|ों)?|बड़ी पानी की बोतल(?:ें|ों)?|(?:badi|badi wali) (?:paani|pani) (?:ki )?bottles?|પાણીની મોટી બોટલ(?:ો)?'), 'large water bottle'],
+  [phrase('(?:छोट(?:ी|्या)|लहान) (?:पाण्याच(?:ी|्या) )?बाटल(?:ी|्या)|पाण्याच(?:ी|्या) (?:छोट(?:ी|्या)|लहान) बाटल(?:ी|्या)'), 'small water bottle'],
+  [phrase('(?:मोठ(?:ी|्या)) (?:पाण्याच(?:ी|्या) )?बाटल(?:ी|्या)'), 'large water bottle'],
+  [phrase('(?:अर्धा|अर्ध्या) लिटर(?:ची|च्या)? (?:पाण्याच(?:ी|्या) )?बाटल(?:ी|्या)|500 मिलीलीटर(?:ची|च्या)? (?:पाण्याच(?:ी|्या) )?बाटल(?:ी|्या)'), '500 ml water bottle'],
   [phrase('कॉफ़ी|कॉफी|काफ़ी|કૉફી|કોફી'), 'coffee'],
-  [phrase('ચા'), 'tea'],
-  [phrase('मुझे|हमें|मुझको|हमको|મારે|અમારે'), 'I want'],
-  [phrase('चाहिए|चाहिये|જોઈએ છે|જોઈએ|joie chhe'), 'please'],
+  [phrase('मुझे|हमें|मुझको|हमको|मला|आम्हाला|મારે|અમારે|எனக்கு|எங்களுக்கு'), 'I want'],
+  [phrase('चाहिए|चाहिये|पाहिजे|हव्यात|हवे|हवी|જોઈએ છે|જોઈએ|joie chhe|வேண்டும்'), 'please'],
   [phrase('भेज (?:दो|दें|दीजिए|देना)|भेजिए|भेजना|bhej(?:\\s+(?:do|dena|dijiye|dijiyega))?|मँगवा (?:दो|दीजिए)|મોકલી (?:આપો|દો)|મોકલો|મોકલજો'), 'send'],
-  [phrase('और|तथा|અને|ane|aur'), 'and'],
-  [phrase('रूम का एसी|कमरे का एसी|રૂમનું એસી|રૂમનો એસી|એસી|एसी|ए सी'), 'room AC'],
+  [phrase('पाठवा|पाठवून द्या|आणून द्या'), 'send'],
+  [phrase('और|तथा|आणि|અને|ane|aur|மற்றும்'), 'and'],
+  [phrase('रूम का एसी|कमरे का एसी|खोलीचा एसी|રૂમનું એસી|રૂમનો એસી|એસી|एसी|ए सी|ஏசி'), 'room AC'],
   [phrase('भी|પણ'), 'also'],
-  [phrase('काम नहीं (?:कर रहा|कर रही|करता|करती)(?: है)?|काम नहीं करता|काम नहीं कर रहा है|કામ નથી કરતું|કામ નથી કરતી|ચાલતું નથી|ચાલુ નથી થતું|kaam nahi(?:n)? kar (?:raha|rahi)(?: hai)?|kaam nathi kartu'), 'is not working'],
+  [phrase('काम नहीं (?:कर रहा|कर रही|करता|करती)(?: है)?|काम करत नाही|नीट चालत नाही|કામ નથી કરતું|કામ નથી કરતી|ચાલતું નથી|ચાલુ નથી થતું|வேலை செய்யவில்லை|சரியாக இயங்கவில்லை|kaam nahi(?:n)? kar (?:raha|rahi)(?: hai)?|kaam nathi kartu'), 'is not working'],
   [phrase('असल में|वास्तव में|ખરેખર|matlab'), 'actually'],
   [phrase('सिर्फ़|सिर्फ|केवल|માત્ર|ફક્ત|sirf'), 'only'],
   [phrase('नहीं|नही|નહીં|nahi|nahin'), 'no'],
@@ -41,12 +45,19 @@ function orderPayment(text: string): { text: string; preference?: OrderPaymentPr
 
 export function normalizeGuestLanguage(source: string, catalog: readonly InventoryItem[]) {
   const payment = orderPayment(source);
-  let wording = payment.text;
+  let wording = normalizePackageWording(payment.text);
   let count: number | undefined;
   for (const [pattern, value] of informalCounts) {
     wording = wording.replace(pattern, () => { count = value; return String(value); });
   }
   for (const [pattern, substitution] of substitutions) wording = wording.replace(pattern, substitution);
+  if (/வேண்டும்[.।!]*$/u.test(payment.text.trim()) && !/\bi want\b/iu.test(wording) &&
+      catalogMentions(wording, catalog).length && !/[?？]/u.test(source)) {
+    wording = `I want ${wording}`;
+  }
+  if (wording !== payment.text && /\band\b|\b(?:1 litre|500 ml) water bottle\b/u.test(wording)) {
+    wording = wording.replace(/^(?:તો\s+)?([^.!?।]+?)\s+send[.!?।]*$/iu, 'send $1');
+  }
   wording = wording.replace(/(?:[.!?।;,]\s*)?\bno\s*[, ]*actually\b/giu, '. actually')
     .replace(/\b(actually|make it)\s+(\S+)\s+(?:hi\b|ही|જ)(?:\s+send)?/giu, '$1 $2');
   const correction = /^(?:(?:no|actually)[\s,]+)?(?:only|just)\s+(\S+)(?:\s+send)?[.।!?]*$/iu.exec(wording.trim());
@@ -115,28 +126,33 @@ const counts = {
   'hi-IN': ['शून्य', 'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस', 'ग्यारह', 'बारह'],
   'gu-IN': ['શૂન્ય', 'એક', 'બે', 'ત્રણ', 'ચાર', 'પાંચ', 'છ', 'સાત', 'આઠ', 'નવ', 'દસ', 'અગિયાર', 'બાર'],
   'hi-IN-x-hinglish': ['Zero', 'Ek', 'Do', 'Teen', 'Chaar', 'Paanch', 'Chhe', 'Saat', 'Aath', 'Nau', 'Das', 'Gyarah', 'Barah'],
+  'mr-IN': ['शून्य', 'एक', 'दोन', 'तीन', 'चार', 'पाच'],
+  'ta-IN': ['பூஜ்யம்', 'ஒரு', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து'],
 };
 type LocalOrderLocale = keyof typeof counts;
 export function localizedOrderProposal(lines: readonly BillLine[], catalog: readonly InventoryItem[], locale: Turn['locale'],
   preference?: OrderPaymentPreference, serviceIssue?: string) {
   const maintenance = Boolean(serviceIssue);
-  if (!(locale in counts) || (!preference && !maintenance)) return;
+  if (!(locale in counts) || (!preference && !maintenance && (locale === 'hi-IN-x-hinglish' || locale === 'gu-IN'))) return;
   const language = locale as LocalOrderLocale;
   const items = lines.map(({ itemId, name, quantity }) => {
     const item = catalog.find(({ id }) => id === itemId);
     const count = counts[language][quantity] ?? String(quantity);
     const size = item?.volumeMl ? `${item.volumeMl} ml ` : '';
     const label = language === 'gu-IN' ? (item?.volumeMl ? 'પાણીની બોટલ' : ({ tea: 'ચા', chai: 'ચા', coffee: 'કોફી' })[itemId] ?? name) :
-      language === 'hi-IN' ? (item?.volumeMl ? quantity === 1 ? 'पानी की बोतल' : 'पानी की बोतलों' : item?.hindiName ?? name) :
+      language === 'hi-IN' ? (item?.volumeMl ? quantity === 1 ? 'पानी की बोतल' : 'पानी की बोतलों' : itemId === 'tea' ? name : item?.hindiName ?? name) :
+        language === 'mr-IN' ? (item?.volumeMl ? 'पाण्याच्या बाटल्या' : name) : language === 'ta-IN' ? (item?.volumeMl ? 'தண்ணீர் பாட்டில்' : name) :
         item?.volumeMl ? 'water bottle' : name.toLowerCase();
     return `${count} ${size}${label}`;
-  }).join(language === 'gu-IN' ? ' અને ' : language === 'hi-IN' ? ' और ' : ' aur ');
+  }).join(({ 'gu-IN': ' અને ', 'hi-IN': ' और ', 'mr-IN': ' आणि ', 'ta-IN': ' மற்றும் ', 'hi-IN-x-hinglish': ' aur ' })[language]);
   const total = formatINR(lines.reduce((sum, line) => sum + line.quantity * line.unitPaise, 0));
   if (language === 'hi-IN') return `${items} की कीमत ${total} है। ${maintenance ? 'सर्विस रिक्वेस्ट भी बना सकती हूँ। ' : ''}${preference === 'room'
     ? 'क्या मैं ऑर्डर कन्फर्म कर दूँ और इसे आपके रूम बिल में जोड़ दूँ?' : preference === 'deferred'
-      ? 'आप बाद में भुगतान कर सकते हैं। क्या मैं ऑर्डर कन्फर्म कर दूँ?' : 'क्या मैं दोनों कन्फर्म कर दूँ?'}`;
+      ? 'आप बाद में भुगतान कर सकते हैं। क्या मैं ऑर्डर कन्फर्म कर दूँ?' : maintenance ? 'क्या मैं दोनों कन्फर्म कर दूँ?' : 'क्या मैं ऑर्डर कन्फर्म कर दूँ?'}`;
   if (language === 'gu-IN') return `${items}ની કિંમત ${total} છે. ${maintenance ? `${serviceIssue === 'air-conditioning' ? 'એસી માટે પણ' : 'રૂમની સમસ્યા માટે પણ'} સર્વિસ રિક્વેસ્ટ બનાવી શકું છું. ` : ''}${preference === 'room'
-    ? 'ઓર્ડર કન્ફર્મ કરીને રકમ રૂમના બિલમાં ઉમેરું?' : preference === 'deferred' ? 'તમે પછી ચૂકવી શકો છો. ઓર્ડર કન્ફર્મ કરું?' : 'શું બંને કન્ફર્મ કરું?'}`;
+    ? 'ઓર્ડર કન્ફર્મ કરીને રકમ રૂમના બિલમાં ઉમેરું?' : preference === 'deferred' ? 'તમે પછી ચૂકવી શકો છો. ઓર્ડર કન્ફર્મ કરું?' : maintenance ? 'શું બંને કન્ફર્મ કરું?' : 'ઓર્ડર કન્ફર્મ કરું?'}`;
+  if (language === 'mr-IN') return `${items} यांची किंमत ${total} आहे. ऑर्डरची पुष्टी करू का?`;
+  if (language === 'ta-IN') return `${items} மொத்தம் ${total}. ஆர்டரை உறுதி செய்யவா?`;
   return `${items} ${total} ki hai. ${maintenance ? 'Service request bhi bana sakti hoon. ' : ''}${preference === 'room'
     ? 'Order confirm karke room bill mein add kar doon?' : preference === 'deferred' ? 'Aap payment baad mein kar sakte hain. Order confirm kar doon?' : 'Dono confirm kar doon?'}`;
 }

@@ -9,8 +9,10 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
 const port = process.env.PAL_TEST_PORT || '3018';
-const familyJourney = process.argv.includes('--family');
-const familyRoom = familyJourney ? '102' : '1002';
+const hindiJourney = process.argv.includes('--family-hindi');
+const familyJourney = hindiJourney || process.argv.includes('--family');
+const verifyWebgl = process.argv.includes('--verify-webgl');
+const familyRoom = '102';
 const databasePath = join(mkdtempSync(join(tmpdir(), 'mehmaan-hotel-')), 'hotel.sqlite');
 const base = `http://127.0.0.1:${port}`;
 const receptionBase = familyJourney ? base : `http://hotel.test:${port}`;
@@ -40,6 +42,7 @@ server.on('error', (error) => { startError = error; });
 server.stdout.on('data', (chunk) => { logs += chunk; });
 server.stderr.on('data', (chunk) => { logs += chunk; });
 let browser;
+let verifiedMission;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const link = (page, name) => page.getByRole('link', { name, exact: true });
 const heading = (page, name) => page.getByRole('heading', { name, exact: true });
@@ -63,6 +66,24 @@ async function typeRequest(page, role, text, expected) {
   console.log(`${role}: ${await answer.innerText()}`);
 }
 
+async function hindiRequest(page, role, text, ...expected) {
+  if (await button(page, 'Use manual mode').isVisible()) await button(page, 'Use manual mode').click();
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('hi-IN');
+  const field = page.getByRole('textbox', { name: 'Type your request', exact: true });
+  if (!await field.isVisible()) await button(page, 'Type instead').click();
+  await field.fill(text);
+  const reply = page.waitForResponse((response) => response.url().endsWith('/api/pal') &&
+    response.request().method() === 'POST' && response.request().postDataJSON()?.turn?.transcript === text);
+  await button(page, 'Send').click();
+  const outcome = await (await reply).json();
+  assert.ok(outcome.result, JSON.stringify(outcome.error));
+  await page.getByLabel(`${role} captions`).getByText(outcome.result.spoken, { exact: true }).waitFor();
+  console.log(JSON.stringify({ role, prompt: text, reply: outcome.result.spoken, status: outcome.result.status }));
+  assert.match(outcome.result.spoken, /[\u0900-\u097f]/u, `${role} must reply in Hindi`);
+  for (const pattern of expected) assert.match(outcome.result.spoken, pattern);
+  return outcome;
+}
+
 function seedFamilyFolio() {
   const database = new DatabaseSync(databasePath);
   try {
@@ -84,9 +105,10 @@ async function withTestBridge(run) {
   const controller = new AbortController();
   let sequence = 0;
   let next;
-  let snapshot = { robotId: 'robot_1', boot: randomUUID().replaceAll('-', ''), routes: [familyRoom],
+  let snapshot = { robotId: 'robot_1', boot: randomUUID().replaceAll('-', ''), routes: ['101', familyRoom],
     destination: null, mission: '', phase: 'DOCKED', step: 'idle', ready: true, fresh: true,
-    handoff: false, pose: [-0.88, -0.4, 3.14], lid: 0, facts: {} };
+    handoff: false, pose: [-0.88, -0.4, 3.14], lid: 0, battery: 85, facts: {},
+    ...(hindiJourney && { automatic: true }) };
   const samples = (async () => {
     while (!controller.signal.aborted) {
       sequence++;
@@ -106,7 +128,7 @@ async function withTestBridge(run) {
     throw new Error(`ROS bridge did not issue ${name}.`);
   }
   try {
-    await Promise.race([samples, run({ waitCommand, update: (changes) => { snapshot = { ...snapshot, ...changes }; } })]);
+    return await Promise.race([samples, run({ waitCommand, update: (changes) => { snapshot = { ...snapshot, ...changes }; } })]);
   } finally {
     controller.abort();
     await samples;
@@ -135,7 +157,7 @@ try {
   await waitForServer();
   browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--host-resolver-rules=MAP hotel.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${receptionBase}`, '--no-proxy-server',
-    ...(familyJourney ? ['--disable-webgl'] : [])] });
+    ...(familyJourney && !verifyWebgl ? ['--disable-webgl'] : [])] });
   const reception = await browser.newPage();
   const worker = await browser.newPage();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -154,13 +176,6 @@ try {
   await reception.getByLabel('Reception password').fill(password);
   await button(reception, 'Sign in').click();
   await heading(reception, 'Rooms').waitFor();
-  async function addRoom(room) {
-    await reception.getByLabel('Room number').fill(room);
-    await button(reception, 'Add room').click();
-    await reception.getByRole('status').filter({ hasText: `Room ${room} added.` }).waitFor();
-  }
-  if (familyJourney) await addRoom(familyRoom);
-  await addRoom('1001');
   async function checkIn(room) {
     const row = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: room, exact: true }) });
     await button(row, 'Check in').click();
@@ -174,10 +189,10 @@ try {
     return { code: await reception.getByLabel(`Guest check-in code for room ${room}`).inputValue(),
       link: await reception.getByLabel('Guest sign-in link').inputValue(), pattern };
   }
-  const guestInvite = await checkIn(familyRoom);
-  const neighborInvite = await checkIn('1001');
+  const checkInGuests = async () => [await checkIn(familyRoom), await checkIn('101')];
+  const [guestInvite, neighborInvite] = familyJourney ? await withTestBridge(checkInGuests) : await checkInGuests();
   const guestEmails = reception.getByRole('region', { name: 'Guest emails' });
-  for (const room of [familyRoom, '1001']) {
+  for (const room of [familyRoom, '101']) {
     await guestEmails.getByRole('row').filter({ hasText: `guest-${room}@example.com` })
       .getByText(familyJourney ? 'Failed' : 'Sent', { exact: true }).waitFor();
   }
@@ -186,13 +201,25 @@ try {
     assert.equal(url.origin, receptionBase);
     assert.equal(url.pathname, '/guest');
   }
-  await reception.getByLabel('Find a room').fill('1001');
+  await reception.getByLabel('Find a room').fill('101');
   await reception.getByRole('region', { name: 'Room directory', exact: true })
     .getByRole('cell', { name: familyRoom, exact: true }).waitFor({ state: 'detached' });
   await reception.getByLabel('Find a room').clear();
   await reception.goto(`${receptionBase}/?tab=fleet`);
-  if (familyJourney) await reception.getByRole('region', { name: 'Live hotel view' }).waitFor();
-  else {
+  if (familyJourney) {
+    const hotelView = reception.getByRole('region', { name: 'Live hotel view' });
+    await hotelView.waitFor();
+    if (verifyWebgl) {
+      const canvas = hotelView.locator('canvas');
+      await canvas.waitFor({ state: 'visible' });
+      const renderer = await canvas.evaluate((element) => {
+        const context = element.getContext('webgl2');
+        return context && { width: context.drawingBufferWidth, height: context.drawingBufferHeight, lost: context.isContextLost() };
+      });
+      assert.ok(renderer && !renderer.lost && renderer.width > 0 && renderer.height > 0, 'Expected a live WebGL drawing buffer');
+      console.log('Three.js browser smoke: Fleet canvas mounted with a live WebGL drawing buffer.');
+    }
+  } else {
     await heading(reception, 'Ground-floor delivery simulation').waitFor();
     await reception.locator('canvas[data-camera="overview"]').waitFor();
   }
@@ -213,10 +240,10 @@ try {
   assert.equal((await api(neighbor)).state.orders.length, 0);
   if (familyJourney) {
     seedFamilyFolio();
-    for (const [id, quantity] of [['water-bottle', 12], ['coffee', 6], ['tea', 8]]) {
+    for (const [id, quantity, pricePaise] of [['water-bottle', 12, 2000], ['coffee', 6, 8000], ['tea', 8, 7000]]) {
       const response = await api(reception, { op: 'manual', requestId: randomUUID(), action: {
         type: 'INVENTORY', action: { kind: 'adjust', id, revision: 0, movement: { kind: 'correct', quantity },
-          at: new Date().toISOString(), reason: 'Family scenario opening stock', source: 'Staff dashboard' },
+          ...(hindiJourney && { pricePaise }), at: new Date().toISOString(), reason: 'Family scenario opening stock', source: 'Staff dashboard' },
       } });
       assert.equal(response.applied, true);
     }
@@ -225,33 +252,72 @@ try {
     const quantities = (state) => counts.map((id) => state.inventory.items[id].quantity);
     const startingStock = quantities(before);
     assert.deepEqual(startingStock, [12, 6, 8]);
-    await link(guest, 'VAANI').click();
-    await typeRequest(guest, 'VAANI', 'Hi, what’s the Wi-Fi network and when is checkout?', /Mehmaan_Guest.*11 AM/u);
-    await typeRequest(guest, 'VAANI', 'We could use something hot to drink after the trip.', /tea.*coffee/iu);
-    await typeRequest(guest, 'VAANI', 'Hi, we just checked in. We’re really tired. Send three small water bottles and two coffees. Also, the AC isn’t cooling properly.', /₹240.*air conditioning.*both/iu);
-    await typeRequest(guest, 'VAANI', 'Actually, my daughter wants tea instead of one coffee.', /one coffee.*one tea.*₹210.*both/iu);
-    await typeRequest(guest, 'VAANI', 'One less small water bottle.', /two .*water bottles.*₹190.*both/iu);
-    await typeRequest(guest, 'VAANI', 'Make that three small water bottles.', /three .*water bottles.*₹210.*both/iu);
-    await guest.getByRole('region', { name: 'Room-service order' }).getByText('₹210', { exact: true }).waitFor();
-    await guest.getByRole('region', { name: 'Maintenance ticket' }).getByText('Awaiting confirmation', { exact: true }).waitFor();
-    const preview = (await api(reception)).state;
-    assert.deepEqual(quantities(preview), startingStock);
-    assert.equal(preview.orders.length, 0);
-    assert.equal(preview.escalations.length, 0);
-    await typeRequest(guest, 'VAANI', 'Yes, and add the food and drinks to my room bill.', /₹210.*₹2,660.*submitted.*maintenance request/iu);
-    const receipt = guest.getByRole('region', { name: 'Room bill updated' });
-    for (const amount of ['₹2,450', '+ ₹210', '₹2,660']) await receipt.getByText(amount, { exact: true }).waitFor();
-    const placed = (await api(reception)).state;
-    assert.equal(placed.orders.length, 1);
-    assert.equal(placed.escalations.length, 1);
-    assert.deepEqual(quantities(placed), [9, 5, 7]);
-    const order = placed.orders[0];
-    assert.deepEqual(order.items, ['water-bottle', 'water-bottle', 'water-bottle', 'coffee', 'tea']);
-    assert.equal(placed.escalations[0].status, 'Open');
-    assert.deepEqual(Object.values(placed.billing.charges).filter(({ orderId }) => orderId === order.id)
-      .map(({ amountPaise, status }) => [amountPaise, status]), [[21000, 'room']]);
-    await link(reception, 'MAYA').click();
-    await typeRequest(reception, 'MAYA', `What’s the outstanding balance for room ${familyRoom}?`, new RegExp(`Room ${familyRoom} owes ₹2,660`, 'u'));
+    if (hindiJourney) {
+      assert.equal((await api(guest)).actor.room, familyRoom);
+      await link(reception, 'MAYA').click();
+      await hindiRequest(reception, 'MAYA', 'रूम नंबर 102 की जानकारी बताओ।', /102/u, /सक्रिय/u);
+      await link(guest, 'VAANI').click();
+      await hindiRequest(guest, 'VAANI', 'नमस्ते, हम अभी होटल में आए हैं। होटल का वाई-फाई कैसे इस्तेमाल करें और चेकआउट कितने बजे है?',
+        /नमस्ते|स्वागत/u, /Mehmaan_Guest/u, /11\s*AM/u);
+      const ambiguous = await hindiRequest(guest, 'VAANI', 'हमें तीन छोटी पानी की बोतलें, एक कॉफी और एक चाय चाहिए।', /Chai.*₹25/u, /Tea.*₹70/u);
+      assert.equal(ambiguous.result.status, 'missing');
+      assert.equal(ambiguous.result.pending, undefined);
+      const quote = await hindiRequest(guest, 'VAANI', '₹70 वाली Tea चाहिए।', /₹210/u);
+      assert.equal(quote.result.status, 'pending');
+      const review = await hindiRequest(guest, 'VAANI', 'इन सबका कितना होगा?', /₹60/u, /₹80/u, /₹70/u, /₹210/u);
+      assert.equal(review.result.pending.id, quote.result.pending.id);
+      assert.deepEqual(quantities((await api(reception)).state), startingStock);
+      assert.equal((await api(reception)).state.orders.length, 0);
+      const confirmation = await hindiRequest(guest, 'VAANI', 'हाँ, ऑर्डर कन्फर्म कर दो।');
+      assert.ok(confirmation.result.receipts.some(({ tab }) => tab === 'orders'));
+      const ordered = (await api(reception)).state;
+      assert.equal(ordered.orders.length, 1);
+      assert.deepEqual(ordered.orders[0].items, ['water-bottle', 'water-bottle', 'water-bottle', 'coffee', 'tea']);
+      assert.equal(ordered.orders[0].total, 210);
+      assert.deepEqual(quantities(ordered), [9, 5, 7]);
+      assert.equal(ordered.escalations.length, 0);
+      const charge = () => api(reception).then(({ state }) => Object.values(state.billing.charges).find(({ orderId }) => orderId === ordered.orders[0].id));
+      assert.equal((await charge()).status, 'choice');
+      await hindiRequest(guest, 'VAANI', 'इसका पैसा हमारे कमरे के बिल में जोड़ देना।', /₹210/u, /₹2,660/u);
+      assert.equal((await charge()).status, 'room');
+      const service = await hindiRequest(guest, 'VAANI', 'और हमारे कमरे का एसी भी ठीक से काम नहीं कर रहा, किसी को भेज दीजिए।');
+      assert.equal(service.result.status, 'pending');
+      const filed = await hindiRequest(guest, 'VAANI', 'हाँ, एसी की शिकायत दर्ज कर दो।');
+      assert.doesNotMatch(filed.result.spoken, /Is there anything else/u);
+      const ticket = (await api(reception)).state.escalations[0];
+      assert.equal(ticket.issue.key, 'air-conditioning');
+      assert.equal(ticket.room, familyRoom);
+      assert.match(ticket.originalText, /ठीक से काम नहीं कर रहा/u);
+      await hindiRequest(guest, 'VAANI', 'मेरा ऑर्डर कब तक आएगा?', /प्रतीक्षा|तैयार/u);
+    } else {
+      await link(guest, 'VAANI').click();
+      await typeRequest(guest, 'VAANI', 'Hi, what’s the Wi-Fi network and when is checkout?', /Mehmaan_Guest.*11 AM/u);
+      await typeRequest(guest, 'VAANI', 'We could use something hot to drink after the trip.', /tea.*coffee/iu);
+      await typeRequest(guest, 'VAANI', 'Hi, we just checked in. We’re really tired. Send three small water bottles and two coffees. Also, the AC isn’t cooling properly.', /₹240.*air conditioning.*both/iu);
+      await typeRequest(guest, 'VAANI', 'Actually, my daughter wants tea instead of one coffee.', /one coffee.*one tea.*₹210.*both/iu);
+      await typeRequest(guest, 'VAANI', 'One less small water bottle.', /two .*water bottles.*₹190.*both/iu);
+      await typeRequest(guest, 'VAANI', 'Make that three small water bottles.', /three .*water bottles.*₹210.*both/iu);
+      await guest.getByRole('region', { name: 'Room-service order' }).getByText('₹210', { exact: true }).waitFor();
+      await guest.getByRole('region', { name: 'Maintenance ticket' }).getByText('Awaiting confirmation', { exact: true }).waitFor();
+      const preview = (await api(reception)).state;
+      assert.deepEqual(quantities(preview), startingStock);
+      assert.equal(preview.orders.length, 0);
+      assert.equal(preview.escalations.length, 0);
+      await typeRequest(guest, 'VAANI', 'Yes, and add the food and drinks to my room bill.', /₹210.*₹2,660.*submitted.*maintenance request/iu);
+      const receipt = guest.getByRole('region', { name: 'Room bill updated' });
+      for (const amount of ['₹2,450', '+ ₹210', '₹2,660']) await receipt.getByText(amount, { exact: true }).waitFor();
+      const placed = (await api(reception)).state;
+      assert.equal(placed.orders.length, 1);
+      assert.equal(placed.escalations.length, 1);
+      assert.deepEqual(quantities(placed), [9, 5, 7]);
+      const order = placed.orders[0];
+      assert.deepEqual(order.items, ['water-bottle', 'water-bottle', 'water-bottle', 'coffee', 'tea']);
+      assert.equal(placed.escalations[0].status, 'Open');
+      assert.deepEqual(Object.values(placed.billing.charges).filter(({ orderId }) => orderId === order.id)
+        .map(({ amountPaise, status }) => [amountPaise, status]), [[21000, 'room']]);
+      await link(reception, 'MAYA').click();
+      await typeRequest(reception, 'MAYA', `What’s the outstanding balance for room ${familyRoom}?`, new RegExp(`Room ${familyRoom} owes ₹2,660`, 'u'));
+    }
     await reception.goto(`${receptionBase}/?tab=rooms`);
   } else {
     await link(guest, 'Menu').click();
@@ -273,24 +339,31 @@ try {
     assert.equal(workerView.state.billing, undefined);
   }
   await button(worker, 'Assistant').click();
-  await button(worker, 'Use manual mode').click();
+  if (hindiJourney) {
+    await hindiRequest(worker, 'Worker Assistant', 'रूम 102 के लिए क्या-क्या पैक करना है?', /कोई ऑर्डर नहीं मिला/u);
+    await worker.getByRole('navigation', { name: 'Worker dashboard' }).getByRole('button', { name: /^Request Queue\b/u }).click();
+  } else {
+  if (await button(worker, 'Use manual mode').isVisible()) await button(worker, 'Use manual mode').click();
   await button(worker, 'Tap to speak').click();
   await worker.evaluate(() => {
     const words = Object.assign([{ transcript: 'What requests are waiting?' }], { isFinal: true });
     window.workerMic.onresult({ results: [words] });
   });
   await button(worker, 'Done speaking').click();
-  const waiting = worker.getByLabel('Worker Assistant captions').getByText(familyJourney ? /^2 waiting requests\./u : '1 waiting request. Room 1002.');
+  const waiting = worker.getByLabel('Worker Assistant captions').getByText(familyJourney ? /^2 waiting requests\./u : '1 waiting request. Room 102.');
   await waiting.waitFor();
   if (familyJourney) console.log(`Worker Assistant: ${await waiting.innerText()}`);
   await button(worker, 'Open Request Queue').click();
-  await worker.getByLabel('Search requests').fill('1001');
+  }
+  await worker.getByLabel('Search requests').fill('101');
   await worker.getByText('No requests match these filters.', { exact: true }).waitFor();
   await worker.getByLabel('Search requests').clear();
   await button(familyJourney ? worker.getByRole('row').filter({ hasText: /coffee/iu }) : worker, 'Claim request').click();
   await heading(worker, 'Prepare & Load').waitFor();
   if (familyJourney) {
     await button(worker, 'Assistant').click();
+    if (hindiJourney) await hindiRequest(worker, 'Worker Assistant', 'रूम 102 के लिए क्या-क्या पैक करना है?', /102.*3 × .*500 ml.*1 × Coffee.*1 × Tea/u);
+    else {
     await button(worker, 'Tap to speak').click();
     await worker.evaluate((room) => {
       const words = Object.assign([{ transcript: `What do I need to load for room ${room}?` }], { isFinal: true });
@@ -300,12 +373,15 @@ try {
     const packing = worker.getByLabel('Worker Assistant captions').getByText(/3 × .*water.*500 ml.*1 × coffee.*1 × tea/iu);
     await packing.waitFor();
     console.log(`Worker Assistant: ${await packing.innerText()}`);
+    }
     await button(worker, 'Open Prepare & Load').click();
     await withTestBridge(async ({ waitCommand, update }) => {
-      await button(worker, 'Assign food robot').click();
+      if (!hindiJourney) await button(worker, 'Assign food robot').click();
       const start = await waitCommand('start_if');
       assert.equal(start.destination, familyRoom);
       assert.equal(start.robot, 'robot_1');
+      verifiedMission = start.mission;
+      const delivery = guest.getByRole('article', { name: `Delivery for ${start.order}`, exact: true });
       const dock = [-0.88, -0.4, 3.14];
       update({ destination: familyRoom, mission: start.mission, phase: 'WAITING_FOR_LOAD', step: 'load', ready: false,
         handoff: true, pose: [0.2, -0.4, 3.14], lid: 1 });
@@ -314,41 +390,54 @@ try {
       await button(worker, 'Confirm bin loaded').click();
       assert.equal((await waitCommand('load')).mission, start.mission);
       update({ phase: 'NAVIGATING_TO_ROOM', step: 'navigating', handoff: false, lid: 0, pose: [1.5, -0.4, 0], facts: { load_confirmed: true } });
-      await guest.getByText('On the way', { exact: true }).waitFor();
+      await delivery.getByText('On the way', { exact: true }).waitFor();
+      const transit = (await api(reception)).state.orders[0];
+      assert.equal(transit.assignment.robotId, 'robot_1');
+      assert.equal(transit.assignment.loadConfirmed, true);
+      assert.equal(transit.phase, 'EN_ROUTE');
       assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       update({ phase: 'WAITING_FOR_COLLECTION', step: 'collection', handoff: true, lid: 1 });
-      await button(guest, 'Confirm items collected').waitFor();
+      await button(delivery, 'Confirm items collected').waitFor();
       const arrived = (await api(guest)).state;
       assert.equal(arrived.orders[0].phase, 'ARRIVED');
       assert.ok(!arrived.orders[0].collected);
       assert.equal(arrived.escalations[0].status, 'Open');
       assert.equal((await api(neighbor)).state.orders.length, 0);
       await link(guest, 'VAANI').click();
-      await typeRequest(guest, 'VAANI', 'The robot is outside my room. Does that mean my order is completed?', /arrived.*collection.*My Fleet/iu);
+      if (hindiJourney) await hindiRequest(guest, 'VAANI', 'क्या मेरा ऑर्डर कमरे के बाहर आ गया है?', /पहुँच/u, /My Fleet/u);
+      else await typeRequest(guest, 'VAANI', 'The robot is outside my room. Does that mean my order is completed?', /arrived.*collection.*My Fleet/iu);
       assert.ok(!(await api(guest)).state.orders[0].collected);
       await link(guest, 'My Fleet').click();
-      await button(guest, 'Confirm items collected').click();
+      await button(delivery, 'Confirm items collected').click();
       assert.equal((await waitCommand('collect')).mission, start.mission);
       update({ phase: 'DOCKED', step: 'idle', ready: true, handoff: false, pose: dock, lid: 0,
         facts: { load_confirmed: true, collection_confirmed: true, mission_complete: true } });
-      await guest.getByRole('article', { name: `Delivery for ${start.order}` }).getByText('Docking verified', { exact: true }).waitFor();
+      await delivery.getByText('Docking verified', { exact: true }).waitFor();
       assert.equal((await api(reception)).state.orders[0].collected, true);
       await worker.goto(workerQueueUrl);
     });
     await button(worker, 'Completed').click();
     await worker.getByRole('row').filter({ hasText: /102.*coffee.*Completed/iu }).waitFor();
-    assert.equal((await api(guest)).state.escalations[0].status, 'Open');
+    const openMaintenance = (await api(guest)).state.escalations[0];
+    assert.equal(openMaintenance.status, 'Open');
     await worker.getByRole('navigation', { name: 'Worker dashboard' }).getByRole('button', { name: /^Request Queue\b/u }).click();
-    await button(worker.getByRole('row').filter({ hasText: /AC isn’t cooling properly/u }), 'Claim request').click();
+    const ticketRow = `Request ${openMaintenance.id.slice(0, 8)}`;
+    await button(worker.getByRole('row').filter({ hasText: ticketRow }), 'Claim request').click();
     await worker.getByLabel('Resolution note').fill('Cleared the AC filter and verified that cold air is flowing.');
     await worker.getByLabel('I confirm the issue is resolved.').check();
     await button(worker, 'Mark complete').click();
     await button(worker, 'Completed').click();
-    await worker.getByRole('row').filter({ hasText: /AC isn’t cooling properly.*Completed/u }).waitFor();
+    await worker.getByRole('row').filter({ hasText: ticketRow }).getByText('Completed', { exact: true }).waitFor();
     console.log('Worker dashboard: AC request completed with a repair note.');
     await link(guest, 'VAANI').click();
-    await typeRequest(guest, 'VAANI', 'What’s the status of my AC maintenance request?', /marked it resolved/iu);
-    await typeRequest(guest, 'VAANI', 'My cab is waiting. Please check me out.', /Before completing checkout.*₹2,660.*resolved/iu);
+    if (hindiJourney) {
+      await link(reception, 'MAYA').click();
+      await hindiRequest(reception, 'MAYA', 'रूम 102 का कुल बिल कितना है?', /102/u, /₹2,660/u);
+      await hindiRequest(guest, 'VAANI', 'मेरा पूरा बिल बताओ।', /₹2,450/u, /₹210/u, /₹2,660/u, /बकाया/u);
+    } else {
+      await typeRequest(guest, 'VAANI', 'What’s the status of my AC maintenance request?', /marked it resolved/iu);
+      await typeRequest(guest, 'VAANI', 'My cab is waiting. Please check me out.', /Before completing checkout.*₹2,660.*resolved/iu);
+    }
     assert.ok(!(await api(guest)).state.billing.stays[familyRoom].checkedOutAt);
     await link(guest, 'Room bill').click();
     await button(guest, 'Pay ₹2,660 online').click();
@@ -356,15 +445,21 @@ try {
     await heading(guest, 'Payment recorded').waitFor();
     await guest.getByRole('status').getByText(/Outstanding balance ₹0/u).waitFor();
     await button(guest, 'Done').click();
-    await link(guest, 'VAANI').click();
-    await typeRequest(guest, 'VAANI', 'Everything is paid. I’m ready to leave.', /₹0.*confirm your checkout/iu);
-    const checkoutResponse = guest.waitForResponse((response) => response.url().endsWith('/api/pal') &&
-      response.request().method() === 'POST' && response.request().postDataJSON()?.turn?.confirm);
-    await button(guest, 'Confirm').click();
-    const confirmation = await (await checkoutResponse).json();
-    assert.match(confirmation.result.spoken, /Your checkout is complete/u);
-    console.log(`VAANI: ${confirmation.result.spoken}`);
-    await reception.goto(`${receptionBase}/?tab=rooms`);
+    if (hindiJourney) {
+      await reception.goto(`${receptionBase}/?tab=rooms`);
+      await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: familyRoom, exact: true }) }), 'Check out').click();
+      await button(reception, 'Confirm checkout').click();
+    } else {
+      await link(guest, 'VAANI').click();
+      await typeRequest(guest, 'VAANI', 'Everything is paid. I’m ready to leave.', /₹0.*confirm your checkout/iu);
+      const checkoutResponse = guest.waitForResponse((response) => response.url().endsWith('/api/pal') &&
+        response.request().method() === 'POST' && response.request().postDataJSON()?.turn?.confirm);
+      await button(guest, 'Confirm').click();
+      const confirmation = await (await checkoutResponse).json();
+      assert.match(confirmation.result.spoken, /Your checkout is complete/u);
+      console.log(`VAANI: ${confirmation.result.spoken}`);
+      await reception.goto(`${receptionBase}/?tab=rooms`);
+    }
   } else {
     assert.equal(await button(worker, 'Assign food robot').count(), 0);
     await button(worker, 'Return to queue').click();
@@ -378,16 +473,31 @@ try {
     const closed = (await api(reception)).state;
     assert.ok(closed.billing.stays[familyRoom].checkedOutAt);
     assert.equal(closed.orders.length, 1);
-    assert.equal(closed.orders[0].collected, true);
+    const [order] = closed.orders;
+    assert.equal(order.total, 210);
+    assert.deepEqual(order.lines.map(({ itemId, quantity }) => [itemId, quantity]), [['water-bottle', 3], ['coffee', 1], ['tea', 1]]);
+    if (hindiJourney) assert.deepEqual(order.lines.map(({ unitPaise }) => unitPaise), [2000, 8000, 7000]);
+    assert.equal(order.phase, 'DONE');
+    assert.equal(order.collected, true);
+    assert.equal(order.assignment, undefined);
+    assert.equal(order.ros.mission, verifiedMission);
+    assert.equal(order.ros.stage, 'docked');
     assert.equal(closed.escalations.length, 1);
     assert.equal(closed.escalations[0].status, 'Resolved');
     const settlements = Object.values(closed.billing.attempts).filter(({ status, purpose }) => status === 'paid' && purpose === 'folio');
     assert.deepEqual(settlements.map(({ amountPaise }) => amountPaise), [266000]);
+    const charges = Object.values(closed.billing.charges).filter(({ stayId }) => stayId === order.stayId);
+    assert.equal(charges.length, 2);
+    assert.deepEqual(charges.filter(({ orderId }) => orderId === order.id).map(({ amountPaise }) => amountPaise), [21000]);
+    assert.ok(charges.every(({ status, paymentId }) => status === 'paid' && paymentId === settlements[0].id));
+    assert.match(closed.escalations[0].resolution.note, /verified that cold air is flowing/u);
+    if (hindiJourney) assert.match(closed.escalations[0].originalText, /ठीक से काम नहीं कर रहा/u);
     assert.doesNotMatch(logs, /MEHMAAN_BLOCKED_VIDEO_NETWORK|MEHMAAN_BLOCKED_SPEECH_NETWORK/u);
-    console.log('Family journey passed, including shared ledger, simulator, collection, maintenance, and checkout.');
+    console.log(hindiJourney ? 'The strict Hindi scenario reached the expected final hotel state without conversational recovery.' :
+      'Family journey passed, including shared ledger, simulator, collection, maintenance, and checkout.');
   }
   await guestEmails.getByRole('row').filter({ hasText: new RegExp(`Thank you and bill.*guest-${familyRoom}@example\\.com`, 'u') }).getByText('Sent', { exact: true }).waitFor();
-  const nextInvite = await checkIn(familyRoom);
+  const nextInvite = familyJourney ? await withTestBridge(() => checkIn(familyRoom)) : await checkIn(familyRoom);
   assert.notEqual(nextInvite.code, guestInvite.code);
   assert.notEqual(nextInvite.link, guestInvite.link);
   assert.notEqual(nextInvite.pattern, guestInvite.pattern);
@@ -397,24 +507,28 @@ try {
   await link(guest, 'My Fleet').click();
   assert.equal((await api(guest)).state.orders.length, 0);
 
-  const room1001 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '1001', exact: true }) });
-  await button(room1001, 'Issue guest code').click();
-  await button(reception, 'Send new invite').click();
-  await reception.getByRole('img', { name: 'Guest sign-in QR code for room 1001', exact: true }).waitFor();
-  const room1001Link = await reception.getByLabel('Guest sign-in link').inputValue();
+  const room101 = reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: '101', exact: true }) });
+  async function reissueNeighborInvite() {
+    await button(room101, 'Issue guest code').click();
+    await button(reception, 'Send new invite').click();
+    await reception.getByRole('img', { name: 'Guest sign-in QR code for room 101', exact: true }).waitFor();
+    return reception.getByLabel('Guest sign-in link').inputValue();
+  }
+  const room101Link = familyJourney ? await withTestBridge(reissueNeighborInvite) : await reissueNeighborInvite();
   assert.equal((await api(guest)).actor.room, familyRoom);
-  await guest.goto(room1001Link);
+  await guest.goto(room101Link);
   await heading(guest, 'Guest sign-in').waitFor();
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
+  if (familyJourney) await button(guest, 'Recorded delivery').click();
   await heading(guest, 'Ground-floor delivery simulation').waitFor();
-  assert.equal((await api(guest)).actor.room, '1001');
-  await guest.goto(room1001Link);
+  assert.equal((await api(guest)).actor.room, '101');
+  await guest.goto(room101Link);
   await button(guest, 'Sign in').click();
   await guest.getByRole('alert').filter({ hasText: /expired, or already used/u }).waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
-  const legacyLink = new URL('/', room1001Link);
-  legacyLink.hash = new URL(room1001Link).hash;
+  const legacyLink = new URL('/', room101Link);
+  legacyLink.hash = new URL(room101Link).hash;
   await guest.goto(legacyLink.href);
   await heading(guest, 'Guest sign-in').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);

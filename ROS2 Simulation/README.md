@@ -14,12 +14,14 @@ npm run dev:hotel
 
 Open [the local hotel](http://127.0.0.1:3000). The launcher uses the existing hotel SQLite database (default `.mehmaan/pal.sqlite`), normal hotel sessions, and the project’s configured Reception and Worker credentials. For a machine without configured credentials it reuses or creates private files in `${XDG_CONFIG_HOME:-$HOME/.config}/mehmaan-local/` named `reception-password.txt` and `worker-password.txt`. The fallback Worker username is `worker`. Set `PORT` to change the web and bridge port together. This launch uses loopback and local SQLite.
 
-1. As **Reception**, open **Orders** to see the destination, claim status and dispatch blocker. Use an existing checked-in stay on a supported floor. To exercise several roles on one machine, use a separate browser profile for each.
+1. As **Reception**, open **Rooms** and check the guest into a vacant room. Each floor appears when its ROS 2 controller reports its room routes. Open **Orders** to see the destination, claim status and dispatch blocker. To exercise several roles on one machine, use a separate browser profile for each.
 2. As the **Guest** in that room, place an order and choose how to pay. Open **My Fleet** or **Simulation** to follow it.
 3. As a **Worker**, claim the order in **Request Queue**. Eligible food and amenity orders go automatically to the robot for that room. If it is busy, the order waits for verified docking. Open the room simulation in **Prepare & Load**. Once the robot has stopped and opened its bin, choose **Confirm bin loaded**.
 4. At the door, the checked-in guest chooses **Confirm items collected**. The delivery completes after Nav2 returns the robot to its dock. Reception can watch from **Simulation**.
 
-In Reception → Fleet → Live simulation, select a robot to see its floor, measured pose, delivery progress and LiDAR. A guest follows their assigned mission in My Fleet. The Worker sees their own claimed orders. A guest outside the three supported room ranges can place an ordinary order. Reception and the Worker see **No verified robot route** for dispatch.
+In Reception → Fleet → Live simulation, select a robot to see its floor, measured pose, delivery progress and LiDAR. A guest follows their assigned mission in My Fleet. The Worker sees their own claimed orders.
+
+The room directory refreshes from the bridge as controllers connect or report a changed route list. After 3.5 seconds without a report, Reception pauses new check-ins for that floor until the controller reconnects. Occupied rooms stay accessible for checkout. When ROS 2 mode is disabled, the room directory uses the hotel layout files.
 
 For floor isolation, measured route results and repeatable checks, see [Phase 4C verification](VERIFICATION-PHASE4C.md).
 
@@ -133,7 +135,7 @@ ros2 run ros_gz_bridge parameter_bridge \
 
 Run the GUI check from the logged-in desktop. It starts a separate Gazebo GUI and reports both `glxinfo -B` and the Ogre renderer. A timed GUI shutdown shows exit 124. If the hardware launch fails, try `LIBGL_ALWAYS_SOFTWARE=1 ./verify-gui.sh` and record the resulting renderer separately.
 
-## Existing Room 1002 demo
+## Website demo checks
 
 From the repository root, use Node.js 22.18 or newer as specified by the project README.
 
@@ -145,10 +147,10 @@ npm run typecheck
 NEXT_TELEMETRY_DISABLED=1 npm run build
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/ROS2 Simulation/.browsers"
 node node_modules/playwright-core/cli.js install chromium --only-shell
-node "ROS2 Simulation/verify-room-1002.mjs"
+npm run verify:pal
 ```
 
-The browser check starts the app on loopback with a temporary SQLite database. It switches Guest and Staff roles within one demo session, places two water bottles on the Room 1002 bill, assigns Robot 1, confirms the bin load, and confirms collection after the robot arrives at the door. The verifier uses Chromium’s SwiftShader for the existing web simulator.
+The browser check starts the app on loopback with a temporary SQLite database and exercises the Room 102 guest and staff flows.
 
 See [VERIFICATION.md](VERIFICATION.md) for the package versions and evidence from this machine.
 
@@ -292,7 +294,7 @@ The environment script sets `MEHMAAN_SIMULATION=ros102`, `PAL_ACCESS_MODE=demo`,
 `ROS_DOMAIN_ID=95` and `IGN_PARTITION=mehmaan-phase2`, sources Humble and the
 workspace, and loads a private local bridge token shared by terminals 2 and 3.
 The browser receives an HttpOnly profile-specific session cookie. Use a fresh
-terminal without the Phase 2 environment to run the default Room 1002 demo.
+terminal without the Phase 2 environment to run the default website demo.
 
 The PAL transaction checks the actor, stay, payment eligibility, robot, and
 current mission. It reserves the singleton station and saves the assignment
@@ -339,7 +341,7 @@ npm run test:pal
 npm run lint
 npm run typecheck
 npm run build
-node "ROS2 Simulation/verify-room-1002.mjs"
+npm run verify:pal
 ```
 
 See [Phase 2 verification](VERIFICATION-PHASE2.md) for measured results and limitations.

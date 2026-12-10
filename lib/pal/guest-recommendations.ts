@@ -7,7 +7,7 @@ import type { OrderCondition } from './guest-dietary';
 
 export type GuestBudget = { paise: number; strict: boolean };
 type Advice = { message: string; offer: GuestOffer };
-export type GuestOffer = ({ kind: 'proposal' | 'unavailable'; lines: DraftOrderLine[] } |
+export type GuestOffer = ({ kind: 'proposal' | 'unavailable'; lines: DraftOrderLine[]; replacement?: { index: number; ids: string[] } } |
   { kind: 'options'; ids: string[]; quantity?: number } | { kind: 'quantity'; id: string }) & { budget?: GuestBudget; condition?: OrderCondition };
 
 const amountWords = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)';
@@ -59,6 +59,28 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 function rank(a: InventoryItem, b: InventoryItem) {
   return (a.recommendationRank ?? Number.MAX_SAFE_INTEGER) - (b.recommendationRank ?? Number.MAX_SAFE_INTEGER) ||
     a.pricePaise - b.pricePaise || a.englishName.localeCompare(b.englishName);
+}
+
+export function refreshmentsRequested(text: string) {
+  const words = normalize(text);
+  return /\b(?:what|which|any|suggest|recommend|show|see|browse)\b.*\b(?:refreshments?|snacks? and drinks?|room service menu|menu options)\b|\b(?:refreshments?|room service menu)\b.*\b(?:available|options)\b/u.test(words) ||
+    /(?:जलपान|नाश्ता|खाने पीने|નાસ્તો|અલ્પાહાર|अल्पोपहार|खाण्यापिण्याचे|சிற்றுண்டி|பானங்கள்).*(?:क्या|कौन|उपलब्ध|क्या क्या|શું|કયા|મળે|काय|कोणते|என்ன|கிடைக்கும்)|(?:क्या|कौन|શું|काय|என்ன).*(?:जलपान|नाश्ता|નાસ્તો|अल्पोपहार|சிற்றுண்டி)/u.test(words);
+}
+
+export function refreshmentOptions(catalog: readonly InventoryItem[]) {
+  const active = catalog.filter(({ category, availability, quantity }) =>
+    availability === 'active' && quantity > 0 && /^(?:drink|beverage|snack|meal|food)s?$/iu.test(category))
+    .filter((item) => !item.pricePending).sort(rank);
+  const drinks = active.filter(({ category }) => /^(?:drink|beverage)s?$/iu.test(category));
+  const food = active.filter((item) => !drinks.includes(item));
+  const groups = new Set<string>();
+  return [drinks[0], food[0], ...drinks.slice(1), ...food.slice(1)].filter((item): item is InventoryItem => {
+    if (!item) return false;
+    const group = item.volumeMl ? normalize(item.englishName).replace(/\s+\d+\s*(?:ml|l)$/u, '') : item.id;
+    if (groups.has(group)) return false;
+    groups.add(group);
+    return true;
+  }).slice(0, 3);
 }
 
 function categoryQuantity(text: string, category: 'food' | 'drink') {
