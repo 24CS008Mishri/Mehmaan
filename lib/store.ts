@@ -6,7 +6,7 @@ import type { Actor, FleetMission, FleetUpdate, LiveDiagnostic, LiveRoom, RobotS
 import type { WorkerRequest, WorkerUpdate } from './worker-requests';
 export * from './operations';
 
-type Reply = Partial<View> & { applied?: boolean; error?: string; result?: TurnResult; room?: LiveRoom; videoFailed?: boolean;
+type Reply = Partial<View> & { applied?: boolean; error?: string; result?: TurnResult; room?: LiveRoom; videoFailed?: boolean; replayedOrder?: true;
   diagnostic?: LiveDiagnostic; ended?: boolean; cleanupRequired?: boolean };
 type Request = { op: 'live-end' } |
   { op: 'live-start'; explicit: true; locale?: Turn['locale'] } | { op: 'turn'; turn: Turn; video?: true } |

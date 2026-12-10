@@ -1,6 +1,7 @@
 import { chargeForOrder } from './billing';
+import { inventoryFor } from './inventory';
 import { catalog, hasRobotRoute, itemQuantities } from './order-details';
-import { fleetStatus, orderPhase, type Assignment, type Order, type StoreState } from './operations';
+import { fleetStatus, orderPhase, type Assignment, type Escalation, type Order, type StoreState } from './operations';
 import { serviceCompletionError, type ServiceCompletion } from './service-resolution';
 
 type RequestStatus = 'Waiting' | 'Claimed' | 'On hold' | 'In progress' | 'Completed' | 'Cancelled';
@@ -9,7 +10,8 @@ export type WorkerRequest = RequestDetails & (
   { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; issue?: Order['fulfillmentIssue'];
     preferences?: Order['preferences']; packingUnverified?: true;
     delivery?: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'binOpen' | 'loadConfirmed' | 'interrupted'> & { label: string } } |
-  { type: 'service'; description: string; urgency: string; relatedOrderId?: string; resolution?: { note: string; resolvedAt: string } }
+  { type: 'service'; description: string; urgency: string; relatedOrderId?: string; access?: Escalation['access'];
+    resolution?: { note: string; resolvedAt: string } }
 );
 export type WorkerUpdate = { kind: 'claim' | 'release' | 'complete' | 'report-missing' | 'clear-issue'; type: WorkerRequest['type']; id: string;
   completion?: ServiceCompletion };
@@ -37,14 +39,19 @@ function orderRequestStatus(state: StoreState, order: Order, claimedBy?: string)
 
 export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, string>): WorkerRequest[] {
   const currentOwner = (owner?: string) => owner && accounts.has(owner) ? owner : undefined;
+  const inventory = inventoryFor(state);
+  const packingName = (itemId: string, name: string) => {
+    const volume = inventory.items[itemId]?.volumeMl ?? catalog.get(itemId)?.volumeMl;
+    return volume && !/\d+(?:\.\d+)?\s*(?:ml|l|litres?|liters?)\b/iu.test(name) ? `${name} ${volume} ml` : name;
+  };
   const orders: WorkerRequest[] = state.orders.flatMap((order) => {
     const claimedBy = order.assignment || orderPhase(order.phase) !== 'QUEUED' ? order.claimedBy : currentOwner(order.claimedBy);
     const status = orderRequestStatus(state, order, claimedBy);
     if (!status) return [];
     const { id, room, createdAt } = order;
     const lines = order.lines?.length ? order.lines : chargeForOrder(state.billing, order.id)?.lines;
-    const items = lines?.length ? lines.map(({ name, quantity }) => ({ name, quantity })) :
-      Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: catalog.get(item)?.englishName ?? item, quantity }));
+    const items = lines?.length ? lines.map(({ itemId, name, quantity }) => ({ name: packingName(itemId, name), quantity })) :
+      Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: packingName(item, catalog.get(item)?.englishName ?? item), quantity }));
     const assignment = order.assignment;
     return [{ type: 'order', id, room, createdAt, claimedBy, status, items, hasRoute: hasRobotRoute(room),
       ...(order.preferences?.length && { preferences: order.preferences }),
@@ -58,9 +65,10 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
     const { id, room, createdAt, urgency } = row;
     if (!id || (row.status !== 'Resolved' && !activeStay(state, room, row.stayId))) return [];
     const claimedBy = row.status === 'Resolved' ? row.claimedBy : currentOwner(row.claimedBy);
-    const status = row.status === 'Resolved' ? 'Completed' : claimedBy ? 'Claimed' : 'Waiting';
+    const status = row.status === 'Resolved' ? 'Completed' : row.access?.mode === 'awaiting-guest' ? 'On hold' : claimedBy ? 'Claimed' : 'Waiting';
     return [{ type: 'service', id, room, createdAt, claimedBy, status, urgency,
       description: row.englishTranslation || row.originalText,
+      ...(row.access && { access: row.access }),
       ...(row.fulfillment && { relatedOrderId: row.fulfillment.orderId }),
       ...(status === 'Completed' && row.resolution && { resolution: { note: row.resolution.note, resolvedAt: row.resolution.resolvedAt } }) }];
   });

@@ -13,6 +13,7 @@ import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-m
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
 import { projectHotelFleet, runWorkerDelivery, syncWorkerFleet, workerFleetOwner } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
+import { recoverLastReply } from '../../../lib/pal/conversation-recovery';
 import { applyTurn } from '../../../lib/pal/conversation';
 import { guestEmergency } from '../../../lib/pal/guest-emergency';
 import { noStore, type AssistantActor, type LiveDiagnostic } from '../../../lib/pal/contracts';
@@ -37,13 +38,13 @@ const sessionKey = (request: Request) => {
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)mehmaan_pal=([A-Za-z0-9_-]{43})(?:;|$)/u)?.[1];
   return token && digest(token);
 };
-function view(doc: RecordState, session: Session) {
+function view(doc: RecordState, session: Session, recover = false) {
   const localDemo = !hotelAccess();
   const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
   const state = hotelFleet?.state ?? doc.state;
   return {
     state: viewState(state, session.actor), revision: doc.revision, actor: session.actor,
-    live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo,
+    live: liveAvailable(session.actor.role), last: recover ? recoverLastReply(state, session) : session.conversation.last, localDemo,
     ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
     ...(session.actor.role === 'worker' && { workerRequests: workerRequests(state, workerAccounts()) }),
     ...(!localDemo && session.actor.role === 'staff' && { guestEmails: guestEmailStatuses(doc), emailConfigured: Boolean(guestMailSettings()) }),
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
       if (!existing) return unauthorized();
       const data = await withDatabase((doc) => {
         const session = sessionForRequest(doc, existing, request);
-        return session && { dashboard: view(doc, session), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
+        return session && { dashboard: view(doc, session, true), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
       }, false);
       if (!data) return unauthorized();
       if (data.mailDue) scheduleGuestEmails();
@@ -96,7 +97,7 @@ export async function GET(request: Request) {
         const saved = doc.sessions[existing];
         if (!saved || saved.expiresAt <= Date.now()) return;
         const session = sessionForRequest(doc, existing, request);
-        return session && view(doc, session);
+        return session && view(doc, session, true);
       }, false));
       if (resumed) return json(resumed);
       const rotated = await inDemo(existing, () => withDatabase((doc) => {
@@ -298,6 +299,7 @@ export async function POST(request: Request) {
       const interpreted = performance.now();
       if (request.signal.aborted) return json({ error: 'Request ended.' }, 499);
       const response = await withDatabase((doc) => {
+        if (request.signal.aborted) return;
         const session = sessionForRequest(doc, key, request);
         if (!session) return;
         if (command.op === 'manual') {
@@ -337,6 +339,7 @@ export async function POST(request: Request) {
         }
         if (command.turn.welcome && activeLive) activeLive.welcomeTurnId = command.turn.turnId;
         const turn = command.turn.welcome && activeLive ? { ...command.turn, newConversation: true as const } : command.turn;
+        const retry = session.actor.role === 'guest' && Object.hasOwn(session.conversation.turns, turn.turnId);
         const hotelFleet = hotel ? projectHotelFleet(doc) : undefined;
         const current = hotelFleet?.state ?? doc.state;
         const { state, result } = applyTurn(current, session.actor, session.conversation, turn, {
@@ -349,10 +352,12 @@ export async function POST(request: Request) {
         }
         const live = result.spoken && activeLive && !activeLive.echoed.includes(turn.turnId) ? activeLive : undefined;
         if (live) live.echoed.push(command.turn.turnId);
-        return { body: { result, ...view(doc, session) }, live, role: session.actor.role,
+        const replayedOrder = retry && result.status === 'completed' && result.receipts.some(({ tab }) => tab === 'orders');
+        return { body: { result, ...view(doc, session), ...(replayedOrder && { replayedOrder: true as const }),
+          ...(command.video && !activeLive && { videoFailed: true as const }) }, live, role: session.actor.role,
           mailDue: hotel && current !== state && guestMailDue(doc) };
       });
-      if (!response) return unauthorized();
+      if (!response) return request.signal.aborted ? json({ error: 'Request ended.' }, 499) : unauthorized();
       if ('mailDue' in response && response.mailDue) scheduleGuestEmails();
       const committed = performance.now();
       if (command.op === 'turn' && 'result' in response.body && response.body.result?.spoken) {

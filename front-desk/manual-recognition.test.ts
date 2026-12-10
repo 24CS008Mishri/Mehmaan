@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { manualRecognition, type CaptureView, type Recognition, type RecognitionResult } from './manual-recognition';
+import { isPlaybackEcho } from './turn-end';
 
 function harness() {
   vi.useFakeTimers();
@@ -24,6 +25,23 @@ function harness() {
 }
 
 afterEach(() => vi.useRealTimers());
+
+test('a denied permission leaves the browser draft usable without restarting the microphone', () => {
+  const { controls, sessions, submit, views } = harness();
+  controls.start();
+  sessions[0].onerror?.({ error: 'not-allowed' });
+  vi.advanceTimersByTime(10_000);
+  expect(sessions).toHaveLength(1);
+  expect(views.at(-1)?.error).toMatch(/browser site settings.*Wispr Flow.*typed input/u);
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test('echo matching suppresses assistant fragments and preserves corrections and isolated catalog words', () => {
+  const spoken = 'That’s two coffees for ₹180. Would you like me to place the order?';
+  expect(isPlaybackEcho('Would you like me to place the order?', spoken)).toBe(true);
+  expect(isPlaybackEcho('Actually, make it three.', spoken)).toBe(false);
+  expect(isPlaybackEcho('coffees', spoken)).toBe(false);
+});
 
 test('long pauses and recognition-end restart, interim revisions, and explicit Done submit one complete turn', () => {
   const { controls, sessions, submit, views, result, capture, end } = harness();

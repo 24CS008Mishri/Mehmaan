@@ -17,11 +17,15 @@ import type { GuestLifecycleFocus } from './guest-order-lifecycle';
 import type { PaymentOptions } from './guest-payment';
 import type { MayaInventoryDraft } from './maya-inventory';
 import type { CashChoice, WastageDraft } from './maya-operations';
+import type { ServiceDraft } from './guest-service';
+import type { OrderPaymentPreference } from './guest-language';
 
 export type Pending = {
   id: string; description: string; actions: StoreAction[]; receipts: ActionReceipt[]; success: string;
   fingerprint?: string; expiresAt: number; clarification?: CreationQuestion; intent?: string; cashSnapshot?: string[]; blocked?: string;
+  createdAt?: number;
   budget?: GuestBudget;
+  orderPaymentPreference?: OrderPaymentPreference;
   orderCondition?: OrderCondition;
   guestOrderVersions?: Record<string, string>;
   mayaInventorySummary?: ActionSummary;
@@ -29,6 +33,8 @@ export type Pending = {
 };
 export type Conversation = {
   pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
+  lastQuote?: TurnResult;
+  orderConfirmations?: Record<string, string>;
   paymentOrderId?: string; lastOrderPaymentId?: string; greeted?: boolean; offeredHelp?: boolean;
   checkoutInquiry?: CheckoutInquiry;
   paymentOptions?: PaymentOptions;
@@ -38,10 +44,12 @@ export type Conversation = {
   workerPackingChoice?: { ids: string[]; expiresAt: number; discrepancy: boolean; transcript: string };
   dispatchDraft?: { room?: string; robot?: number; orderId?: string; choices?: string[]; expiresAt: number };
   queueFocus?: { room?: string; choices: string[]; expiresAt: number };
-  orderChoice?: { ids: string[]; quantity: number; expiresAt: number; draft?: DraftOrderLine[]; index?: number; condition?: OrderCondition };
-  guestOffer?: GuestOffer & { expiresAt: number };
+  orderChoice?: { ids: string[]; quantity: number; expiresAt: number; draft?: DraftOrderLine[]; index?: number; condition?: OrderCondition;
+    paymentPreference?: OrderPaymentPreference };
+  guestOffer?: GuestOffer & { expiresAt: number; paymentPreference?: OrderPaymentPreference };
   allergyContext?: { allergens: FoodAllergen[]; expiresAt: number };
   guestOrderFocus?: GuestLifecycleFocus;
+  serviceDraft?: ServiceDraft & { expiresAt: number };
   lastConfirmed?: { id: string; result: TurnResult }; turns: Record<string, TurnResult>;
 };
 export type PalSession = { id: string; expiresAt: number; echoed: string[]; welcomeTurnId?: string };

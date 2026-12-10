@@ -6,6 +6,7 @@ import { dispatchSpeech } from './dispatch-speech';
 import { workerRequestNeedsAttention, type WorkerRequest } from '../worker-requests';
 import { numberFrom } from '../voice/inventory-command';
 import { serviceWorkOutstanding } from '../service-resolution';
+import { restrictedWorkerRequest } from './guest-authorization';
 
 type Context = { workerId: string; requests: readonly WorkerRequest[]; fleet: readonly RobotStatus[]; assignableRobots?: ReadonlySet<string> };
 type OrderRequest = Extract<WorkerRequest, { type: 'order' }>;
@@ -93,9 +94,6 @@ function answer({ workerId, requests, fleet: robots, assignableRobots }: Context
   const transcript = trimSpeechFillers(text);
   const clean = normalize(transcript);
   const parsed = dispatchSpeech(transcript);
-  if (/\b(?:bills?|billing|payments?|receipts?|folio|ledger|amount (?:due|paid)|checkout|check (?:in|out)|stay (?:history|records?)|guest (?:names?|details?))\b|बिल|भुगतान|ચુકવણી|બિલ/iu.test(clean)) {
-    return reply('Reception handles billing, guest records, and check-ins. I can help with requests and deliveries.');
-  }
   if (parsed.conflictingRooms || parsed.conflictingReferences || parsed.conflictingRobots) return reply('Which room, order, or robot should I check?', queue, 'missing');
 
   const open = requests.filter(isOpen);
@@ -231,10 +229,12 @@ function answer({ workerId, requests, fleet: robots, assignableRobots }: Context
 }
 
 export function answerWorkerTurn(context: Context, conversation: Conversation, turn: Turn, interpretation?: string): TurnResult {
-  const previous = conversation.turns[turn.turnId];
+  const previous = Object.hasOwn(conversation.turns, turn.turnId) ? conversation.turns[turn.turnId] : undefined;
   if (previous) return previous;
   const text = interpretation ?? turn.transcript ?? '';
-  const result: TurnResult = turn.welcome ? reply(`Hi, I’m your Worker Assistant. ${help}`) :
+  const result: TurnResult = restrictedWorkerRequest(turn.transcript ?? '') || restrictedWorkerRequest(text)
+    ? reply('Reception handles billing, guest records, and check-ins. I can help with requests and deliveries.') :
+    turn.welcome ? reply(`Hi, I’m your Worker Assistant. ${help}`) :
     /^(?:please )?(?:repeat(?: that)?|say (?:that|it) again)(?: please)?$/u.test(normalize(text)) && conversation.last
       ? { ...conversation.last, repeated: true }
       : turn.recap ? describeQueue(context.requests.filter(isOpen), 'open', queue) :

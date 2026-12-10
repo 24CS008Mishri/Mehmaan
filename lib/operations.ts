@@ -45,6 +45,8 @@ export interface Order {
 }
 
 export interface Escalation {
+  issue?: import('./pal/guest-service').RoomIssue;
+  access?: import('./pal/guest-service').RoomAccess;
   emergency?: import('./pal/guest-emergency').EmergencyKind;
   fulfillment?: FulfillmentReport;
   id?: string;
@@ -85,6 +87,7 @@ export type StoreAction =
   | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
+  | { type: 'SET_SERVICE_ACCESS'; id: string; access: NonNullable<Escalation['access']> }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
   | { type: 'RESET_DEMO' };
 
@@ -341,6 +344,12 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'ADD_ESCALATION':
       return { ...state, escalations: [...state.escalations, action.escalation] };
+
+    case 'SET_SERVICE_ACCESS': {
+      const index = state.escalations.findIndex(({ id }) => id === action.id);
+      if (index < 0) return state;
+      return storeReducer(state, { type: 'UPDATE_ESCALATION', index, changes: { access: action.access, claimedBy: undefined } });
+    }
 
     case 'UPDATE_ESCALATION':
       return {

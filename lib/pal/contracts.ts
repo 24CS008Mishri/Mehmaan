@@ -10,6 +10,9 @@ export type GuestPaymentMethod = 'online' | 'room' | 'cash';
 export type Turn = {
   turnId: string; locale: ReplyLocale;
   transcript?: string; alternativeTranscript?: string; confirm?: string; cancel?: boolean; recap?: boolean; welcome?: true;
+  voiceConfidence?: number;
+  voiceMode?: 'automatic' | 'manual';
+  confirmationTarget?: string | null;
   newConversation?: true;
   payment?: { orderId: string; method: GuestPaymentMethod };
   paymentComplete?: string;
@@ -22,6 +25,7 @@ export type TurnResult = {
   englishSpeech?: string;
   detail?: string;
   actionSummary?: ActionSummary;
+  actionPreviews?: ActionSummary[];
   paymentChoice?: { orderId: string; amountPaise: number; cash?: true };
   onlinePayment?: { orderId: string; attemptId: string };
   endConversation?: true;

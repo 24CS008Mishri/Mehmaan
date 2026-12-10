@@ -10,17 +10,22 @@ import { chromium } from 'playwright-core';
 const port = process.env.MEHMAAN_TALK_TEST_PORT || '3022';
 const base = `http://127.0.0.1:${port}`;
 const sqlitePath = join(mkdtempSync(join(tmpdir(), 'mehmaan-talk-')), 'demo.sqlite');
-const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-network.cjs'),
+const startServer = () => spawn(process.execPath, ['--require', resolve('tooling/block-pal-network.cjs'),
   'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', port], {
-  env: { ...process.env, PAL_MODE: 'demo', PAL_DATABASE_URL: '',
+  env: { ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'demo', PAL_DATABASE_URL: '',
     PAL_DB_PATH: sqlitePath,
     TAVUS_GUEST_API_KEY: 'guest-sentinel', TAVUS_STAFF_API_KEY: 'staff-sentinel',
     TAVUS_GUEST_PAL_ID: 'guest-sentinel', TAVUS_STAFF_PAL_ID: 'staff-sentinel',
     SARVAM_API_KEY: 'speech-sentinel', GROQ_API_KEY: '', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1' },
 });
 let output = '';
-server.stdout.on('data', (chunk) => { output += chunk; });
-server.stderr.on('data', (chunk) => { output += chunk; });
+function launchServer() {
+  const process = startServer();
+  process.stdout.on('data', (chunk) => { output += chunk; });
+  process.stderr.on('data', (chunk) => { output += chunk; });
+  return process;
+}
+let server = launchServer();
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ||
   ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
 const blocked = [];
@@ -28,6 +33,15 @@ const errors = [];
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 let browser;
+
+async function waitForServer() {
+  for (let i = 0; i < 80; i++) {
+    if (server.exitCode !== null) throw new Error('Talk test server exited');
+    if ((await fetch(base + '/api/status').catch(() => null))?.ok) return;
+    await pause(200);
+  }
+  throw new Error('Talk test server did not start. Build first.');
+}
 
 async function context(options) {
   const ctx = await browser.newContext({ ...options, serviceWorkers: 'block' });
@@ -84,14 +98,192 @@ async function context(options) {
   return ctx;
 }
 
-try {
-  for (let i = 0; i < 80; i++) {
-    if (server.exitCode !== null) throw new Error('Talk test server exited');
-    if ((await fetch(base + '/api/status').catch(() => null))?.ok) break;
-    if (i === 79) throw new Error('Talk test server did not start. Build first.');
-    await pause(200);
+async function verifyGuestTransactionContinuity() {
+  const ctx = await context();
+  try {
+    const transcriptions = ['Send two coffees.', 'Add it to my room bill.'];
+    const receipts = [];
+    const confirmationTurns = [];
+    let droppedResponse = false;
+    await ctx.route('**/api/stt', (route) => route.fulfill({ json: { transcript: transcriptions.shift() } }));
+    await ctx.route('**/api/tts', (route) => route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
+    await ctx.route('**/api/pal', async (route) => {
+      const command = route.request().method() === 'POST' && route.request().postDataJSON();
+      if (command) {
+        assert.notEqual(command.op, 'live-start');
+        assert.equal(command.video, undefined);
+      }
+      if (command?.turn?.transcript === 'Confirm.') {
+        confirmationTurns.push(command.turn);
+        if (!droppedResponse) {
+          const response = await route.fetch();
+          assert.equal(response.ok(), true);
+          const { result } = await response.json();
+          assert.equal(result.status, 'completed');
+          receipts.push(result.receipts[0].reference);
+          droppedResponse = true;
+          return route.abort('internetdisconnected');
+        }
+      }
+      return route.continue();
+    });
+    const page = await ctx.newPage();
+    await page.goto(base);
+    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    await page.evaluate(() => { window.talkAudio.denied = false; window.talkAudio.autoFinish = true; });
+    const panel = page.getByRole('region', { name: 'PAL actions' });
+    const snapshot = async () => (await (await ctx.request.get(base + '/api/pal')).json()).state;
+    const before = await snapshot();
+    const speak = async () => {
+      await button(page, 'Tap to speak').click();
+      await button(page, 'Done speaking').click();
+    };
+    await button(page, 'Use manual mode').click();
+    await speak();
+    await panel.getByText(/two coffees for ₹180/u).waitFor();
+    await button(page, 'Use Wispr Flow').click();
+    await page.getByRole('textbox').fill('Actually, make it three.');
+    await button(page, 'Send').click();
+    await panel.getByText(/three coffees for ₹270/u).waitFor();
+    await button(page, 'Type instead').click();
+    await page.getByRole('textbox', { name: 'Type your request' }).fill('Confirm.');
+    await button(page, 'Send').click();
+    await panel.getByText('Your order has already been placed successfully.', { exact: true }).waitFor();
+    assert.equal(confirmationTurns.length, 2);
+    assert.deepEqual(confirmationTurns[1], confirmationTurns[0]);
+    assert.equal(typeof confirmationTurns[0].confirmationTarget, 'string');
+    await speak();
+    await panel.getByText(/Added ₹270 to your room bill/u).waitFor();
+    const after = await snapshot();
+    const newOrders = after.orders.filter(({ id }) => !before.orders.some((order) => id === order.id));
+    assert.equal(newOrders.length, 1);
+    assert.equal(newOrders[0].id, receipts[0]);
+    assert.deepEqual(newOrders[0].items, ['coffee', 'coffee', 'coffee']);
+    const charges = Object.values(after.billing.charges).filter(({ orderId }) => orderId === newOrders[0].id);
+    assert.equal(charges.length, 1);
+    assert.equal(charges[0].status, 'room');
+    assert.equal(charges[0].amountPaise, 27000);
+    assert.deepEqual(after.billing.attempts, before.billing?.attempts ?? {});
+    console.log('Guest transaction continuity passed with a post-commit disconnect, microphone fixtures, and the Wispr and typed inputs.');
+  } finally {
+    await ctx.close();
   }
+}
+
+async function verifyVoiceFailureRecovery() {
+  const ctx = await context();
+  try {
+    let finalTranscript;
+    let failAudio = true;
+    let businessTurns = 0;
+    await ctx.route('**/api/pal', (route) => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON();
+        assert.notEqual(body.op, 'live-start');
+        assert.equal(body.video, undefined);
+        if (body.op === 'turn') businessTurns++;
+      }
+      return route.continue();
+    });
+    await ctx.route('**/api/stt', (route) => route.fulfill({ json: finalTranscript ? { transcript: finalTranscript } : { transcript: '' } }));
+    await ctx.route('**/api/tts', (route) => route.fulfill(failAudio ? { status: 502, json: { error: 'unavailable' } } :
+      { contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
+    const page = await ctx.newPage();
+    await page.goto(base);
+    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    const panel = page.getByRole('region', { name: 'PAL actions' });
+    const type = async (text) => {
+      await button(page, 'Type instead').click();
+      await page.getByRole('textbox', { name: 'Type your request' }).fill(text);
+      await button(page, 'Send').click();
+    };
+    await button(page, 'Use manual mode').click();
+    await type('Send two coffees.');
+    await panel.getByText('That’s two coffees for ₹180. Would you like me to place the order?', { exact: true }).waitFor();
+    await panel.getByText(/Audio playback is unavailable/).waitFor();
+    await button(page, 'Tap to speak').click();
+    await page.getByText(/Microphone access was denied.*Wispr Flow/).waitFor();
+    assert.equal(businessTurns, 1);
+    await page.evaluate(() => { window.talkAudio.denied = false; });
+    await button(page, 'Continue speaking').click();
+    await button(page, 'Done speaking').waitFor();
+    await page.evaluate(() => {
+      window.talkAudio.captionEngine.onresult({ results: [Object.assign([{ transcript: 'Yes' }], { isFinal: true })] });
+    });
+    await button(page, 'Done speaking').click();
+    await page.getByText(/could not finish transcription/).waitFor();
+    assert.equal(await page.getByRole('textbox', { name: 'Type or edit your instruction' }).inputValue(), 'Yes');
+    assert.equal(businessTurns, 1);
+    failAudio = false;
+    await type('Actually, make it three.');
+    const spoken = 'Updated to three coffees for ₹270. Shall I confirm?';
+    await panel.getByText(spoken, { exact: true }).waitFor();
+    await button(page, 'Stop speaking').waitFor();
+    const previousPauses = await page.evaluate(() => window.talkAudio.paused);
+    finalTranscript = spoken;
+    await button(page, 'Tap to speak').click();
+    await button(page, 'Done speaking').click();
+    await button(page, 'Tap to speak').waitFor();
+    assert((await page.evaluate(() => window.talkAudio.paused)) > previousPauses);
+    assert.equal(businessTurns, 2);
+    failAudio = true;
+    await type('Confirm.');
+    await panel.getByText(/How would you like to pay the ₹270/).waitFor();
+    await panel.getByText(/Audio playback is unavailable/).waitFor();
+    const replayed = page.waitForResponse((response) => response.url().endsWith('/api/tts'));
+    await button(page, 'Replay reply').click();
+    await replayed;
+    assert.equal(businessTurns, 3);
+    console.log('Voice failure checks passed for denied permission, unsubmitted STT fallback, interrupted playback, echo suppression, and replay after TTS failure.');
+  } finally { await ctx.close(); }
+}
+
+async function verifyServerRestart() {
+  const ctx = await context();
+  try {
+    await ctx.route('**/api/tts', (route) => route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
+    const page = await ctx.newPage();
+    await page.goto(base);
+    await page.getByText('Room 1002', { exact: true }).first().waitFor();
+    const snapshot = async () => (await (await ctx.request.get(base + '/api/pal')).json());
+    const initial = await snapshot();
+    async function type(text) {
+      await button(page, 'Type instead').click();
+      await page.getByRole('textbox', { name: 'Type your request' }).fill(text);
+      const pending = page.waitForResponse((res) => res.url().endsWith('/api/pal') && res.request().method() === 'POST' &&
+        res.request().postDataJSON().turn?.transcript === text);
+      await button(page, 'Send').click();
+      return (await (await pending).json()).result;
+    }
+    assert.ok((await type('Send coffee.')).pending);
+    const placement = await type('Confirm.');
+    assert.equal(placement.status, 'completed');
+    const draft = await type('Send two teas.');
+    assert.ok(draft.pending);
+    const before = await snapshot();
+    const old = server;
+    const exited = new Promise((resolve) => old.once('exit', resolve));
+    old.kill();
+    await exited;
+    server = launchServer();
+    await waitForServer();
+    await page.reload();
+    await page.getByText(draft.spoken, { exact: true }).waitFor();
+    const after = await snapshot();
+    assert.equal(after.actor.id, initial.actor.id);
+    assert.equal(after.last.pending.id, draft.pending.id);
+    assert.deepEqual(after.state.orders, before.state.orders);
+    assert.deepEqual(after.state.billing, before.state.billing);
+    assert.equal(after.state.billing.charges['charge-' + placement.receipts[0].reference].status, 'choice');
+    console.log('Server restart preserved the earlier order and payment choice, and restored the same unconfirmed quote.');
+  } finally { await ctx.close(); }
+}
+
+try {
+  await waitForServer();
   browser = await chromium.launch({ executablePath, headless: true });
+  await verifyVoiceFailureRecovery();
+  await verifyGuestTransactionContinuity();
   const ctx = await context({ viewport: { width: 390, height: 840 }, isMobile: true, hasTouch: true });
   const transcriptions = ['મારે બે પાણીની બોટલ જોઈએ છે.', 'હા.', null];
   let uploaded = 0;
@@ -169,7 +361,7 @@ try {
   await actions.getByText('Order confirmed ✓', { exact: true }).waitFor();
   await actions.getByText(/Gujarati audio is unavailable/).waitFor();
   const receipt = actions.locator('.folio-receipt');
-  await receipt.getByText('2 × Water bottle · ₹40', { exact: true }).waitFor();
+  await receipt.getByText(/^2 × Water bottle(?: ·|,) ₹40$/u).waitFor();
   await button(page, 'Payment options').waitFor();
   const reference = await receipt.locator('.folio-reference').textContent();
   assert.equal(uploaded, 2);
@@ -296,7 +488,12 @@ try {
     window.talkAudio.staleCaptionEngine?.onresult({ results: [Object.assign([{ transcript: 'Yes' }], { isFinal: true })] });
   });
   await utterance('Yes, but make it three');
+  const recoveredDraft = automatic.getByRole('textbox', { name: 'Type or edit your instruction' });
+  await recoveredDraft.waitFor();
+  assert.equal(await recoveredDraft.inputValue(), 'Yes, but make it three');
+  await automatic.getByRole('button', { name: 'Send', exact: true }).click();
   await autoActions.getByText('Updated to three 500 ml water bottles for ₹60. Shall I confirm?', { exact: true }).waitFor();
+  await button(automatic, 'Tap to speak').click();
   await automatic.waitForFunction(() => window.talkAudio.captures >= 3);
   await utterance('Yes confirm', false);
   const ordered = autoActions.locator('.folio-receipt').filter({ hasText: 'Order confirmed' });
@@ -446,7 +643,7 @@ try {
       await button(guest, 'Simulate successful payment').click();
       await qr.getByRole('heading', { name: 'Payment recorded' }).waitFor();
       assert.equal((await snapshot()).billing.attempts[pending[0].id].status, 'paid');
-      await panel.getByText(`Your ₹40 payment was recorded. ${offer}`, { exact: true }).waitFor();
+      await panel.getByText(`Your ₹40 payment was recorded in the demo. ${offer}`, { exact: true }).waitFor();
     } else {
       await button(guest, 'View room bill').waitFor();
       const replay = await flow.request.post(base + '/api/pal', { data: { op: 'turn', turn: requests.find(({ transcript }) => transcript === approval) } });
@@ -460,7 +657,9 @@ try {
       await panel.getByText(expected, { exact: true }).waitFor();
       assert.deepEqual((await snapshot()).billing, finishState.billing);
       await speak('Yes, send two towels.', 5);
-      await panel.getByText('2 × Towel, ₹0. Confirm?', { exact: true }).waitFor();
+      await panel.getByText('The two towels are complimentary. Shall I place the request?', { exact: true }).waitFor();
+      await panel.getByRole('region', { name: 'Order preview' }).locator('dl > div')
+        .filter({ has: guest.getByText('Total', { exact: true }) }).getByText('₹0', { exact: true }).waitFor();
       await speak('Confirm it.', 6);
       await panel.getByText(new RegExp(`Order .* received\\. ${offer.replace('?', '\\?')}`, 'u')).waitFor();
       await speak('Uh, no, thank you.', 7);
@@ -474,6 +673,7 @@ try {
     }
     await flow.close();
   }
+  await verifyServerRestart();
   assert.deepEqual(blocked, []);
   assert.deepEqual(errors, []);
   assert.equal(liveStarts, 0);

@@ -49,11 +49,15 @@ function mentions(text: string, catalog: readonly InventoryItem[]) {
         const label = catalog.find((item) => item.id === id)?.unit.toLowerCase();
         return label && [label, `${label}s`].includes(words[unit]);
       })) ? unit - 1 : index - 1;
+      const descriptor = words[at];
+      const sizing = /^(?:small|smaller|large|larger|big|bigger)$/u.test(descriptor ?? '');
+      const sized = sizing && itemChoice(descriptor, catalog.filter(({ id }) => ids.has(id)));
+      if (sized) at--;
       // Sizes such as “two 500 ml bottles of water” are part of the catalogue alias, not the count.
       const count = spokenNumber(words[at]);
       const explicitQuantity = count !== undefined || ['a', 'an'].includes(words[at]);
       if (!explicitQuantity) at = index;
-      items.push({ ids: [...ids], quantity: count ?? 1, start: at, end: index + size, explicitQuantity });
+      items.push({ ids: sized ? [sized.id] : [...ids], quantity: count ?? 1, start: at, end: index + size, explicitQuantity });
       index += size - 1;
       break;
     }
@@ -147,8 +151,12 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   const replacement = target && !/^(?:not|no)\b/iu.test(target) ? mentions(target, catalog).items : [];
   const editQuantity = revisedQuantity(text);
   const prior = source ?? segments.slice(initial ? 1 : 0, -1).join(' ');
-  const explicitSources = mentions(prior, catalog).items.flatMap(({ ids }) => ids);
-  const targeted = explicitSources.length ? explicitSources : !replacement.length ? mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
+  const sourceMentions = mentions(prior, catalog).items;
+  const explicitSources = sourceMentions.flatMap(({ ids }) => ids);
+  const namedQuantity = !source && replacement.length === 1 && replacement[0].explicitQuantity &&
+    /\b(?:make (?:it|that|them)|change (?:it|that|the quantity) to|set (?:it|the quantity) to)\b/u.test(clean);
+  const targeted = explicitSources.length ? explicitSources : namedQuantity ? replacement[0].ids :
+    !replacement.length ? mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
   const indexes = lines.flatMap(({ ids }, index) => ids.some((id) => targeted.includes(id)) ? [index] : []);
   if (!replacement.length && !editQuantity) {
     if (segments.length > 1 && /\b(?:not|no)\b/u.test(clean)) return { kind: 'clarify', message: 'What would you like instead?' };
@@ -159,10 +167,22 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   if (replacement.length > 1) return { kind: 'clarify', message: 'Which product should replace that item?' };
   const original = lines[index];
   const entry = replacement[0];
+  if (source && sourceMentions.length !== 1) return { kind: 'clarify', message: 'Which item in the quote should I replace?' };
+  const sourceCount = source && sourceMentions[0]?.explicitQuantity ? sourceMentions[0].quantity : original.quantity;
+  if (source && (sourceCount < 1 || sourceCount > original.quantity)) {
+    return { kind: 'clarify', message: 'That many are not in your quote. How many would you like to replace?' };
+  }
   const quantity = entry?.explicitQuantity ? entry.quantity : editQuantity ?
-    editQuantity.relative ? original.quantity + editQuantity.count : editQuantity.count : original.quantity;
+    editQuantity.relative ? original.quantity + editQuantity.count : editQuantity.count : sourceCount;
   if (quantity < 0 || quantity > 250) return { kind: 'clarify', message: 'That quantity is outside the available order limits. How many would you like?' };
-  const updated = lines.flatMap((line, at) => at === index ? quantity ? [{ ...line, quantity, ids: entry?.ids ?? line.ids }] : [] : [line]);
+  const remaining = source && entry ? original.quantity - sourceCount : 0;
+  const updated = lines.flatMap((line, at) => {
+    if (at !== index) return [line];
+    return [
+      ...(remaining ? [{ ...line, quantity: remaining }] : []),
+      ...(quantity ? [{ ...line, quantity, ids: entry?.ids ?? line.ids }] : []),
+    ];
+  });
   return { kind: 'revise', lines: updated };
 }
 

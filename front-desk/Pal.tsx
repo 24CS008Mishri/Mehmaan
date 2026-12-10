@@ -11,7 +11,7 @@ import { chargeForOrder, formatINR } from '../lib/billing';
 import TavusVideo from './TavusVideo';
 import LiveCall from './LiveCall';
 import { isVoiceLocale, languageNames, speechVoice, tavusLanguage, voiceLocales } from '../lib/voice/languages';
-import type { VoiceEvidence } from './turn-end';
+import { isPlaybackEcho, type VoiceEvidence } from './turn-end';
 import { emergencyGuidance, guestEmergency } from '../lib/pal/guest-emergency';
 
 export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, stock = false }: {
@@ -44,7 +44,9 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   const welcomeCapture = useRef(false);
   const interruptedWelcome = useRef(false);
   const welcomeSpeech = useRef('');
-  const earlyTurn = useRef<{ transcript: string; evidence?: VoiceEvidence }>(undefined);
+  const interruptedPlayback = useRef('');
+  const captureConfirmationTarget = useRef<string | null>(null);
+  const earlyTurn = useRef<{ input: Omit<Turn, 'turnId' | 'locale'>; evidence?: VoiceEvidence }>(undefined);
   const resumeTimer = useRef<number>(undefined);
   const inflight = useRef<AbortController>(undefined);
   const [draftMode, setDraftMode] = useState<'wispr' | 'typed'>();
@@ -60,7 +62,6 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   const [video, setVideo] = useState<LiveRoom>();
   const [connected, setConnected] = useState(false);
   const [remoteSpeaking, setRemoteSpeaking] = useState(false);
-  const [captionStarted, setCaptionStarted] = useState(false);
   const echoTiming = useRef<VoiceEvidence>(undefined);
   const suppressResume = useRef(false);
   const [cleanup, setCleanup] = useState<'ending' | 'retry'>();
@@ -77,7 +78,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     setPreview(text);
     if (!welcomeCapture.current || !text.trim()) return;
     const heard = text.toLowerCase().trim();
-    if (welcomeSpeech.current && welcomeSpeech.current.startsWith(heard)) return;
+    if (welcomeSpeech.current && (welcomeSpeech.current.startsWith(heard) || isPlaybackEcho(heard, welcomeSpeech.current))) return;
     interruptedWelcome.current = true;
     stop();
   }, [stop]);
@@ -90,7 +91,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   useEffect(() => {
     const checked = new AbortController();
     window.speechSynthesis?.getVoices();
-    void fetch('/api/status', { signal: checked.signal, cache: 'no-store' })
+    void fetch('/api/status', { signal: AbortSignal.any([checked.signal, AbortSignal.timeout(5000)]), cache: 'no-store' })
       .then((response) => response.json()).then((status) => {
         if (!checked.signal.aborted) setSpeechReady(status.sarvam === true);
       }).catch(() => { if (!checked.signal.aborted) setSpeechReady(false); });
@@ -123,7 +124,6 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     setVideo(undefined);
     setConnected(false);
     setRemoteSpeaking(false);
-    setCaptionStarted(false);
     try {
       const reply = await request({ op: 'live-end' }, actor?.id);
       hasVideo.current = !reply.ended;
@@ -164,7 +164,6 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       setVideo(undefined);
       setConnected(false);
       setRemoteSpeaking(false);
-      setCaptionStarted(false);
       setNotice('The live session ended. Continue by text.');
     }, Math.max(0, video.expiresAt - Date.now()));
     return () => window.clearTimeout(timeout);
@@ -176,6 +175,13 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     resumeTimer.current = window.setTimeout(() => {
       if (activeVoice.current && mounted.current) setAutoStart((previous) => previous + 1);
     }, 220);
+  }
+
+  function pauseAutomaticListening() {
+    activeVoice.current = false;
+    window.clearTimeout(resumeTimer.current);
+    setVoiceActive(false);
+    setAutoStart(0);
   }
 
   function endConversation() {
@@ -204,15 +210,15 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
 
   function playReply(reply: TurnResult, evidence?: VoiceEvidence, readyAt?: number, finished = resumeListening, forceAudio = false) {
     if (!forceAudio && (video || ending.current)) return;
+    window.clearTimeout(resumeTimer.current);
     const selected = reply.speechLocale ?? locale;
     const fallback = !speechVoice(selected) && englishAudio && reply.englishSpeech;
     const language = fallback ? 'en-IN' : selected;
-    if (speechReady && !speechVoice(language)) { finished(); return; }
     const replyLang = language === 'gu-IN' ? 'gujarati' : language === 'hi-IN' ? 'hindi' :
       language === 'hi-IN-x-hinglish' ? 'hinglish' : 'english';
     setAudioIssue('');
     play({ reply: fallback || reply.spoken, replyLang, locale: speechVoice(language)?.locale ?? language, role: speechRole },
-      speechReady === true, () => undefined, () =>
+      speechReady === true && Boolean(speechVoice(language)), () => undefined, () =>
       setAudioIssue(language === 'gu-IN' ? 'Gujarati audio is unavailable here. You can still read the reply or replay it.' :
         'Audio playback is unavailable. You can still read the reply or replay it.'), finished, () => {
       const speechEnd = evidence?.speechEndedAt;
@@ -228,7 +234,6 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     lock.current = true;
     stop();
     if (video) {
-      setCaptionStarted(false);
       echoTiming.current = evidence;
     }
     suppressResume.current = false;
@@ -248,7 +253,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       detected.current = evidence.language;
       setLocale(evidence.language);
     }
-    const command = original ?? { ...input, locale: autoDetect ?
+    const confirmationTarget = actor?.role === 'guest' && input.transcript
+      ? input.confirmationTarget === undefined ? (output ?? last)?.pending?.id ?? null : input.confirmationTarget
+      : undefined;
+    const command = original ?? { ...input, confirmationTarget, locale: autoDetect ?
       detected.current ?? (input.welcome ? last?.speechLocale : undefined) ?? locale : locale, turnId: crypto.randomUUID() };
     const controller = new AbortController();
     inflight.current = controller;
@@ -266,7 +274,8 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       }
       if (emergency) setNotice('');
       setRetry(undefined);
-      const result = reply.result;
+      const result = reply.replayedOrder && (reply.result.speechLocale ?? locale) === 'en-IN'
+        ? { ...reply.result, spoken: 'Your order has already been placed successfully.' } : reply.result;
       const readyAt = performance.now();
       if (evidence) performance.measure('mehmaan:pal-response', { start: requestStarted, end: readyAt });
       suppressResume.current = Boolean(result.onlinePayment);
@@ -300,7 +309,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         inflight.current = undefined; lock.current = false; setBusy(false);
         const early = earlyTurn.current;
         earlyTurn.current = undefined;
-        if (early) void send({ transcript: early.transcript }, undefined, early.evidence);
+        if (early) void send(early.input, undefined, early.evidence);
       }
     }
   }
@@ -331,7 +340,11 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   const micProps = {
     locale: inputLocale, assistant, centerpiece: true, disabled: busy || speechReady === undefined || (Boolean(video) && (!connected || remoteSpeaking)),
     handsFree, autoStart: voiceActive ? autoStart : undefined, awaitingConfirmation: Boolean(answer?.pending),
-    speaking: playing || remoteSpeaking, onListening: captureChanged, onCaption: captionChanged, onBeforeStart: () => {
+    speaking: playing || remoteSpeaking, onListening: captureChanged, onCaption: captionChanged, onBeforeStart: (automatic?: boolean) => {
+      if (automatic && (lock.current || playing || preparing || remoteSpeaking)) return false as const;
+      window.clearTimeout(resumeTimer.current);
+      interruptedPlayback.current = playing || preparing || remoteSpeaking ? answer?.spoken ?? '' : '';
+      captureConfirmationTarget.current = answer?.pending?.id ?? null;
       stop();
       setDraftMode(undefined);
       if (handsFree) { activeVoice.current = true; setVoiceActive(true); }
@@ -348,33 +361,31 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     },
     onSubmit: (value: string, evidence?: VoiceEvidence) => {
       const text = value.trim().slice(0, 500);
+      if (isPlaybackEcho(text, interruptedPlayback.current)) {
+        interruptedPlayback.current = '';
+        setPreview('');
+        resumeListening();
+        return;
+      }
+      const confidence = evidence?.confidence;
+      const input = { transcript: text, alternativeTranscript: evidence?.alternative?.trim().slice(0, 500) || undefined,
+        confirmationTarget: captureConfirmationTarget.current,
+        voiceMode: evidence?.mode,
+        voiceConfidence: confidence !== undefined && confidence >= 0 && confidence <= 1 ? confidence : undefined };
       if (welcomeCapture.current) {
         welcomeCapture.current = false;
-        if (text && welcomeSpeech.current.startsWith(text.toLowerCase())) { resumeListening(); return; }
-        if (lock.current && text) { earlyTurn.current = { transcript: text, evidence }; return; }
+        if (text && (welcomeSpeech.current.startsWith(text.toLowerCase()) || isPlaybackEcho(text, welcomeSpeech.current))) { resumeListening(); return; }
+        if (lock.current && text) { earlyTurn.current = { input, evidence }; return; }
       }
-      if (text) void send({ transcript: text, alternativeTranscript: evidence?.alternative?.trim().slice(0, 500) || undefined }, undefined, evidence);
+      if (text) void send(input, undefined, evidence);
     },
   };
   const voiceInput = speechReady && !browserMic ? <ManualSarvamInput key={captureVersion} {...micProps}
     locale={autoDetect ? 'unknown' : inputLocale} recognitionLocale={inputLocale} onFallback={() => setBrowserMic(true)}
+    onDeviceFailure={pauseAutomaticListening}
     onTranscriptionFailure={(diagnostic) => {
-      if (!activeVoice.current) return;
-      if (video) {
-        setNotice('I didn’t catch that. Please say it again.');
-        resumeListening();
-        return;
-      }
-      const clarification = replyLanguage === 'gujarati' ? 'મને સ્પષ્ટ સંભળાયું નહીં. ફરી કહેશો?' :
-        replyLanguage === 'hindi' || replyLanguage === 'hinglish' ? 'साफ़ सुनाई नहीं दिया। फिर से कहेंगे?' :
-          'I didn’t catch that. Please say it again.';
-      setNotice(`${clarification} ${diagnostic}`);
-      play({ reply: clarification, replyLang: replyLanguage, role: speechRole }, speechReady, () => undefined, () => undefined, () => {
-        if (!activeVoice.current) return;
-        setAutoStart(0);
-        setCaptureVersion((previous) => previous + 1);
-        resumeListening();
-      });
+      pauseAutomaticListening();
+      setNotice(`${diagnostic} Retry transcription, review the draft, or use Wispr Flow or typed input.`);
     }} /> : <ManualBrowserInput key={captureVersion} {...micProps} />;
   function callAction(input: Omit<Turn, 'turnId' | 'locale'>) {
     if (lock.current || remoteSpeaking) return;
@@ -418,16 +429,14 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     if (liveNotice) card = <>{card}<p role="status">{liveNotice}</p>{retry &&
       <button onClick={() => void send({}, retry)}>Retry previous turn</button>}</>;
     return <LiveCall assistant={isStaff ? 'MAYA' : 'VAANI'} stageRef={microphone} connected={connected} busy={busy} listening={listening}
-      speaking={remoteSpeaking} transcript={transcript} interim={preview} speech={captionStarted && !busy ? answer : undefined}
+      speaking={remoteSpeaking} transcript={transcript} interim={preview} speech={!busy ? answer : undefined}
       language={inputLocale} history={captions} card={card} mic={voiceInput} onEnd={() => {
         endConversation(); void endVideo();
       }} media={<TavusVideo room={video} label={assistant + ' live video'} muted={listening} stage
         onReady={() => { setConnected(true); setHandsFree(true); activeVoice.current = true; setVoiceActive(true); void send({ welcome: true }); }}
-        onSpeaking={(active, interrupted) => {
+        onSpeaking={(active) => {
           setRemoteSpeaking(active);
-          if (interrupted) setCaptionStarted(false);
           if (active) {
-            setCaptionStarted(true);
             const started = echoTiming.current?.speechEndedAt;
             if (started !== undefined) performance.measure('mehmaan:end-of-speech-to-echo-start', { start: started });
             echoTiming.current = undefined;
@@ -530,11 +539,22 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       {answer?.englishSpeech && answer.speechLocale && !speechVoice(answer.speechLocale) && <label>
         <input type="checkbox" checked={englishAudio} onChange={(event) => setEnglishAudio(event.target.checked)} /> Use English audio
       </label>}
-      {answer && !busy && !video && cleanup !== 'ending' &&
-        (!answer.speechLocale || Boolean(speechVoice(answer.speechLocale)) || englishAudio) && <button className="talk-quiet" type="button"
+      {answer && !busy && !video && cleanup !== 'ending' && <button className="talk-quiet" type="button"
           disabled={listening} onClick={() => playReply(answer)}>Replay reply</button>}
       {answer?.detail && <p className="talk-transcript">{answer.detail}</p>}
-      {!isStaff && !worker && !busy && answer?.pending && answer.actionSummary && <section className="folio-receipt" aria-label="Order preview">
+      {!isStaff && !worker && !video && !busy && transcript && answer?.missing === 'transcript' &&
+        <button type="button" className="talk-quiet" onClick={() => {
+          endConversation();
+          setDraftMode('typed');
+          setDraft(transcript);
+        }}>Edit transcript</button>}
+      {!isStaff && !worker && !busy && answer?.pending && answer.actionPreviews?.map(({ title, fields }) =>
+        <section key={title} className="folio-receipt" aria-label={title}>
+          <h3>{title}</h3>
+          <dl>{fields.map(({ label, value }, index) => <div key={label + index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <small>Awaiting confirmation</small>
+        </section>)}
+      {!isStaff && !worker && !busy && answer?.pending && !answer.actionPreviews?.length && answer.actionSummary && <section className="folio-receipt" aria-label="Order preview">
         <h3>{answer.actionSummary.title}</h3>
         <dl>{answer.actionSummary.fields.map(({ label, value }, index) => <div key={label + index}>
           <dt>{label}</dt><dd>{value}</dd>
