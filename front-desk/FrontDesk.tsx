@@ -1,4 +1,6 @@
 'use client';
+
+import CoreIndicator from './intelligence/CoreIndicator';
 import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
 
 import DeliveryDesk from '../ROS2 Simulation/phase2/DeliveryDesk';
@@ -78,10 +80,10 @@ function Desk({ hotel }: { hotel: boolean }) {
 }
 
 function FleetDesk({ hotel }: { hotel: boolean }) {
-  const { actor, storageIssue } = useStore();
+  const { actor, storageIssue, guestSessionEnded } = useStore();
   if (actor?.role === 'worker') return <WorkerDashboard key={actor.id} workerId={actor.workerId} />;
-  if (actor) return <Dashboard key={actor.id} hotel={hotel} />;
-  return hotel && !storageIssue ? <StaySignIn /> : <DeskLoading issue={storageIssue} />;
+  if (actor) return <Dashboard key={actor.role === 'guest' ? actor.id + ':' + actor.room : actor.id} hotel={hotel} />;
+  return hotel && !storageIssue ? <StaySignIn ended={guestSessionEnded} /> : <DeskLoading issue={storageIssue} />;
 }
 
 function GuestDeliveryUpdate({ orders, conversationLocale }: { orders: Order[]; conversationLocale?: ReplyLocale }) {
@@ -218,6 +220,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
               </Link>;
             })}
             <Link href={state.simulation || state.hotelSimulation ? `/simulation/${staff ? 'staff' : 'guest'}` : '/simulation/preview'} prefetch={false}>Simulation</Link>
+            {staff && <CoreIndicator hotel={hotel} />}
           </nav>
         </aside>}
 

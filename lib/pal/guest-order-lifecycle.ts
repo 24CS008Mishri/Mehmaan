@@ -1,6 +1,6 @@
 import { hasDeliveryRoute, robotForRoom } from '../../ROS2 Simulation/phase4b/routes';
 import { chargeForOrder, formatINR, type BillLine } from '../billing';
-import { guestAmendmentBlock, guestCancellationBlock, guestCollectionRecorded, guestOrderActive } from '../guest-order-policy';
+import { guestAmendmentBlock, guestCancellationBlock, guestCollectionRecorded, guestOrderActive, guestOrderVersion } from '../guest-order-policy';
 import { guestOrderStatus } from '../guest-tracking';
 import { amendOrderStock, lineTotal, sameLines, type Inventory, type InventoryItem } from '../inventory';
 import { displayOrderItems, hasRobotRoute, itemQuantities, robotRoster } from '../order-details';
@@ -13,7 +13,7 @@ type Amendment = { source: string; replacement?: string; whole?: boolean; delta?
 type Discrepancy = { source: string; report: string; category: FulfillmentReport['kind']; received?: number; missing?: number };
 type Intent = { kind: 'amend'; edit: Amendment } | { kind: 'cancel'; all: boolean; source: string } |
   { kind: 'track'; source: string; delay: boolean; report: boolean } | { kind: 'discrepancy'; issue: Discrepancy };
-type Focus = { ids: string[]; request?: Intent; expiresAt: number };
+type Focus = { ids: string[]; request?: Intent; expiresAt: number; versions?: Record<string, string> };
 export type GuestLifecycleFocus = Focus;
 type Outcome = {
   spoken: string; status?: TurnResult['status']; link?: TurnResult['link']; focus?: Focus;
@@ -305,11 +305,24 @@ export function guestOrderLifecycle(input: Input): Outcome | undefined {
   if (orders.length !== 1) {
     const choices = orders.slice(0, 5);
     return { spoken: `Which order do you mean? ${choices.map((order, index) => `${index + 1}. ${orderName(order, input)} order ${order.id.slice(0, 8)}.`).join(' ')}`,
-      status: 'missing', focus: { ids: choices.map(({ id }) => id), request: intent, expiresAt: input.now + 600_000 } };
+      status: 'missing', focus: { ...orderFocus(choices), request: intent } };
   }
   const [order] = orders;
+  const contextual = !fresh || !input.explicitRefs.length && /\b(?:that order|this order|that one)\b/u.test(input.clean) &&
+    input.focus?.ids.length === 1 && input.focus.ids[0] === order.id;
+  const version = input.focus?.versions?.[order.id];
+  if (intent.kind !== 'track' && contextual && version && input.focus!.expiresAt > input.now &&
+      version !== guestOrderVersion(order, input.state.billing)) {
+    return { spoken: 'The order or payment status changed. Please ask for its current status before choosing an action.', status: 'missing',
+      focus: { ids: [], expiresAt: input.now } };
+  }
   const outcome = intent.kind === 'amend' ? amend(order, intent.edit, input) : intent.kind === 'cancel' ? cancel(orders, false, input) :
     intent.kind === 'discrepancy' ? serviceReport(order, intent.issue, input) : intent.report ?
       serviceReport(order, { source: intent.source, report: input.original, category: 'delivery-delay' }, input) : track(order, intent.delay, input);
-  return { ...outcome, focus: { ids: [order.id], expiresAt: input.now + 600_000 } };
+  return { ...outcome, focus: orderFocus(orders) };
+
+  function orderFocus(choices: Order[]): Focus {
+    return { ids: choices.map(({ id }) => id), expiresAt: input.now + 600_000,
+      versions: Object.fromEntries(choices.map(order => [order.id, guestOrderVersion(order, input.state.billing)])) };
+  }
 }

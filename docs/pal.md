@@ -66,7 +66,7 @@ node -e "const crypto = require('node:crypto'); const password = crypto.randomBy
 
 Give the generated password to the worker. Set `PAL_WORKER_ACCOUNTS` to a JSON object that maps each lowercase username to their generated hash, then restart the server. For Docker Compose, put the same variables in its `.env` file. Choose **Worker sign-in** on the hotel sign-in screen. A worker can claim a request in **Request Queue**, see its details in **Prepare & Load**, and complete service requests there.
 
-For live Room 102 deliveries, start the local hotel with `npm run dev:hotel`. Claim the order, choose **Assign food robot**, open the live view and confirm loading. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order.
+For live deliveries, start the Ubuntu hotel with `npm run dev:hotel`. When the Worker claims an eligible order, the hotel queues it for that room’s robot. Open the delivery from **Prepare & Load** and confirm loading once the robot stops and opens its bin. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order. [Live fleet setup and supported rooms](../ROS2%20Simulation/README.md#run-the-authenticated-hotel)
 
 Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. In the live hotel, Reception can check guests into rooms listed by connected ROS 2 controllers.
 

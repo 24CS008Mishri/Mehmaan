@@ -1723,6 +1723,14 @@ test('hotel guest codes isolate rooms and expire at checkout', async () => {
   const emailView = await (await get(reception)).json();
   expect(emailView.guestEmails).toContainEqual(expect.objectContaining({ kind: 'checkout', to: 'guest-102@example.com', status: 'queued' }));
   expect((await get(guest102)).status).toBe(401);
+  expect((await post({ op: 'check-in', room: '102', email: 'guest-102@example.com' }, reception)).status).toBe(409);
+  expect(emailView.roomOperations.tasks).toHaveLength(1);
+  const [{ id }] = emailView.roomOperations.tasks;
+  vi.stubEnv('PAL_WORKER_ACCOUNTS', JSON.stringify({ cleaner: createHash('sha256').update(password).digest('hex') }));
+  const cleaner = responseCookie(await post({ op: 'worker-login', username: 'cleaner', password }));
+  expect((await post({ op: 'room-operation', command: { op: 'claim-cleaning', id } }, cleaner)).status).toBe(200);
+  expect((await post({ op: 'room-operation', command: { op: 'complete-cleaning', id, inspected: true } }, cleaner)).status).toBe(200);
+  expect((await post({ op: 'room-operation', command: { op: 'approve-readiness', id, inspected: true } }, reception)).status).toBe(200);
   const next = await loginRoom('102');
   const nextView = await (await get(next)).json();
   expect(nextView.actor.stayId).not.toBe(first.stayId);
@@ -1902,6 +1910,7 @@ test('retired fleet clients cannot dispatch orders and Workers can recover saved
     const { code } = await response.json();
     return responseCookie(await post({ op: 'guest-login', code }));
   };
+  expect((await post({ op: 'add-room', room: '203' }, reception)).status).toBe(409);
   const guest102 = await checkIn('102');
   const guest203 = await checkIn('203');
   await withDatabase((doc) => { doc.state.stock.towel = 4; });
@@ -1942,16 +1951,23 @@ test('Reception allocates from fresh ROS room reports and preserves stays when a
   const auth = responseCookie(await localPost({ op: 'reception-login', password }));
   const directory = async () => (await (await GET(new Request(url, { headers: { host: 'localhost:3001', cookie: auth } }))).json()).state.roomDirectory;
   const checkIn = (room: string) => localPost({ op: 'check-in', room, email: 'guest@example.com' }, auth);
+  const reservationId = randomUUID();
+  const reserve = (room: string) => localPost({ op: 'room-operation', command: {
+    op: 'reserve', room, id: reservationId, arrival: Date.now() + 60_000, departure: Date.now() + 120_000,
+  } }, auth);
   const tick = (robotId: string, routes: string[], sample = 1) => localPost({ op: 'ros-tick', snapshot: {
     robotId, routes, sample, sim_s: sample, boot: robotId.slice(-1).repeat(32), mission: '', phase: 'DOCKED',
     step: 'idle', ready: true, fresh: true, handoff: false, lid: 0, facts: {},
   } }, '', { Authorization: 'Bearer ' + token });
   expect(await directory()).toEqual({ rooms: [], formerRooms: [] });
   expect((await checkIn('102')).status).toBe(409);
+  expect((await reserve('203')).status).toBe(409);
   expect((await tick('robot_2', ['301'])).status).toBe(400);
   expect((await tick('robot_1', ['102'])).status).toBe(200);
   expect((await tick('robot_2', ['203'])).status).toBe(200);
   expect((await directory()).rooms.map((stay: { room: string }) => stay.room)).toEqual(['102', '203']);
+  expect((await reserve('203')).status).toBe(200);
+  expect((await checkIn('203')).status).toBe(409);
   for (const room of ['103', '1002', '2013', '3014', '3005']) expect((await checkIn(room)).status).toBe(409);
   expect((await checkIn('102')).status).toBe(200);
   expect((await checkIn('102')).status).toBe(409);
@@ -2268,6 +2284,9 @@ test('the standalone demo rejects browser telemetry and unsupported room assignm
   const cookie = responseCookie(await GET(new Request(url)));
   await localPost({ op: 'local-role', role: 'staff' }, cookie);
   expect((await localPost({ op: 'local-fleet' }, cookie)).status).toBe(403);
+  const transfer = await localPost({ op: 'manual', requestId: randomUUID(), action: {
+    type: 'CHANGE_ROOM', id: 'demo-order-1', room: '203' } }, cookie);
+  expect((await transfer.json()).applied).toBe(true);
   const response = await localPost({ op: 'manual', requestId: randomUUID(), action: {
     type: 'ASSIGN_ORDER', id: 'demo-order-1', robotId: 'robot_1', missionId: 'old' } }, cookie);
   expect((await response.json()).applied).toBe(false);

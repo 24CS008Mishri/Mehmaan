@@ -16,6 +16,7 @@ const cases: Case[] = [
   ['चाय कैंसल करो', 'cancel', '', 'hindi', [['chai', 1]]],
   ['checkout kitne baje hai', 'hotel_info', '', 'hinglish'],
   ['AC खराब है', 'complaint', '', 'hindi'],
+  ['204 ka order pahunch गया', 'staff_delivered', '204', 'hinglish'],
   ['209 ka order pahunch गया', 'staff_delivered', '', 'hinglish'],
   ['ab kya pending hai', 'staff_pending', '', 'hinglish'],
   ['Send a pillow to room three oh five', 'order', '305', 'english', [['pillow', 1]]],

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { stayCharges, type Charge, type PaymentAttempt, type Stay } from '../billing';
 import type { StoreState } from '../operations';
 import type { RecordState } from './database';
+import { revokeStayAccess } from '../intelligence/memory/lifecycle';
+import { queueCleaning } from '../hotel/lifecycle';
 
 export type GuestBill = { stay: Omit<Stay, 'guestEmail'>; charges: Charge[]; payments: PaymentAttempt[] };
 export type WelcomeDetails = { code: string; link: string; inviteHash: string; expiresAt: number };
@@ -42,6 +44,8 @@ export function commitStayChanges(doc: RecordState, next: StoreState) {
   for (const stay of Object.values(billing.stays)) {
     const prior = previousStays?.[stay.room];
     if (!stay.checkedOutAt || prior?.id !== stay.id || prior.checkedOutAt) continue;
+    revokeStayAccess(doc, stay.id);
+    queueCleaning(doc, stay.room, stay.id, Date.parse(stay.checkedOutAt));
     retireWelcomeEmails(doc, stay.id);
     const { guestEmail, ...billStay } = stay;
     if (!guestEmail) continue;

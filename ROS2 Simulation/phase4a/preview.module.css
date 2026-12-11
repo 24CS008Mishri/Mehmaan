@@ -12,7 +12,7 @@
 @media(max-width:660px){.header{height:46px}.views .replay{margin-left:0}.views button{padding:6px 11px;font-size:13px}.figure figcaption{align-items:flex-start;flex-direction:column}.stage{height:clamp(330px,51svh,550px)}.heading span{font-size:12px}}
 .canvas{position:relative}
 .canvas [data-floor-labels]{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.canvas [role=listitem]{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border:1px solid #f3dfab;border-radius:4px;box-shadow:0 2px 4px #10221945;background:#203b35;color:#fff6df;font:600 clamp(11px,1vw,15px)/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.canvas :is([role=listitem],[data-selectable-room]){position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border:1px solid #f3dfab;border-radius:4px;box-shadow:0 2px 4px #10221945;background:#203b35;color:#fff6df;font:600 clamp(11px,1vw,15px)/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .canvas [data-lift]{background:#fff1d3;color:#3d392e;border-color:#90764e}
 @media(max-width:660px){.canvas [role=listitem]{font-size:10px;padding:2px 3px}.canvas [data-lift]{font-size:9px}}
 .canvas{overflow:hidden}
@@ -27,3 +27,10 @@
 .canvas [role=listitem][data-destination]{background:#ffe4a1;color:#312817;outline:2px solid #a87e38}
 
 .shots{position:absolute;left:14px;bottom:12px;display:flex;gap:.35rem}.shots button{font:inherit;font-size:12px;color:#fff7df;background:#283e36;border:1px solid #d3bb8d;border-radius:1rem;padding:7px 13px;cursor:pointer}
+.canvas [data-selectable-room] { pointer-events: auto; cursor: pointer; }
+.canvas [data-selectable-room]:focus-visible { outline: 2px solid #16665c; outline-offset: 3px; }
+.canvas [data-room-status="available"] { border-color: #7ce7c5; }
+.canvas [data-room-status="occupied"] { border-color: #69d1ff; }
+.canvas [data-room-status="reserved"] { border-color: #c4a2ff; }
+.canvas [data-room-status="cleaning"] { border-color: #ffda85; }
+.canvas [data-room-status="maintenance"] { border-color: #ff9d9d; }

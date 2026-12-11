@@ -6,9 +6,11 @@ import { spokenAvailability } from './guest-stock';
 import type { OrderCondition } from './guest-dietary';
 
 export type GuestBudget = { paise: number; strict: boolean };
-type Advice = { message: string; offer: GuestOffer };
+type Advice = { message: string; offer: GuestOffer; eligible?: InventoryItem[] };
 export type GuestOffer = ({ kind: 'proposal' | 'unavailable'; lines: DraftOrderLine[]; replacement?: { index: number; ids: string[] } } |
-  { kind: 'options'; ids: string[]; quantity?: number } | { kind: 'quantity'; id: string }) & { budget?: GuestBudget; condition?: OrderCondition };
+  { kind: 'options'; ids: string[]; quantity?: number } | { kind: 'quantity'; id: string }) & {
+    budget?: GuestBudget; condition?: OrderCondition; exposureId?: string;
+  };
 
 const amountWords = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)';
 const quantityWords = `(?:\\d+|${amountWords})`;
@@ -137,7 +139,8 @@ function pickWithin(slots: Slot[], budget: GuestBudget): DraftOrderLine[] | unde
 }
 
 export function recommendGuestOrder(text: string, catalog: readonly InventoryItem[], inventory: Inventory,
-  budgetRequest?: ReturnType<typeof readGuestBudget>): Advice | undefined {
+  budgetRequest?: ReturnType<typeof readGuestBudget>,
+  sortEligible?: (items: readonly InventoryItem[]) => InventoryItem[]): Advice | undefined {
   const budget = budgetRequest?.limit;
   const instruction = budgetRequest?.rest ?? text;
   const words = normalize(instruction);
@@ -189,7 +192,9 @@ export function recommendGuestOrder(text: string, catalog: readonly InventoryIte
     const kinds = new Intl.ListFormat('en-IN').format(categories.length ? categories.map((kind) => kind === 'drink' ? 'a drink' : 'something to eat') : ['the listed items']);
     return unavailable(`Which items would you like for ${kinds}? I can also suggest a combination if you give me a budget.`);
   }
-  const options = slots[0]?.items.slice(0, 2) ?? [];
+  const eligible = !requested.length && !restriction.test(instruction) && slots[0]?.items.length >= 2 &&
+    slots[0].items.length <= 12 ? slots[0].items : undefined;
+  const options = (eligible && sortEligible ? sortEligible(eligible) : slots[0]?.items)?.slice(0, 2) ?? [];
   if (!options.length) return unavailable(`I don’t see an available option${temperature ? ` for a ${temperature} drink` : ''} on the current menu. Reception can help.`);
   const names = new Intl.ListFormat('en-IN').format(options.map((item) => {
     const name = spokenProduct(spokenItemName(item), false);
@@ -198,5 +203,6 @@ export function recommendGuestOrder(text: string, catalog: readonly InventoryIte
   const quantity = requested[0]?.explicitQuantity || categoryQuantity(words, categories[0] ?? 'food') !== undefined ? slots[0].quantity : undefined;
   return options.length === 1 && quantity === undefined
     ? { message: `We currently have ${names}. How many would you like?`, offer: { kind: 'quantity', id: options[0].id } }
-    : { message: `We currently have ${names}. Which would you prefer?`, offer: { kind: 'options', ids: options.map(({ id }) => id), quantity } };
+    : { message: `We currently have ${names}. Which would you prefer?`,
+      offer: { kind: 'options', ids: options.map(({ id }) => id), quantity }, eligible };
 }

@@ -20,7 +20,7 @@ const question = /\?|\b(?:what|when|where|how|whether|can|could|do you|is there|
 type CheckoutSlots = { day?: string; minute?: number };
 export type CheckoutInquiry = CheckoutSlots & { expiresAt: number };
 type Intent = 'check-in' | 'early-arrival' | 'checkout' | 'late-policy' | 'wifi' | 'wifi-password' | 'wifi-detail' |
-  'amenities' | 'temple' | 'dining' | 'dining-live' | 'transport' | 'transport-live' | 'traffic' | 'weather';
+  'breakfast' | 'amenities' | 'temple' | 'dining' | 'dining-live' | 'transport' | 'transport-live' | 'traffic' | 'weather';
 
 function clock(text: string, assumedPeriod?: 'am' | 'pm') {
   const input = text.replace(/\b([ap])\s*\.\s*m\.?/giu, '$1m');
@@ -95,6 +95,7 @@ function topics(text: string): Intent[] {
     /\b(?:arriv\w*|come|reach|wait|land\w*)\b/iu.test(text) && /\b(?:before|early|but|morning|directly|straight)\b/iu.test(text);
   if (early) intents.add('early-arrival');
   for (const clause of clauses) {
+    if (/\bbreakfast\b|नाश्ता|નાસ્તો/iu.test(clause)) intents.add('breakfast');
     if (/\bwi[ -]?fi\b/iu.test(clause)) intents.add(/\bpassword\b/iu.test(clause) ? 'wifi-password' :
       /\b(?:speed|mbps|bandwidth)\b/iu.test(clause) ? 'wifi-detail' : 'wifi');
     if (!early && checkIn.test(clause) && !/\b(?:fee|charge|cost|confirm|complete)\b/iu.test(clause)) intents.add('check-in');
@@ -139,6 +140,7 @@ export function guestInformation(text: string, previous?: CheckoutInquiry) {
       case 'wifi': answers.push(`The Wi-Fi network is ${hotel.wifi.network}.`); break;
       case 'wifi-password': answers.push(hotel.wifi.password); break;
       case 'wifi-detail': answers.push('I don’t have verified Wi-Fi speed information.'); unavailable = true; break;
+      case 'breakfast': answers.push('Reception can confirm breakfast hours and whether breakfast is included with your booking.'); break;
       case 'amenities': answers.push(`Hotel amenities include ${hotel.facilities.join(', ')}.`); break;
       case 'temple': answers.push(hotel.nearbyTemple); break;
       case 'dining': answers.push(`The hotel guide lists ${hotel.nearbyRestaurants.join(' and ')}.`); break;

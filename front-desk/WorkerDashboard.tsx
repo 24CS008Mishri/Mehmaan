@@ -14,6 +14,7 @@ import { WorkerDeliveryControls, WorkerDeliveryRecovery } from './WorkerDelivery
 import { MyDay, NoticeMessage, Notifications, WorkforceHistory } from './WorkforcePanels';
 import { useWorkerNotificationText, useWorkforce, useWorkforceSpeech, type WorkerView } from './useWorkforce';
 import WorkerDayCalendar from './WorkerDayCalendar';
+import Housekeeping from './Housekeeping';
 
 const tabs = { day: 'My Day', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries',
   completed: 'Completed', notifications: 'Notifications', performance: 'Performance', history: 'Work History', voice: 'Assistant' } as const;
@@ -233,6 +234,7 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
           </article>) : <div className="ops-empty">Claim a request from the queue to see it here.</div>}
         </section> : <div className="ops-delivery-sections">
           {tab === 'queue' && <>
+            <Housekeeping />
             <div className="ops-stats stay-summary" aria-label="Request totals">
               {[['Waiting', waiting.length], ['Mine', mine.length], ['Needs attention', attention.length]].map(([label, count]) =>
                 <div key={label} className="ops-panel ops-stat"><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}

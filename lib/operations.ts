@@ -384,7 +384,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     case 'CHANGE_ROOM': {
       const room = action.room;
       if (!order || assignment || orderPhase(order.phase) !== 'QUEUED' ||
-          (!validRoom(room) && !Object.hasOwn(state.billing?.stays ?? {}, room))) return state;
+          !validRoom(room)) return state;
       return replace({ ...order, room, eta: '—' });
     }
 

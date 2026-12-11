@@ -2,11 +2,11 @@
 
 **A multilingual, voice-first front desk for India's small hotels.**
 
-Ask for two bottles of water, add the order to your room bill, and watch a simulated robot deliver it to your door. **VAANI** serves guests. **MAYA** helps staff run the desk, manage stock, and settle bills.
+**VAANI** helps guests order room service, ask hotel questions, and manage their bills. **MAYA** helps Reception manage stock, guest requests, and payments. The **Worker Assistant** helps workers find requests and check delivery progress. On Ubuntu, three simulated robots deliver orders to 24 rooms across three floors.
 
 Built for the **Scaler × Wispr Flow Hackathon** · **Small Business track**.
 
-[Run the demo](#running-it) · [Architecture](#architecture) · Live Link in submission
+[Run the web demo](#running-it) · [Run the hotel and ROS 2 fleet](#authenticated-hotel-with-ros-2) · [Architecture](#architecture)
 
 ![VAANI, the Mehmaan Guest Front Desk](assets/guest-front-desk.png)
 
@@ -18,10 +18,11 @@ A room-service call creates work across the front desk, inventory, and billing. 
 
 | Workflow | What you can do |
 | --- | --- |
-| Guest front desk | Ask hotel questions, order room service, amend eligible orders, and report problems. |
-| Staff operations | Review requests, assign deliveries, receive stock, record wastage, and update prices. |
-| Delivery | Load an assigned robot, follow its trip in **My Fleet**, and confirm collection at the door. |
-| Billing | Add an order to the room bill, record cash at reception, or try simulated online payment. |
+| Guest · VAANI | Ask hotel or menu questions, check recorded dietary information, get suggestions within a budget, order room service, amend eligible orders, and report problems. |
+| Reception · MAYA | Check guests in and out, issue one-time codes and QR invitations, review requests, receive stock, record wastage, and settle room bills. |
+| Worker · Worker Assistant | Ask about the queue, preparation, and robot status. Use the dashboard to claim requests, confirm loading, and complete service work. |
+| Billing and email | Add charges to a room bill, record cash at Reception, or try simulated online payment. Configure Resend to send welcome emails and itemized checkout summaries. |
+| Robot delivery | Watch the recorded Room 102 trip in the web demo. In the Ubuntu hotel, follow the assigned robot live and confirm collection at the room. |
 
 Guests and staff can speak or type. **Tap to speak** uses browser speech recognition where supported. **Use Wispr Flow** opens an editable draft for dictation. Sarvam is available as an optional speech and translation provider. [Staff dashboard preview](assets/staff-operations.png)
 
@@ -31,20 +32,21 @@ On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and 
 
 ## Delivery simulator
 
-Open Fleet and select the robot for the ground, second or third floor. Reception can inspect measured LiDAR in Fleet. Workers can follow their claimed deliveries, and guests in Rooms 101–108, 201–208 and 301–308 can follow their own assigned robot. Anyone can explore the same scene and play a recorded delivery without signing in or creating an order at [the local preview](http://127.0.0.1:3000/simulation/preview).
+In the live hotel, Reception can switch between the robots serving Rooms 101–108, 201–208 and 301–308, inspect measured LiDAR, and see each floor’s queue. Workers can follow their claimed deliveries, and guests can track their own orders. With the web app running, anyone can explore the three-floor model and play **Room 102 replay** without signing in or ordering. [Local hotel preview](http://localhost:3000/simulation/preview)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI["VAANI and MAYA dashboards"] --> API["Next.js hotel API"]
+    UI["Guest, Reception, and Worker dashboards"] --> API["Next.js hotel API"]
     API --> Workflows["Stay permissions, confirmations, and hotel workflows"]
     Workflows --> DB[("SQLite or PostgreSQL")]
-    API <-->|Room routes, mission and pose| Bridge["Local ROS bridge"]
-    Bridge <--> Gazebo["Nav2 and Gazebo Fortress"]
+    Workflows --> Email["Guest email outbox and Resend"]
+    API <-->|Room routes, missions and telemetry| Bridge["Local ROS bridges"]
+    Bridge <--> Gazebo["Three floor-local Nav2 and Gazebo Fortress instances"]
 ```
 
-Voice, typed requests, and dashboard controls share the same [hotel API](app/api/pal/route.ts). It checks stay permissions, quotes from current stock, and records confirmed changes. The ROS bridge supplies each controller’s room routes, measured pose, lid state and mission results.
+Voice, typed requests, and dashboard controls share the hotel API. It checks role and stay permissions, quotes from current stock, and records confirmed changes. Each local ROS bridge reports its robot’s measured pose, LiDAR, lid state, and mission progress. [Hotel API](app/api/pal/route.ts) · [Assistant workflows and provider setup](docs/pal.md)
 
 ### Tech stack
 
@@ -58,7 +60,14 @@ Voice, typed requests, and dashboard controls share the same [hotel API](app/api
 
 ## Running it
 
-From the repository root, run:
+Install Node.js 22.18 or newer and run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev`. Docker Compose can also run the web app.
 
 ```sh
 docker compose up --build
@@ -67,10 +76,14 @@ docker compose up --build
 Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **102**. It requires no login, API keys, or `.env` file.
 
 1. In **Guest**, choose **Type instead** and send `Two 500 ml water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
-2. In **My Fleet**, play the ground-floor delivery recording. The local ROS launch above enables live deliveries to all three supported room ranges through the claiming Worker.
+2. In **My Fleet**, choose **Play delivery** to watch the recorded Room 102 trip.
 3. In **Guest → Room bill**, choose **Pay cash at reception**. In **Staff → Cash confirmations**, choose **Confirm cash received**.
 
-For local development with **Node.js 22.18+**, run `npm ci` and `npm run dev`. See [`.env.example`](.env.example) for optional provider settings.
+Set `PAL_ACCESS_MODE=hotel` and configure Reception and Worker credentials to try authenticated stays without ROS. Copy the variables you need into `.env.local` for the native web app or `.env` for Docker Compose. [Environment variables](.env.example) · [Hotel sign-in and email setup](docs/pal.md#sign-in-as-a-worker-in-hotel-mode)
+
+## MEHMAAN CORE development
+
+Reception staff can open the Training Laboratory and Brain Evolution after starting CORE with a verified development database. The lab generates synthetic datasets, trains four model families, and records independent evaluations before staff approval. [CORE startup, evaluation results and verification](docs/brain/PHASE_02_INITIAL_LEARNING.md)
 
 ## Checks
 
@@ -78,7 +91,10 @@ For local development with **Node.js 22.18+**, run `npm ci` and `npm run dev`. S
 npm run test:pal
 npm run lint
 npm run typecheck
+npm run build
 ```
+
+After building, run `npm run verify:pal` for the browser demo or `node tooling/verify-worker-flow.mjs` for authenticated check-in, Worker requests, and mocked guest email.
 
 ## Repository layout
 
@@ -90,3 +106,9 @@ npm run typecheck
 | [`workflows/robotics/`](workflows/robotics/) | Delivery state and command types |
 | [ROS2 Simulation](ROS2%20Simulation/) | Hotel scene, robot, mission controller and 3D viewer |
 | [`tooling/`](tooling/) | Build helpers and browser verification |
+
+## MEHMAAN CORE local demonstration
+
+The [team integration report](docs/brain/FINAL_TEAM_INTEGRATION_REPORT.md) records the merged workflows, local verification and owner-operated publication and deployment steps.
+
+Use the isolated startup and verification commands to try the six CORE tabs, the seeded Digital Twin and the existing VAANI, MAYA and Worker workflows. [Final demonstration guide](docs/brain/FINAL_DEMONSTRATION_GUIDE.md)

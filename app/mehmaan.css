@@ -592,6 +592,7 @@ a:hover{color:var(--color-accent-700)}
 .pal-video-panel > .folio-flow { width: 100%; }
 .ops-shell-live { height: 100dvh; min-height: 0; overflow: hidden; }
 .ops-shell-live .ops-main { position: relative; min-height: 0; padding: 0; }
+.ops-shell-live .live-call { position: absolute; inset: 0; }
 .ops-shell-live .ops-main > .ops-toolbar {
   position: absolute; top: max(.8rem, env(safe-area-inset-top)); left: .8rem; margin: 0; z-index: 4;
   gap: .35rem; color: #fff;

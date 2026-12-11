@@ -62,6 +62,7 @@ export function useSarvamPlayback() {
     active.current = playback;
     if (!useSarvam) { playInBrowser(); return; }
     setPreparing(true);
+    const requestedAt = performance.now();
 
     void (async () => {
       try {
@@ -75,6 +76,7 @@ export function useSarvamPlayback() {
         const blob = await response.blob();
         if (controller.signal.aborted) return;
         if (!blob.size) throw new Error('Audio unavailable');
+        if (onAudible) performance.measure('mehmaan:tts-ready', { start: requestedAt });
         url = URL.createObjectURL(blob);
         audio = new Audio(url);
         audio.addEventListener('ended', () => { if (!usingBrowser) finish(); }, { once: true });

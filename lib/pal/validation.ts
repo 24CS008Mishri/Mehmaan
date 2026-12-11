@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { replyLocales } from '../voice/languages';
+import { replyLocales, voiceLocales } from '../voice/languages';
 import { workerUsername } from './worker-accounts';
 import { foodFactsSchema } from '../food-facts';
 
@@ -17,9 +17,10 @@ export const hotelCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('guest-login'), code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/u) }),
   z.object({ op: z.literal('sign-out') }),
   z.object({ op: z.literal('add-room'), room }),
-  z.object({ op: z.literal('check-in'), room, email: guestEmail }),
+  z.object({ op: z.literal('check-in'), room, email: guestEmail, reservation: z.string().uuid().optional() }),
   z.object({ op: z.literal('guest-invite'), room, stayId: key, email: guestEmail.optional() }),
   z.object({ op: z.literal('close-stay'), room, stayId: key }),
+  z.object({ op: z.literal('transfer-stay'), room, stayId: key, destination: room }),
   z.object({ op: z.literal('retry-guest-email'), id: key }),
 ]);
 const method = z.enum(['cash', 'online']);
@@ -80,7 +81,7 @@ const turn = z.object({
   voiceConfidence: z.number().min(0).max(1).optional(),
   voiceMode: z.enum(['automatic', 'manual']).optional(),
   confirmationTarget: key.nullable().optional(),
-  turnId: key, locale: z.enum(replyLocales),
+  turnId: key, locale: z.enum(replyLocales), inputLocale: z.enum(voiceLocales).optional(),
   transcript: text.optional(), alternativeTranscript: text.optional(), confirm: key.optional(), cancel: z.literal(true).optional(), recap: z.literal(true).optional(),
   welcome: z.literal(true).optional(), newConversation: z.literal(true).optional(),
   payment: z.object({ orderId: key, method: z.enum(['online', 'room', 'cash']) }).optional(), paymentComplete: key.optional(),

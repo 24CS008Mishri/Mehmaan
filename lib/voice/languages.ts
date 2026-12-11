@@ -53,4 +53,4 @@ export const agreement = new RegExp(
 export const orderAgreement = new RegExp(
   `^(?:${affirmative} )?(?:please )?(?:go ahead and )?(?:confirm|place) (?:my|the|this|that) order(?: please)?$`, 'u',
 );
-export const decline = /^(?:no|cancel|cancel that|nahi|nahin|नहीं|रद्द|ના|না|வேண்டாம்|లేదు|ಇಲ್ಲ|ഇല്ല|ਨਹੀਂ|ନା|نه|نہیں|रद्द गर्नुहोस्)$/u;
+export const decline = /^(?:(?:no|nahi|nahin|नहीं|ના) (?:cancel(?: (?:it|that))?|preview hata do)|no|cancel|cancel that|nahi|nahin|नहीं|रद्द|ના|না|வேண்டாம்|లేదు|ಇಲ್ಲ|ഇല്ല|ਨਹੀਂ|ନା|نه|نہیں|रद्द गर्नुहोस्)$/u;
