@@ -1,5 +1,7 @@
 'use client';
 
+import GuestMemory from './intelligence/memory/GuestMemory';
+
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { assistantName, liveDiagnosticText, type LiveDiagnostic, type LiveRoom, type Turn, type TurnResult } from '../lib/pal/contracts';
 import { useStore } from '../lib/store';
@@ -21,7 +23,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   onLiveChange?: (active: boolean) => void;
   paymentCard?: ReactNode;
 }) {
-  const { actor, live, last, request, startupAuthIssue, state, localDemo } = useStore();
+  const { actor, live, last, request, startupAuthIssue, state, localDemo, guestMemory } = useStore();
   const worker = actor?.role === 'worker';
   const speechRole = worker ? 'staff' : actor?.role;
   const [output, setOutput] = useState<TurnResult>();
@@ -243,13 +245,14 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
       performance.measure('mehmaan:end-detection', { start: evidence.speechEndedAt, end: evidence.submittedAt });
       performance.measure('mehmaan:final-transcription', { start: evidence.submittedAt, end: requestStarted });
     }
-    if (autoDetect && !detected.current && (input.transcript?.length ?? 0) >= 8 &&
-        isVoiceLocale(evidence?.language) && (evidence.confidence ?? 1) >= .72) {
+    if (autoDetect && (input.transcript?.length ?? 0) >= 8 && isVoiceLocale(evidence?.language) &&
+        (evidence.confidence ?? (detected.current ? 0 : 1)) >= .72) {
       detected.current = evidence.language;
       setLocale(evidence.language);
     }
     const command = original ?? { ...input, locale: autoDetect ?
-      detected.current ?? (input.welcome ? last?.speechLocale : undefined) ?? locale : locale, turnId: crypto.randomUUID() };
+      detected.current ?? (input.welcome ? last?.speechLocale : undefined) ?? locale : locale,
+      ...(isVoiceLocale(evidence?.language) && { inputLocale: evidence.language }), turnId: crypto.randomUUID() };
     const controller = new AbortController();
     inflight.current = controller;
     setRetry(command);
@@ -484,6 +487,14 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         }}>End conversation</button>}
         <button type="button" disabled={listening || busy} onClick={() => { endConversation(); setDraftMode('wispr'); draftRef.current?.focus(); }}>Use Wispr Flow</button>
         <button type="button" disabled={listening || busy} onClick={() => { endConversation(); setDraftMode('typed'); draftRef.current?.focus(); }}>Type instead</button>
+        {busy && retry?.transcript && !(actor?.role === 'guest' && guestEmergency(retry.transcript)) && <button type="button" onClick={() => {
+          const previous = retry.transcript ?? '';
+          endConversation();
+          setRetry(undefined);
+          setDraft(previous);
+          setDraftMode('typed');
+          draftRef.current?.focus();
+        }}>Edit request</button>}
         {!worker && !live && <button disabled type="button" title="Video calls are disabled in demo mode">Start video call</button>}
       </div>
       {draftMode && <form className="talk-draft" onSubmit={(event) => {
@@ -498,12 +509,19 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
     </section>
     <section className="talk-conversation" aria-label="PAL actions">
       <h2>{answer || transcript || listening ? 'Conversation' : 'How can we help?'}</h2>
+      {actor?.role === 'guest' && guestMemory && <GuestMemory key={actor.id} memory={answer?.memory} />}
       {(listening || preview || transcript) && <div className="talk-transcript" aria-label="Your captions">
         <small>{listening || preview ? 'You · live preview' : 'You said'}</small>
         <p lang={replyLocales[replyLanguage]} aria-live="polite" aria-atomic="true">
           {preview || (listening ? (handsFree ? 'Listening… You can pause to think.' :
             'Listening… The final transcript appears after Done speaking.') : transcript)}
         </p>
+        {!busy && !listening && !preview && transcript && <button className="talk-quiet" type="button" onClick={() => {
+          endConversation();
+          setDraft(transcript);
+          setDraftMode('typed');
+          draftRef.current?.focus();
+        }}>Edit transcript</button>}
       </div>}
       {status && !busy && <span className={`folio-status folio-status-${answer.status === 'completed' ? 'paid' : 'choice'}`}>{status}</span>}
       {liveNotice && <p role="alert">{liveNotice}</p>}
@@ -534,7 +552,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         (!answer.speechLocale || Boolean(speechVoice(answer.speechLocale)) || englishAudio) && <button className="talk-quiet" type="button"
           disabled={listening} onClick={() => playReply(answer)}>Replay reply</button>}
       {answer?.detail && <p className="talk-transcript">{answer.detail}</p>}
-      {!isStaff && !worker && !busy && answer?.pending && answer.actionSummary && <section className="folio-receipt" aria-label="Order preview">
+      {!busy && answer?.pending && answer.actionSummary && <section className="folio-receipt" aria-label={worker ? 'Task preview' : isStaff ? 'Action preview' : 'Order preview'}>
         <h3>{answer.actionSummary.title}</h3>
         <dl>{answer.actionSummary.fields.map(({ label, value }, index) => <div key={label + index}>
           <dt>{label}</dt><dd>{value}</dd>

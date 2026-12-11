@@ -59,7 +59,7 @@ try {
     const page = await ctx.newPage();
     assert.equal((await page.goto(base)).status(), 200);
     await page.getByRole('link', { name: 'VAANI', exact: true }).waitFor();
-    assert.equal((await state(ctx)).actor.room, '1002');
+    assert.equal((await state(ctx)).actor.room, '102');
     return { ctx, page };
   }
   const { ctx, page } = await visitor();
@@ -125,7 +125,7 @@ try {
     await queueRow.getByRole('button', { name: 'Select order' }).click();
     await page.getByLabel('Available robots').selectOption('robot_1');
     await button(page, 'Confirm assignment').click();
-    await page.getByText(/Room 1002 assigned to Robot 1/).waitFor();
+    await page.getByText(/Room 102 assigned to Robot 1/).waitFor();
     assert.equal((await state(ctx)).state.orders.find(({ id }) => id === order.id).assignment.robotId, 'robot_1');
     await page.getByRole('link', { name: 'MAYA', exact: true }).click();
     await say('Create burger price 50 quantity 25', /Create Burger/);

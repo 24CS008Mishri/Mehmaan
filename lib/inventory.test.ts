@@ -18,10 +18,10 @@ function harness() {
   const action = (action: InventoryAction) => { state = storeReducer(state, { type: 'INVENTORY', action }); };
   const place = (id: string, items: string[], expectedLines?: Order['lines']) => {
     state = storeReducer(state, { type: 'PLACE_ORDER', expectedLines,
-      order: { id, room: '1002', total: 0, phase: 'QUEUED', eta: '—', createdAt: at, items } });
+      order: { id, room: '102', total: 0, phase: 'QUEUED', eta: '—', createdAt: at, items } });
   };
   const roomCharge = (id: string) => {
-    state = storeReducer(state, { type: 'BILLING', action: { kind: 'room-charge', orderId: id, stayId: 'initial-1002' } });
+    state = storeReducer(state, { type: 'BILLING', action: { kind: 'room-charge', orderId: id, stayId: 'initial-102' } });
   };
   const assign = (id: string) => { state = storeReducer(state, {
     type: 'ASSIGN_ORDER', id, robotId: 'robot_1', missionId: `mission-${id}`,
@@ -37,7 +37,7 @@ test('new live aliases, inventory movements, immutable room bills, archive and r
   expect(demo.stock().items.chai.quantity).toBe(33);
   demo.action({ kind: 'create', item: chaas, quantity: 5, at });
   const catalog = orderCatalog(demo.stock());
-  const parsed = interpretUtterance('Send three bottles of masala buttermilk to room 1002', catalog).request;
+  const parsed = interpretUtterance('Send three bottles of masala buttermilk to room 102', catalog).request;
   expect(parsed.items).toEqual([{ id: chaas.id, qty: 3 }]);
   expect(isParsedRequest(parsed, catalog)).toBe(true);
   expect(requestSchema(catalog).properties.items.items.properties.id.enum).toContain(chaas.id);

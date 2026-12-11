@@ -1,5 +1,6 @@
+import { defaultRoom } from '../hotel/layout';
 export const hotelAccess = () => process.env.PAL_ACCESS_MODE?.trim() === 'hotel';
-export const HOTEL_FIRST_ROOM = '1002';
+export const HOTEL_FIRST_ROOM = defaultRoom;
 
 export function guestAppOrigin() {
   const value = process.env.PAL_GUEST_APP_URL?.trim();

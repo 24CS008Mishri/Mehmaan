@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { accountingStays } from '../accounting';
 import { belongsToStay, chargeForOrder, checkoutRequirements, currentStay, formatINR, outstanding, stayCharges, type Charge } from '../billing';
-import { defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines } from '../inventory';
+import { defaultItemDetails, inventoryFor, lineTotal, orderCatalog, orderLines, type InventoryItem } from '../inventory';
 import { displayOrderItems, robotRoster as defaultRoster } from '../order-details';
 import { canDispatch, dispatchQueue, fleetStatus, type Order, type StoreAction, type StoreState } from '../operations';
 import { answerHotelQuestion } from '../voice/agent';
@@ -20,6 +20,8 @@ import { dispatchSpeech, type DispatchHint } from './dispatch-speech';
 import { cashClaimReply, paymentLabelForOrder, paymentReference, paymentSelection, readGuestPayment, withoutPaymentAmounts } from './guest-payment';
 import { guestDialogue, trimSpeechFillers } from './guest-dialogue';
 import { guestInformation } from './guest-information';
+import { guestAsksBalance, guestGuideWording } from './guest-read';
+import { markIntent } from '../agents/evaluation/interpretation';
 import { emergencyGuidance, guestEmergency } from './guest-emergency';
 import { catalogMentions, declinesOrderQuote, itemChoice, offerChoices, orderEdit, orderRequest, speakOrder, spokenItemName,
   splitOrderPricing, type DraftOrderLine } from './guest-order';
@@ -31,8 +33,10 @@ import { guestOrderLifecycle } from './guest-order-lifecycle';
 import { guestOrderVersion } from '../guest-order-policy';
 import { billingDispute, checkoutComplete, checkoutRequested, checkoutRequirementsReply, onlinePaymentStatus,
   paymentStatusRequested, recordedOrderPayment } from './guest-folio';
-import { auditMayaInventory, mayaInventory } from './maya-inventory';
+import { auditMayaInventory, matchMayaProducts, mayaInventory } from './maya-inventory';
 import { cashAlreadyConfirmed, cashVersion, mayaBillingAdjustment, mayaCash, mayaDeletionBlock, mayaStockOperation } from './maya-operations';
+import { floors, isRoom, occupancy } from '../hotel/layout';
+import { compoundMaintenance, serviceStatus } from '../agents/vaani';
 
 const result = (spoken: string, status: TurnResult['status'] = 'reply', extras?: Partial<TurnResult>): TurnResult =>
   ({ spoken, status, receipts: [], ...extras });
@@ -54,9 +58,15 @@ const fallback: Record<AssistantActor['role'], Partial<Record<Turn['locale'], st
 };
 
 export function applyTurn(state: StoreState, actor: AssistantActor, conversation: Conversation, turn: Turn,
-  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet, pendingCatalog }: {
+  { now = new Date(), id = randomUUID, hint, fleetOwner, interpretation, guestHint, dispatchHint, wrapUp, hotelFleet, pendingCatalog,
+    sortEligible, onRecommendation, onOrder, operationalAnswer, onDemand }: {
     now?: Date; id?: () => string; hint?: InventoryMeaning; fleetOwner?: string; interpretation?: string; guestHint?: GuestGuess;
     dispatchHint?: DispatchHint; wrapUp?: { lastSpoken: string }; hotelFleet?: RobotStatus[]; pendingCatalog?: ReadonlySet<string>;
+    sortEligible?: (items: readonly InventoryItem[]) => InventoryItem[];
+    onRecommendation?: (eligible: readonly InventoryItem[], shown: readonly string[]) => string | undefined;
+    onOrder?: (order: Order, recommendation?: Pending['recommendation']) => void;
+    operationalAnswer?: (question: string) => string | undefined;
+    onDemand?: (item: string, quantity: number, state: 'requested' | 'stockout' | 'unavailable') => void;
   } = {}) {
   const robotRoster = state.simulation ? defaultRoster.slice(0, 1) : defaultRoster;
   const previous = conversation.turns[turn.turnId];
@@ -80,8 +90,16 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     ? conversation.pending : undefined;
   const openOrderChoice = isGuest && conversation.orderChoice && conversation.orderChoice.expiresAt > now.getTime();
   const guestOffer = isGuest && conversation.guestOffer && conversation.guestOffer.expiresAt > now.getTime() ? conversation.guestOffer : undefined;
-  const approves = yes.test(spoken) || Boolean(conversation.pending && dialogue?.kind === 'yes') ||
+  const namedApproval = pendingOrder && /^(?:(?:yes|haan|હા) )?(?:please )?confirm (?:the |my )?(.+?)(?: order)?$/u.exec(spoken);
+  const namedItems = namedApproval ? orderCatalog(inventory).filter(item =>
+    [item.englishName, item.hindiName ?? '', ...item.aliases].some(alias => normalize(alias) === namedApproval[1])) : [];
+  const pendingItems = pendingOrder?.actions.find(action => action.type === 'PLACE_ORDER')?.order.items ?? [];
+  const matchesApproval = namedItems.length === 1 && pendingOrder?.actions.length === 1 && pendingItems.length > 0 &&
+    pendingItems.every(item => item === namedItems[0].id);
+  const approvals = yes.test(spoken) || Boolean(conversation.pending && dialogue?.kind === 'yes') ||
     Boolean(pendingOrder && orderAgreement.test(spoken));
+  const pausedQuote = pendingOrder?.requireExplicitApproval;
+  const approves = matchesApproval || approvals && (!pausedQuote || /\b(?:confirm|place)\b|पुष्टि|પુષ્ટિ/u.test(spoken));
   const declinesQuote = isGuest && (pendingOrder || conversation.orderChoice || guestOffer) && (declinesOrderQuote(originalText) ||
     /^(?:please )?(?:cancel (?:it|my order|this order|the order)|(?:dont|do not) (?:confirm|place) (?:it|my order|this order|the order))(?: please)?$/u.test(clean));
   const room = actor.room ?? '';
@@ -166,7 +184,10 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
             ...lines.map((line) => ({ label: `${line.quantity} × ${line.name}`, value: formatINR(line.quantity * line.unitPaise) })),
             ...(entry.type === 'PLACE_ORDER' ? (entry.order.preferences ?? []).map(({ itemId, text }) =>
               ({ label: `${itemName(itemId)} preference`, value: text })) : []),
-            { label: 'Total', value: formatINR(lineTotal(lines)) }] };
+            { label: 'Total', value: formatINR(lineTotal(lines)) },
+            ...actions.flatMap(action => action.type === 'ADD_ESCALATION' ?
+              [{ label: 'Separate service request', value: action.escalation.originalText }] : []),
+          ] };
       }
       if (entry.type === 'INVENTORY') {
         const action = entry.action;
@@ -502,20 +523,25 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     const ticket = receipts.find(({ title }) => title === 'Request filed');
     const ordered = pending.actions.find((action) => action.type === 'PLACE_ORDER');
     if (ordered) conversation.guestOffer = undefined;
+    if (ordered && isGuest) onOrder?.(ordered.order, pending.recommendation);
     const charge = ordered && chargeForOrder(state.billing, ordered.order.id);
     if (charge?.status === 'choice') {
       conversation.paymentOrderId = charge.orderId;
       conversation.paymentOptions = undefined;
     }
-    const response = charge?.status === 'choice' ? paymentPrompt(charge, receipts) :
+    const payment = charge?.status === 'choice' ? paymentPrompt(charge, receipts) : undefined;
+    const response = payment ? (ticket ? { ...payment, spoken: `Order received and service request filed. ${payment.spoken}` } : payment) :
       result(ticket ? `${pending.success} Ticket ${ticket.reference}.` : pending.success, 'completed', { receipts });
     conversation.lastConfirmed = { id: pending.id, result: response };
     return response;
   }
 
+  let guestRead = false;
   function guest(acceptOffer = false): TurnResult {
     if (commands.mentionedRooms.some((mentioned) => mentioned !== room) &&
         !(commands.request.intent === 'hotel_info' && !/bill|balance|account|order|checkout/u.test(clean))) {
+      markIntent('authorization');
+      guestRead = true;
       return result('I can only help with your current stay.');
     }
     if (refs.length && !order && /\b(?:order|track|cancel|pay|bill)\b/u.test(clean)) return result('I could not find that order for your stay.');
@@ -531,6 +557,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       return { ...preview, spoken: 'Your outstanding balance is ₹0, and your payment choices are complete. Shall I confirm your checkout from Hotel Mehmaan?' };
     }
     if (billDispute) return result(billDispute, 'reply', { link: { tab: 'bill', label: 'View room bill' } });
+    const ticketStatus = serviceStatus(clean, originalText, state, stay.id, conversation.receipts);
+    if (ticketStatus) { markIntent('service'); guestRead = true; return ticketStatus; }
     const pricingQuestion = splitOrderPricing(parseText);
     const orderingText = pricingQuestion ?? parseText;
     const placing = conversation.pending?.expiresAt && conversation.pending.expiresAt > now.getTime()
@@ -549,7 +577,15 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       return result(message, 'missing', { speechLocale: 'en-IN' });
     }
 
-    function quote(draftLines: DraftOrderLine[], updated = false, natural = true, condition?: OrderCondition): TurnResult {
+    function quoteSelected(item: string, quantity: number, exposureId?: string) {
+      const response = quote([{ ids: [item], quantity }]);
+      if (exposureId && response.pending && conversation.pending) {
+        conversation.pending.recommendation = { exposureId, item };
+      }
+      return response;
+    }
+
+    function quote(draftLines: DraftOrderLine[], updated = false, natural = true, condition?: OrderCondition, service?: string): TurnResult {
       if (stay.checkedOutAt) return result('Your stay has checked out.', 'failed');
       if (!draftLines.length) {
         conversation.pending = undefined;
@@ -583,7 +619,19 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         return reject('How many would you like? An order can contain up to 250 items.');
       }
       const stock = reviewStock(draftLines, inventory);
+      if (onDemand && !updated && !placing) {
+        const quantities = new Map<string, number>();
+        for (const line of draftLines) {
+          if (line.ids.length === 1) quantities.set(line.ids[0], (quantities.get(line.ids[0]) ?? 0) + line.quantity);
+        }
+        for (const [item, quantity] of quantities) {
+          const record = inventory.items[item];
+          if (record) onDemand(item, quantity, record.availability !== 'active' || record.pricePending ? 'unavailable' :
+            record.quantity < quantity ? 'stockout' : 'requested');
+        }
+      }
       if (stock.kind === 'unavailable') {
+        if (service) return reject(`${stock.message} The maintenance request is still unfiled. Ask to report it separately or repeat it with your new order.`);
         const reduced = stock.reduced;
         if (budget && reduced && !withinGuestBudget(reduced.total, budget)) {
           return rememberOffer({ kind: 'unavailable', lines: draftLines, budget },
@@ -594,6 +642,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       if (stock.kind === 'choose') {
         const { index, options } = stock;
         const ids = options.map((item) => item.id);
+        if (service) return reject(`Which product did you mean: ${offerChoices(options)}? Please include the maintenance request with your revised order.`);
         conversation.pending = undefined;
         if (budget) conversation.guestOffer = { kind: 'unavailable', lines: draftLines, budget, expiresAt: now.getTime() + 600_000 };
         conversation.orderChoice = { ids, quantity: draftLines[index].quantity, draft: draftLines, index, condition, expiresAt: now.getTime() + 600_000 };
@@ -615,8 +664,13 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       const detail = `${displayOrderItems(newOrder)}, ${formatINR(total)}`;
       const actions: StoreAction[] = [{ type: 'PLACE_ORDER', order: newOrder, expectedLines: lines }];
       const receipts = [reference('orders', orderId, 'Order confirmed', detail)];
-      const otherActions = updated ? conversation.pending?.actions.filter(({ type }) => type !== 'PLACE_ORDER') ?? [] : [];
-      const preview = propose(`${detail}${otherActions.length ? ' and file your service request' : ''}.`, [...actions, ...otherActions], receipts, `Order ${orderId} received.`, { budget, orderCondition: condition });
+      const otherActions: StoreAction[] = updated ? conversation.pending?.actions.filter(({ type }) => type !== 'PLACE_ORDER') ?? [] : [];
+      if (service) otherActions.push({ type: 'ADD_ESCALATION', escalation: { room, originalText: service,
+        englishTranslation: service, urgency: 'standard', status: 'Open', createdAt: timestamp } });
+      const reports = otherActions.flatMap(action => action.type === 'ADD_ESCALATION' ? [action.escalation.originalText] : []);
+      const description = reports.length ? `${detail}. File a separate service request: ${reports.join('; ').replace(/[.!?]+$/u, '')}.` : `${detail}.`;
+      const preview = propose(description, [...actions, ...otherActions], receipts,
+        `Order ${orderId} received.${reports.length ? ' Service request filed.' : ''}`, { budget, orderCondition: condition });
       conversation.orderChoice = undefined;
       conversation.guestOffer = undefined;
       if (!natural || turn.locale !== 'en-IN' || otherActions.length) return preview;
@@ -632,11 +686,32 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     if (payment) return payment;
     const recent = [...conversation.receipts].reverse().find(({ tab }) => tab === 'orders');
     const ordered = recent && orders.find(({ id }) => id === recent.reference);
+    if (/^(?:please )?(?:send|bring|order) (?:me )?(?:the same|that order) again(?: please)?$/u.test(clean)) {
+      if (placing) return result('Your quote is still open. Confirm it or tell me what to change.', 'missing');
+      const focus = conversation.guestOrderFocus;
+      const activeFocus = focus && focus.expiresAt > now.getTime() ? focus : undefined;
+      const focused = activeFocus?.ids.length === 1 ? orders.find(({ id }) => id === activeFocus.ids[0]) : undefined;
+      const reusable = orders.filter(entry => !/^cancelled$/iu.test(entry.phase));
+      const source = activeFocus ? focused : reusable.length === 1 ? reusable[0] : undefined;
+      if (!source || /^cancelled$/iu.test(source.phase)) {
+        return result('Which order would you like to repeat? Ask for its status first or tell me the individual items.', 'missing',
+          { link: { tab: 'orders', label: 'View orders' } });
+      }
+      const previousVersion = activeFocus?.versions?.[source.id];
+      if (previousVersion && previousVersion !== guestOrderVersion(source, state.billing)) {
+        return result('The order changed. Check its current status before asking to repeat it.', 'missing');
+      }
+      const quantities = new Map<string, number>();
+      for (const product of source.items) quantities.set(product, (quantities.get(product) ?? 0) + 1);
+      return quote([...quantities].map(([id, quantity]) => ({ ids: [id], quantity,
+        note: source.preferences?.find(({ itemId }) => itemId === id)?.text })));
+    }
     const revisedCount = quantityCorrection(text);
     const lifecycle = guestOrderLifecycle({ text: parseText, clean, original: originalText, legacyIntent: commands.request.intent, explicitRefs: refs,
       orders, state, inventory, menu, fleet: hotelFleet, room, at: timestamp, now: now.getTime(), draftOpen: Boolean(draft.length),
       focus: conversation.guestOrderFocus, recent: ordered, legacyCount: commands.request.items.length === 0 ? revisedCount : undefined });
     if (lifecycle) {
+      if (commands.request.intent === 'status' || /\b(?:where|status|track)\b/u.test(clean)) markIntent('delivery');
       if (lifecycle.focus) conversation.guestOrderFocus = lifecycle.focus;
       if (lifecycle.proposal) {
         const { actions, watched, receipts, success } = lifecycle.proposal;
@@ -656,6 +731,10 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     if (dietary) return result(dietary, 'reply', { speechLocale: 'en-IN' });
     const charges = stayCharges(state.billing, stay.id);
     const amount = outstanding(charges);
+    if (guestAsksBalance(originalText) && !pricingQuestion && !wantsCheckout && commands.request.intent !== 'order') {
+      markIntent('bill');
+      return result(`Your room balance is ${formatINR(amount)}.`, 'reply', { link: { tab: 'bill', label: 'Open room bill' } });
+    }
     if (/^(?:what (?:did i |have i )(?:just )?order(?:ed)?|what is in my order)$/u.test(clean)) {
       const saved = ordered ?? order;
       return saved ? result(`Your order was ${displayOrderItems(saved)}, ${formatINR(Math.round(saved.total * 100))}.`)
@@ -667,6 +746,8 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       return result(edit.message, 'missing');
     }
     if (edit?.kind === 'revise') return quote(edit.lines, Boolean(placing || choice));
+    const compound = !pricingQuestion && compoundMaintenance(budgetRequest?.rest ?? orderingText, menu);
+    if (compound) return quote(compound.lines, false, false, undefined, compound.service);
     const substitution = budget && draft.length ? substituteGuestOption(budgetRequest?.rest ?? orderingText, draft, menu) : undefined;
     if (substitution) return quote(substitution, Boolean(placing));
     const request = !hasServiceFault(text) && commands.request.intent !== 'complaint' ? orderRequest(orderingText, menu) : undefined;
@@ -677,8 +758,10 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     }
     const checkoutInquiry = conversation.checkoutInquiry;
     const info = !['order', 'complaint', 'cancel'].includes(commands.request.intent) &&
-      guestInformation(parseText, checkoutInquiry && checkoutInquiry.expiresAt > now.getTime() ? checkoutInquiry : undefined);
+      guestInformation(guestGuideWording(parseText), checkoutInquiry && checkoutInquiry.expiresAt > now.getTime() ? checkoutInquiry : undefined);
     if (info) {
+      markIntent('guide');
+      guestRead = true;
       conversation.checkoutInquiry = info.clarification ? { ...info.clarification, expiresAt: now.getTime() + 600_000 } : undefined;
       return result(info.spoken, info.clarification ? 'missing' : 'reply', { speechLocale: 'en-IN' });
     }
@@ -700,6 +783,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         'Open the payment screen to review and complete your demo payment.', 'reply',
         { link: { tab: charge?.status === 'choice' ? 'orders' : 'bill', label: 'Open payment', reference: charge?.orderId } },
       );
+      markIntent('bill');
       return result(`Your room balance is ${formatINR(amount)}.`, 'reply', { link: { tab: 'bill', label: 'Open room bill' } });
     }
     const complaint = commands.request.intent === 'complaint' || hasServiceFault(text);
@@ -739,13 +823,14 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
         if (selected) {
           const mentioned = catalogMentions(parseText, menu).find(({ ids }) => ids.includes(selected.id));
           const quantity = mentioned?.explicitQuantity ? mentioned.quantity : guestOffer.quantity;
-          return quantity !== undefined ? quote([{ ids: [selected.id], quantity }]) :
-            rememberOffer({ kind: 'quantity', id: selected.id, budget }, `How many servings of ${selected.englishName.toLowerCase()} would you like?`);
+          return quantity !== undefined ? quoteSelected(selected.id, quantity, guestOffer.exposureId) :
+            rememberOffer({ kind: 'quantity', id: selected.id, budget, exposureId: guestOffer.exposureId },
+              `How many servings of ${selected.englishName.toLowerCase()} would you like?`);
         }
       }
       if (guestOffer?.kind === 'quantity') {
         const quantity = offeredQuantity(parseText);
-        if (quantity !== undefined) return quote([{ ids: [guestOffer.id], quantity }]);
+        if (quantity !== undefined) return quoteSelected(guestOffer.id, quantity, guestOffer.exposureId);
       }
       if (guestOffer?.kind === 'unavailable' && guestOffer.lines.length === 1 && /\binstead\b/u.test(clean)) {
         const [alternative, other] = catalogMentions(parseText, menu);
@@ -756,13 +841,19 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       }
       if (budgetRequest || !request) {
         const carried = guestOffer?.kind === 'unavailable' && !guestOffer.lines.length && budget ? { limit: budget, rest: parseText } : undefined;
-        const suggestion = recommendGuestOrder(parseText, menu, inventory, budgetRequest ?? carried);
-        if (suggestion) return rememberOffer(suggestion.offer, suggestion.message);
+        const suggestion = recommendGuestOrder(parseText, menu, inventory, budgetRequest ?? carried, sortEligible);
+        if (suggestion) {
+          if (suggestion.eligible && suggestion.offer.kind === 'options') {
+            const exposureId = onRecommendation?.(suggestion.eligible, suggestion.offer.ids);
+            if (exposureId) suggestion.offer.exposureId = exposureId;
+          }
+          return rememberOffer(suggestion.offer, suggestion.message);
+        }
       }
     }
     if (request?.kind === 'order') {
       if (request.incomplete) {
-        const message = request.unsupportedSpecifier ? 'I couldn’t find every requested product on the current menu. Which item would you like instead?' :
+        const message = request.alternatives ? 'Which of those options would you like me to quote?' : request.unsupportedSpecifier ? 'I couldn’t find every requested product on the current menu. Which item would you like instead?' :
           'I recognized part of that order. Which other menu item would you like?';
         if (placing && conversation.pending) conversation.pending.blocked = message;
         return result(message, 'missing');
@@ -947,6 +1038,26 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   }
 
   function staff() {
+    const stockChoice = conversation.mayaStockChoice;
+    conversation.mayaStockChoice = undefined;
+    const operations = operationalAnswer?.(normalize(originalText)) ?? (clean !== normalize(originalText) ? operationalAnswer?.(clean) : undefined);
+    if (operations) {
+      conversation.question = undefined;
+      conversation.mayaInventoryDraft = undefined;
+      conversation.mayaWastage = undefined;
+      return result(operations, 'reply', { speechLocale: 'en-IN' });
+    }
+    if (/\b(?:occupancy|occupied rooms|available rooms|vacant rooms|floor workload)\b/u.test(clean)) {
+      const stays = state.billing?.stays ?? {};
+      const { capacity, occupied, available, percent } = occupancy(stays);
+      if (/\bfloor workload\b/u.test(clean)) {
+        const open = state.escalations.filter(request => request.status !== 'Resolved');
+        const counts = floors.map(floor => `${floor.name}: ${open.filter(request =>
+          floor.rooms.some(room => room === request.room)).length}`);
+        return result('Open service requests by floor. ' + counts.join('. ') + '.');
+      }
+      return result(`${occupied} of ${capacity} guest rooms are occupied. ${available} rooms are available. Occupancy is ${percent}%.`);
+    }
     const adjustment = mayaBillingAdjustment(text);
     if (adjustment) {
       conversation.pending = undefined;
@@ -1085,7 +1196,16 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       ? { ...creationCorrection,
         field: /\bprice\b/u.test(clean) ? 'pricePaise' as const :
           /\b(?:quantity|stock)\b/u.test(clean) ? 'quantity' as const : 'correction' as const } : undefined;
-    const parsed = /\bcash\b/u.test(clean) ? undefined :
+    const selection = stockChoice && stockChoice.expiresAt > now.getTime() && /^(?:the )?(?:(?:\d+(?:[.,]\d+)?\s*(?:ml|l|litre|liter))(?: water bottles?)?|(?:option )?(?:first|second|third|[1-3])(?: one)?)(?: please)?[.!]?$/iu.test(text.trim());
+    const candidates = stockChoice?.ids.flatMap(id => inventory.items[id]?.availability === 'active' ? [inventory.items[id]] : []) ?? [];
+    if (selection && candidates.length !== stockChoice?.ids.length) {
+      return result('The available products changed. Please restate the stock update.', 'missing');
+    }
+    const choice = selection ? itemChoice(text, candidates) ?? (() => {
+      const matching = matchMayaProducts(text, candidates, true);
+      return matching.length === 1 ? matching[0] : undefined;
+    })() : undefined;
+    const parsed = choice && stockChoice ? { kind: 'preview' as const, ids: [choice.id], plan: stockChoice.plan } : /\bcash\b/u.test(clean) ? undefined :
       inventoryCommand(normalized, inventory, correction ?? relevantQuestion) ??
       (hint && resolveInventoryMeaning(hint, text, inventory));
     if (parsed?.kind === 'ask') {
@@ -1106,7 +1226,12 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
       { clarification: { field: 'correction', draft: parsed.item } });
     }
     if (parsed?.kind === 'preview') {
-      if (parsed.ids.length !== 1) return result(`Which item: ${parsed.ids.map(itemName).join(' or ')}?`, 'missing');
+      if (parsed.ids.length !== 1) {
+        conversation.pending = undefined;
+        const ids = parsed.ids.slice(0, 5);
+        conversation.mayaStockChoice = { ids, plan: parsed.plan, expiresAt: now.getTime() + 120_000 };
+        return result(`Which item: ${ids.map(id => spokenItemName(inventory.items[id])).join(' or ')}?`, 'missing');
+      }
       const item = inventory.items[parsed.ids[0]];
       const { movement, pricePaise } = parsed.plan;
       const reason = parsed.plan.reason || /\b(?:because|reason\s*[:=]?|due to|kyunki)\s+(.+)$/iu.exec(text)?.[1]?.trim().slice(0, 160) || '';
@@ -1125,6 +1250,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     }
     if (parsed?.kind === 'read') return result(parsed.reply, 'reply', parsed.existingId ? { link: { tab: 'stock', label: 'Open Stock' } } : undefined);
     if (/\b(?:owe|balance|ledger|accounting|room bill)\b/u.test(clean) && targetRoom) {
+      if (reception && !isRoom(targetRoom)) return result('Choose a room in the hotel directory.', 'missing');
       const row = accountingStays(state).find(({ stay, current }) => current && stay.room === targetRoom);
       return result(`Room ${targetRoom} owes ${formatINR(row?.due ?? 0)}.`, 'reply',
         { link: { tab: 'accounting', label: 'Open room ledger', room: targetRoom } });
@@ -1258,6 +1384,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
     conversation.question = undefined;
     if (!isGuest) {
       conversation.mayaInventoryDraft = undefined;
+      conversation.mayaStockChoice = undefined;
       conversation.mayaWastage = undefined;
       conversation.mayaCashChoice = undefined;
     }
@@ -1272,20 +1399,28 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   } else if (!turn.confirm && !conversation.pending && !openOrderChoice && guestOffer &&
     (approves || dialogue?.kind === 'yes' || /^(?:that works|sounds good|ill take (?:that|them)|that combination)(?: please)?$/u.test(spoken))) reply = guest(true);
   else if (turn.confirm || approves) reply = confirmation();
+  else if (pausedQuote && approvals || namedApproval && !approvals) {
+    reply = result('Which order would you like to confirm? Review the open quote before placing it.', 'missing', {
+      pending: pendingOrder && { id: pendingOrder.id, description: pendingOrder.description },
+    });
+  }
   else {
     reply = isGuest ? guest() : staff();
   }
   const guestFallback = isGuest && reply.spoken === (fallback.guest[turn.locale] ?? fallback.guest['en-IN']);
   if (pendingOrder && conversation.pending === pendingOrder && pendingOrder.expiresAt > now.getTime() &&
       reply.status === 'reply' && !reply.endConversation) {
-    reply = { ...reply, status: 'pending', pending: { id: pendingOrder.id, description: pendingOrder.description },
+    const readOnly = guestRead || Boolean(reply.link && ['bill', 'fleet', 'orders', 'menu', 'escalations'].includes(reply.link.tab)) ||
+      /(?:\?|^(?:what|how|when|where|which)\b)/iu.test(originalText) && !guestFallback;
+    if (readOnly) pendingOrder.requireExplicitApproval = true;
+    reply = { ...reply, status: readOnly ? 'reply' : 'pending', pending: { id: pendingOrder.id, description: pendingOrder.description },
       ...(guestFallback && { spoken: 'Your quote is still open. Say “confirm it” to place the order, or tell me what to change.',
         detail: pendingOrder.description }),
     };
   } else if (offeredHelp && guestFallback) {
     reply = result('I’m here if you need anything else. If you’re finished, just say so.');
   }
-  if (state === original && reply.status !== 'pending' && reply.status !== 'missing' && !turn.recap && !turn.welcome &&
+  if (state === original && !reply.pending && reply.status !== 'pending' && reply.status !== 'missing' && !turn.recap && !turn.welcome &&
       !turn.confirm && !turn.paymentComplete && !reply.repeated && !reply.endConversation && !approves) conversation.pending = undefined;
   const requestedCash = pendingAtStart?.actions.some((action) => action.type === 'BILLING' &&
     action.action.kind === 'start-attempt' && action.action.method === 'cash');

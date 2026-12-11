@@ -88,13 +88,13 @@ test('immediate payment, partial cash and final online settlement unlock checkou
   expect(currentStay(bill.ledger, room).checkedOutAt).toBe(now);
   expect(inventoryFor(bill.state).items.coffee.quantity).toBe(28);
   bill.apply({ kind: 'new-stay', room, stayId: initial, id: 'new-guest', now });
-  bill.place('second-room', ['coffee', 'coffee'], '2013');
-  bill.post('second-room', 'initial-2013');
+  bill.place('second-room', ['coffee', 'coffee'], '203');
+  bill.post('second-room', 'initial-203');
   bill.reload();
   const stored = JSON.stringify(bill.state);
   const rows = accountingStays(bill.state);
   expect(rows.filter(({ current }) => current).map(({ stay, due }) => [stay.id, due])).toEqual([
-    ['initial-2013', 18000], ['new-guest', 0],
+    ['initial-203', 18000], ['new-guest', 0],
   ]);
   expect(rows.find(({ stay }) => stay.id === initial)).toMatchObject({
     stay: { room, checkedOutAt: now }, current: false, totalCharges: 38000, due: 0,

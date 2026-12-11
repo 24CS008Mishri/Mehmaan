@@ -4,10 +4,11 @@ import pavilion from '../ws/src/mehmaan_hotel/config/pavilion.json';
 import * as T from 'three';
 import { groundFloor, upperGallery, type GroundRoom } from '../phase4b/routes';
 import { furnish } from '../phase3/hotel';
+import { floors } from '../../lib/hotel/layout';
 
 // Scene coordinates are metres (x, height, -mapY). The reception wing uses the
 // same measured geometry as Fleet. Upper floors are architectural previews.
-const pitch = 2.7;
+const pitch = floors[1].height;
 const cream = '#e8d7b9', stone = '#c3a98a', walnut = '#67422e', brass = '#b98c4f';
 const ink = '#344640', sage = '#65847a', linen = '#f5e9d3', clay = '#a96149';
 
@@ -172,7 +173,7 @@ export function buildHotel(onTexture:()=>void) {
     room.position.set(x, 0, z); room.rotation.y = far ? Math.PI : 0;
     facade.position.copy(room.position); facade.rotation.copy(room.rotation);
     levels[floor].add(room); fronts[floor].add(facade);
-    const number = String(100 * (floor + 1) + index + 1);
+    const number = floors[floor].rooms[index];
     room.name = 'Room ' + number;
     const accent = accents[floor][index % 4];
     annotations.push({ text: number, floor, point: new T.Vector3(x, floor * pitch + .82, z + (far ? .62 : -.62)) });

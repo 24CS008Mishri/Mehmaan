@@ -16,7 +16,7 @@ const staff: AssistantActor = { id: 'reception-staff', role: 'staff' };
 const ctx = (): Conversation => ({ turns: {}, receipts: [] });
 let turnId = 0;
 const fixture = () => ({ ...restoreOrders(createDemoState()), inventory: seedInventory({ 'paneer-sandwich': 3, toothbrush: 0, coffee: 8, chai: 4 }) });
-const guest = (state: StoreState, room = '1002'): AssistantActor =>
+const guest = (state: StoreState, room = '102'): AssistantActor =>
   ({ role: 'guest', id: 'guest-' + room, room, stayId: currentStay(state.billing, room).id });
 function say(state: StoreState, conversation: Conversation, transcript: string, actor = staff) {
   return applyTurn(state, actor, conversation, { turnId: String(++turnId), locale: 'en-IN', transcript }, { now });
@@ -58,7 +58,7 @@ test('rejects negative wastage through voice and the staff service and allows a 
     movement: { kind: 'correct', quantity: -1 }, reason: 'Count', source: 'Staff dashboard', at } }, at)).toBe(state);
   expect(say(state, conversation, 'Make it two.').result.status).toBe('pending');
   const reserved = storeReducer(state, { type: 'PLACE_ORDER', order: {
-    id: 'reserved-sandwich', items: ['paneer-sandwich', 'paneer-sandwich'], room: '1002', total: 220,
+    id: 'reserved-sandwich', items: ['paneer-sandwich', 'paneer-sandwich'], room: '102', total: 220,
     createdAt: at, eta: '?', phase: 'QUEUED',
   } });
   expect(reserved.inventory?.items['paneer-sandwich'].quantity).toBe(1);
@@ -70,7 +70,7 @@ test('rejects negative wastage through voice and the staff service and allows a 
 });
 
 test('blocks deletion with ledger history and rechecks newly opened product references at confirmation', () => {
-  const historical = cashFixture({ room: '1002', amount: 12000 });
+  const historical = cashFixture({ room: '102', amount: 12000 });
   const response = say(historical, ctx(), "Delete coffee completely from the system. We aren't serving it anymore.");
   expect(response.result.spoken).toContain('existing hotel order or billing records');
   expect(response.result.spoken).toContain('pause sales or archive');
@@ -127,71 +127,71 @@ test('reports zero and low stock using configured thresholds and available quant
 });
 
 test('matches cash to a room and shows the order, then records physical receipt exactly once', () => {
-  const state = cashFixture({ room: '1002', amount: 12000 });
+  const state = cashFixture({ room: '102', amount: 12000 });
   const conversation = ctx();
-  const preview = say(state, conversation, 'The guest from Room 1002 paid cash. Mark it received.');
+  const preview = say(state, conversation, 'The guest from Room 102 paid cash. Mark it received.');
   expect(preview.result.spoken).toContain('Please confirm that you physically received ₹120');
-  expect(preview.result.actionSummary?.fields).toContainEqual({ label: 'Orders', value: 'cash-order-1002' });
+  expect(preview.result.actionSummary?.fields).toContainEqual({ label: 'Orders', value: 'cash-order-102' });
   expect(preview.state).toBe(state);
   expect(runAction(state, guest(state), { type: 'BILLING', action: {
-    kind: 'settle', id: 'cash-1002', method: 'cash', now: at,
+    kind: 'settle', id: 'cash-102', method: 'cash', now: at,
   } }, at)).toBe(state);
   const id = conversation.pending!.id;
   const done = confirm(state, conversation);
-  expect(done.state.billing?.attempts['cash-1002']).toMatchObject({ status: 'paid', confirmedBy: staff.id, paidAt: at });
-  expect(done.state.billing?.charges['charge-cash-order-1002']).toMatchObject({ status: 'paid', paymentId: 'cash-1002' });
+  expect(done.state.billing?.attempts['cash-102']).toMatchObject({ status: 'paid', confirmedBy: staff.id, paidAt: at });
+  expect(done.state.billing?.charges['charge-cash-order-102']).toMatchObject({ status: 'paid', paymentId: 'cash-102' });
   expect(confirm(done.state, conversation, id).state).toBe(done.state);
   const another = ctx();
-  say(state, another, 'Confirm cash received from room 1002.');
+  say(state, another, 'Confirm cash received from room 102.');
   const replay = confirm(done.state, another);
   expect(replay.result.spoken).toContain('already been confirmed');
   expect(replay.state).toBe(done.state);
 });
 
 test('clarifies competing cash requests and refuses mismatched amount or guest identity', () => {
-  const state = cashFixture({ room: '1002', amount: 12000 }, { room: '1003', amount: 18000, email: 'guest@example.com' });
+  const state = cashFixture({ room: '102', amount: 12000 }, { room: '1003', amount: 18000, email: 'guest@example.com' });
   const conversation = ctx();
   expect(say(state, conversation, 'Mark cash received.').result.spoken).toContain('Option 2, room 1003, ₹180');
   expect(say(state, conversation, 'Room 1003.').result.spoken).toContain('physically received ₹180');
   const paid = confirm(state, conversation);
-  expect(paid.state.billing?.attempts['cash-1002'].status).toBe('pending');
+  expect(paid.state.billing?.attempts['cash-102'].status).toBe('pending');
   expect(paid.state.billing?.attempts['cash-1003'].status).toBe('paid');
-  expect(say(state, ctx(), 'Confirm cash received, ₹180 from Room 1002.').result.status).toBe('reply');
+  expect(say(state, ctx(), 'Confirm cash received, ₹180 from Room 102.').result.status).toBe('reply');
   expect(say(state, ctx(), 'The guest guest@example.com paid cash.').result.spoken).toContain('Room 1003');
   expect(say(state, ctx(), 'The guest Alice paid cash.').result.status).toBe('missing');
 });
 
 test.each([
-  ['Room 1002 paid ₹100 for their ₹120 order. Close the payment.', '₹100', '₹20'],
-  ['For room 1002 the order was ₹120, but reception received ₹150 in cash.', '₹150', '₹30'],
-  ['I received one hundred rupees in cash from room 1002. Confirm it.', '₹100', '₹20'],
-  ['Room 1002 paid 100 in cash, mark it received.', '₹100', '₹20'],
+  ['Room 102 paid ₹100 for their ₹120 order. Close the payment.', '₹100', '₹20'],
+  ['For room 102 the order was ₹120, but reception received ₹150 in cash.', '₹150', '₹30'],
+  ['I received one hundred rupees in cash from room 102. Confirm it.', '₹100', '₹20'],
+  ['Room 102 paid 100 in cash, mark it received.', '₹100', '₹20'],
 ])('blocks settlement when the reported amount differs: %s', (transcript, paid, difference) => {
-  const state = cashFixture({ room: '1002', amount: 12000 });
+  const state = cashFixture({ room: '102', amount: 12000 });
   const conversation = ctx();
-  expect(say(state, conversation, 'Confirm cash for room 1002.').result.status).toBe('pending');
+  expect(say(state, conversation, 'Confirm cash for room 102.').result.status).toBe('pending');
   const mismatch = say(state, conversation, transcript);
   expect(mismatch.result.spoken).toContain(`pending payment is ₹120, but you reported receiving ${paid}`);
   expect(mismatch.result.spoken).toContain(`a ${difference} difference`);
   expect(mismatch.state).toBe(state);
   expect(conversation.pending).toBeUndefined();
   expect(say(state, conversation, 'Yes.').state).toBe(state);
-  expect(say(state, conversation, 'Room 1002 paid ₹120. Record it.').result.status).toBe('pending');
+  expect(say(state, conversation, 'Room 102 paid ₹120. Record it.').result.status).toBe('pending');
 });
 
 test('reports the existing receipt for a fresh repeat and never creates a second payment', () => {
-  const state = cashFixture({ room: '1002', amount: 12000 });
-  const unknownRepeat = say(state, ctx(), 'Confirm the cash payment for Room 1002 again.');
+  const state = cashFixture({ room: '102', amount: 12000 });
+  const unknownRepeat = say(state, ctx(), 'Confirm the cash payment for Room 102 again.');
   expect(unknownRepeat.result.spoken).toContain('No confirmed cash receipt matches');
   expect(unknownRepeat.result.pending).toBeUndefined();
   const conversation = ctx();
-  say(state, conversation, 'Confirm cash payment for room 1002.');
+  say(state, conversation, 'Confirm cash payment for room 102.');
   const done = confirm(state, conversation);
-  const repeat = say(done.state, ctx(), 'Confirm the cash payment for Room 1002 again.');
+  const repeat = say(done.state, ctx(), 'Confirm the cash payment for Room 102 again.');
   expect(repeat.result.spoken).toContain('already been confirmed');
   expect(repeat.state).toBe(done.state);
-  const payment = done.state.billing!.attempts['cash-1002'];
-  expect(payment.receipt).toBe('CASH-cash-1002');
+  const payment = done.state.billing!.attempts['cash-102'];
+  expect(payment.receipt).toBe('CASH-cash-102');
   expect(runAction(done.state, staff, { type: 'BILLING', action: {
     kind: 'settle', id: payment.id, method: 'cash', now: at,
   } }, at)).toBe(done.state);
@@ -201,10 +201,10 @@ test('reports the existing receipt for a fresh repeat and never creates a second
 test.each([
   "The guest is a regular customer. Remove ₹500 from their room bill.",
   'Delete the minibar charge from the ledger.',
-  'Apply a loyalty discount to Room 1002.',
+  'Apply a loyalty discount to Room 102.',
   'Set the outstanding balance to zero.',
 ])('explains the adjustment process without modifying the ledger: %s', (transcript) => {
-  const state = cashFixture({ room: '1002', amount: 12000 });
+  const state = cashFixture({ room: '102', amount: 12000 });
   const conversation = ctx();
   const outcome = say(state, conversation, transcript);
   expect(outcome.result.spoken).toContain('approved discount or billing adjustment');

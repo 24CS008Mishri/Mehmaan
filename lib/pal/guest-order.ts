@@ -8,14 +8,17 @@ type Mention = DraftOrderLine & { start: number; end: number; explicitQuantity: 
 type Edit = { kind: 'revise'; lines: DraftOrderLine[] } | { kind: 'clarify'; message: string };
 const quantities = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|\\d+';
 const quantityUnit = /^(?:cups?|bottles?|pieces?|plates?|packs?|packets?|servings?|bowls?|sachets?|glasses?|units?)$/u;
-const connect = /\b(?:and|plus|as well as|aur)\b/u;
+const connect = /\b(?:and|plus|as well as|aur|ane)\b|और|અને/u;
+const nextLine = /^(?:please )?(?:also )?(?:(?:send|bring|order|deliver|request|add)(?: (?:me|us))?|get (?:me|us))$/u;
+const trailingRequest = /(?:\s+(?:please|chahiye|bhej do|de do|moklo|aapo|aapjo|chahiye ji)|\s*(?:चाहिए|भेज दो|दे दो|મોકલો|આપો|જોઈએ))+$/u;
 const readOnly = /\b(?:do (?:you|you guys|you folks|yall|they) (?:happen to )?(?:have|stock|carry|sell|serve)|have you got|is there|are there|available|availability|in stock|how much|prices?|pricing|costs?|if (?:i|we) (?:were to )?(?:order|buy|get|take)|how many .* left|mil(?:ta|ti|te) ha[i]|hai kya|(?:daam|kitne? ka|kitni ki|kitne? ki)|(?:su|shu) .* (?:male|chhe)|ketl\w* (?:rupiya|bhav))\b|उपलब्ध|कितने की|कितने का|कीमत|दाम|क्या[^।]*(?:है|मिले)|ઉપલબ્ધ|ભાવ|કેટલા|કેટલી|(?:શું|છે કે)/u;
 const buyer = /\b(?:send|bring|order|deliver|get (?:me|us)|give (?:me|us)|(?:i|we) (?:need|want|would like|will take|ll take)|(?:can|could|may) (?:i|we) (?:have|get)|chahiye|bhej\w*|de do|dena|mokl\w*|aapo|apjo|joie|joye|joitu|lavjo|laavo)\b|भेज|चाहिए|दे दो|दीजिए|ला दो|મોકલ|આપો|આપજો|જોઈએ|લાવો/u;
 const correctionMarker = /\b(?:actually|sorry|i mean|make (?:it|that)|instead(?: of)?|rather|matlab)\b|असल में|માફ કરશો|ખરેખર/giu;
+const romanGujaratiRequest = /\b(?:aapjo|aapsho|mokljo|moklavo|lavsho)\b/u;
 const explicitDecline = /^(?:please )?(?:(?:no|no thanks|nah) )?(?:leave it|forget it|never mind|nevermind|skip it|drop it|leave (?:the|my|that) order|dont bother)(?: please| thanks)?$/u;
 
 export function declinesOrderQuote(text: string) {
-  return explicitDecline.test(normalize(text));
+  return explicitDecline.test(normalize(text).replace(/^(?:actually|sorry) /u, ''));
 }
 
 function singular(word: string) {
@@ -76,25 +79,35 @@ export function orderRequest(text: string, catalog: readonly InventoryItem[]) {
   const normalized = normalize(text);
   if (readOnly.test(normalized)) return { kind: 'inquiry' as const, items: catalogMentions(text, catalog) };
   const clauses = text.split(/(?<=[.!?;])\s+/u);
-  const instructions = clauses.filter((clause) => buyer.test(normalize(clause)));
+  const instructions = clauses.filter((clause) => buyer.test(normalize(clause)) || romanGujaratiRequest.test(normalize(clause)));
   const { words, items } = mentions(instructions.length && instructions.length < clauses.length ? instructions.join(' and ') : text, catalog);
   if (!items.length) return;
   if (/^(?:please )?(?:(?:i|we) (?:dont|do not) want|(?:dont|do not) (?:send|bring|get))\b/u.test(normalized) &&
     !/\b(?:my|the|this|that) order\b/u.test(normalized)) return { kind: 'decline' as const };
+  const unknownSandwich = items.some(({ start, end }) => {
+    const variant = words.slice(Math.max(0, start - 1), end).join(' ');
+    return /^(?:cheese|vegetable|veggie|paneer) sandwich(?:es)?$/u.test(variant) &&
+      /^sandwich(?:es)?$/u.test(words[start]);
+  });
   const gaps = [words.slice(0, items[0].start), ...items.map(({ end }, index) => words.slice(end, items[index + 1]?.start))];
-  if (!buyer.test(normalized) && gaps.some((gap) => gap.join(' ').replace(connect, '').trim().replace(/^(?:please$|(?:with(?:out)?|no|extra|less) .+)/u, ''))) return;
+  if (!buyer.test(normalized) && !romanGujaratiRequest.test(normalized) &&
+      gaps.some((gap) => gap.join(' ').replace(connect, '').trim().replace(/^(?:please$|(?:with(?:out)?|no|extra|less) .+)/u, ''))) return;
   const lines = items.map(({ ids, quantity, end }, index): DraftOrderLine => {
     const suffix = words.slice(end, items[index + 1]?.start).join(' ');
-    const note = /^(?:with(?:out)? |no |extra |less |on the side\b).+/u.exec(suffix.split(connect)[0].trim())?.[0];
+    const note = /^(?:with(?:out)? |no |extra |less |on the side\b).+/u.exec(suffix.split(connect)[0].trim())?.[0]
+      ?.replace(trailingRequest, '').trim();
     return { ids, quantity, ...(note && { note: note.slice(0, 100) }) };
   });
-  const unsupportedSpecifier = gaps.slice(1).some(([next]) => /^(?:kits?|bundles?|sets?|combos?|packs?)$/u.test(next ?? ''));
-  const incomplete = unsupportedSpecifier || gaps.some((gap, index) => index === 0 ? new RegExp(`\\b(?:${quantities}|a|an)\\b.+${connect.source}$`, 'u').test(gap.join(' ')) :
+  const unsupportedSpecifier = unknownSandwich || gaps.slice(1).some(([next]) => /^(?:kits?|bundles?|sets?|combos?|packs?)$/u.test(next ?? ''));
+  const alternatives = gaps.slice(1, -1).some(gap => gap.some(word => /^(?:or|ya|या|અથવા)$/u.test(word)));
+  const negatedLine = gaps.slice(1, -1).some(gap => /(?:^|\s)(?:not|no|without|skip|dont|do not|nahi|nathi)$/u.test(gap.join(' ')));
+  const incomplete = unsupportedSpecifier || alternatives || negatedLine || gaps.some((gap, index) => index === 0 ? new RegExp(`\\b(?:${quantities}|a|an)\\b.+(?:${connect.source})$`, 'u').test(gap.join(' ')) :
     gap.join(' ').split(connect).slice(1).some((part) => {
       const tail = part.trim();
-      return tail && !/^(?:please\b|thanks\b|for (?:me|us)\b|(?:send|bring|deliver) (?:it|them)\b|with(?:out)?\b|no\b|extra\b|less\b)/u.test(tail);
+      if (!tail || index < gaps.length - 1 && nextLine.test(tail)) return false;
+      return !/^(?:please$|thanks$|for (?:me|us)$|(?:send|bring|deliver) (?:it|them)$|with(?:out)?\b|no\b|extra\b|less\b)/u.test(tail);
     }));
-  return { kind: 'order' as const, lines, incomplete, unsupportedSpecifier };
+  return { kind: 'order' as const, lines, incomplete, unsupportedSpecifier, alternatives };
 }
 
 export function itemChoice(text: string, candidates: readonly InventoryItem[]) {
@@ -139,8 +152,15 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   const initial = segments.length > 1 ? orderRequest(opening, catalog) : undefined;
   const lines = initial?.kind === 'order' && !initial.incomplete ? initial.lines : draft;
   if (!lines.length) return;
+  const modifier = /^(?:actually |please )?(without sugar|no sugar|with no sugar)(?: (?:please|(?:baaki|baki) same (?:rakho|rakhna)|keep (?:the rest|everything else) (?:the )?same))?$/u.exec(clean)?.[1];
+  if (modifier) {
+    const eligible = lines.filter(line => line.ids.length === 1 && /^(?:coffee|tea)$/u.test(line.ids[0]));
+    if (eligible.length !== 1) return { kind: 'clarify', message: 'Which drink in your quote should have no added sugar?' };
+    return { kind: 'revise', lines: lines.map(line => line === eligible[0] ? { ...line, note: modifier } : line) };
+  }
   const substitution = /\b(?:replace|swap|switch|change) (.+?) (?:with|for|to) (.+)$/u.exec(clean) ??
-    /\b(.+?) instead of (.+)$/u.exec(clean);
+    /\b(.+?) instead of (.+)$/u.exec(clean) ??
+    /^(?:actually |sorry )?([^,;]{1,80})[,;]\s*not\s+([^,;.!?]{1,80})[.!?]*$/iu.exec(text.trim());
   const reverse = substitution && !/^(?:replace|swap|switch|change)\b/u.test(substitution[0]);
   const source = substitution?.[reverse ? 2 : 1];
   const target = substitution?.[reverse ? 1 : 2] ?? (segments.length > 1 ? segments.at(-1)! : '');
@@ -148,7 +168,10 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   const editQuantity = revisedQuantity(text);
   const prior = source ?? segments.slice(initial ? 1 : 0, -1).join(' ');
   const explicitSources = mentions(prior, catalog).items.flatMap(({ ids }) => ids);
-  const targeted = explicitSources.length ? explicitSources : !replacement.length ? mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
+  const sameProduct = !substitution && editQuantity && replacement.length === 1 &&
+    lines.some(line => line.ids.some(id => replacement[0].ids.includes(id)));
+  const targeted = explicitSources.length ? explicitSources : !replacement.length || sameProduct ?
+    mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
   const indexes = lines.flatMap(({ ids }, index) => ids.some((id) => targeted.includes(id)) ? [index] : []);
   if (!replacement.length && !editQuantity) {
     if (segments.length > 1 && /\b(?:not|no)\b/u.test(clean)) return { kind: 'clarify', message: 'What would you like instead?' };

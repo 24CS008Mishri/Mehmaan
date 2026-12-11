@@ -32,7 +32,7 @@ export interface AgentResult {
 
 const replies = {
   english: {
-    room: 'Please choose room 1002, 2013, 3014, or 3005.',
+    room: 'Please give a valid hotel room number.',
     roomSelected: (room: Room) => `Room ${room} selected.`,
     item: 'I could not match that item to the menu.',
     stock: 'There is not enough stock for that order.',
@@ -52,7 +52,7 @@ const replies = {
     checkOut: (time: string) => `Checkout is at ${time}.`,
   },
   hindi: {
-    room: 'कृपया कमरा 1002, 2013, 3014 या 3005 चुनें।',
+    room: 'कृपया होटल का सही कमरा नंबर बताएं।',
     roomSelected: (room: Room) => `कमरा ${room} चुन लिया है।`,
     item: 'यह सामान मेनू में नहीं मिला।',
     stock: 'इस ऑर्डर के लिए स्टॉक कम है।',
@@ -72,7 +72,7 @@ const replies = {
     checkOut: (time: string) => `चेकआउट का समय ${time} है।`,
   },
   gujarati: {
-    room: 'કૃપા કરીને રૂમ 1002, 2013, 3014 અથવા 3005 પસંદ કરો.',
+    room: 'કૃપા કરીને હોટેલનો માન્ય રૂમ નંબર જણાવો.',
     roomSelected: (room: Room) => `રૂમ ${room} પસંદ કર્યો છે.`,
     item: 'આ વસ્તુ મેનુમાં મળી નથી.',
     stock: 'આ ઓર્ડર માટે પૂરતો સ્ટોક નથી.',
@@ -92,7 +92,7 @@ const replies = {
     checkOut: (time: string) => `ચેકઆઉટનો સમય ${time} છે.`,
   },
   hinglish: {
-    room: 'Please room 1002, 2013, 3014 ya 3005 chuniye.',
+    room: 'Please hotel ka valid room number batayein.',
     roomSelected: (room: Room) => `Room ${room} select ho gaya hai.`,
     item: 'Yeh item menu mein nahi mila.',
     stock: 'Is order ke liye stock kam hai.',

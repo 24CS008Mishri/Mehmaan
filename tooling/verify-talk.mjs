@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -12,7 +12,7 @@ const base = `http://127.0.0.1:${port}`;
 const sqlitePath = join(mkdtempSync(join(tmpdir(), 'mehmaan-talk-')), 'demo.sqlite');
 const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-network.cjs'),
   'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', port], {
-  env: { ...process.env, PAL_MODE: 'demo', PAL_DATABASE_URL: '',
+  env: { ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'demo', PAL_DATABASE_URL: '',
     PAL_DB_PATH: sqlitePath,
     TAVUS_GUEST_API_KEY: 'guest-sentinel', TAVUS_STAFF_API_KEY: 'staff-sentinel',
     TAVUS_GUEST_PAL_ID: 'guest-sentinel', TAVUS_STAFF_PAL_ID: 'staff-sentinel',
@@ -129,7 +129,7 @@ try {
   await button(page, 'Tap to speak').waitFor();
   assert.equal(await button(page, 'Start video call').isDisabled(), true);
   await button(page, 'Start video call').evaluate((node) => node.click());
-  await page.locator('.talk-top').getByText('Room 1002', { exact: true }).waitFor();
+  await page.locator('.talk-top').getByText('Room 102', { exact: true }).waitFor();
   await button(page, 'Order room service').waitFor();
   assert.equal(await page.locator('.talk-draft').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -169,7 +169,7 @@ try {
   await actions.getByText('Order confirmed ✓', { exact: true }).waitFor();
   await actions.getByText(/Gujarati audio is unavailable/).waitFor();
   const receipt = actions.locator('.folio-receipt');
-  await receipt.getByText('2 × Water bottle · ₹40', { exact: true }).waitFor();
+  await receipt.getByText('2 × Water bottle, ₹40', { exact: true }).waitFor();
   await button(page, 'Payment options').waitFor();
   const reference = await receipt.locator('.folio-reference').textContent();
   assert.equal(uploaded, 2);
@@ -225,6 +225,7 @@ try {
   await page.getByText(/could not finish transcription/).waitFor();
   await button(page, 'Retry transcription').waitFor();
   assert.equal(businessTurns, 6);
+  await ctx.close();
 
   const offline = await context({ viewport: { width: 390, height: 840 } });
   await offline.route('**/api/status', (route) => route.fulfill({ status: 503, json: { sarvam: false } }));
@@ -239,6 +240,7 @@ try {
   await offlinePage.getByText(quote, { exact: true }).waitFor();
   await offlinePage.getByText(/Gujarati audio is unavailable/).waitFor();
   assert.equal(offlineAudioPosts, 0);
+  await offline.close();
 
   const handsFree = await context({ viewport: { width: 1440, height: 900 } });
   const automatic = await handsFree.newPage();
@@ -319,13 +321,41 @@ try {
       p95: sorted[Math.ceil(sorted.length * 0.95) - 1] };
   }
   const stages = Object.entries(timings).map(([stage, values]) => [stage, {
-    ambiguous: stats(values.slice(0, 2)), ordinary: stats(values.slice(2)),
+    ambiguous: stats(values.slice(stage === 'mehmaan:tts-ready' ? 1 : 0, stage === 'mehmaan:tts-ready' ? 3 : 2)), ordinary: stats(values.slice(-2)),
   }]);
   console.log('Mocked Chrome timing (ms)', JSON.stringify(Object.fromEntries(stages)), 'Server-Timing', serverTiming.join(' | '));
+  const count = Number(process.env.MEHMAAN_TALK_TIMING_SAMPLES || 0);
+  assert(Number.isInteger(count) && count >= 0 && count <= 60);
+  if (count) {
+    const rows = [];
+    const ordinary = 'What is my current room bill balance?';
+    const ambiguous = 'Bring two coffees or two teas';
+    for (let index = 0; index < count * 2; index++) {
+      const kind = index % 2 ? 'ambiguous' : 'ordinary';
+      const words = kind === 'ordinary' ? ordinary : ambiguous;
+      const captures = await automatic.evaluate(() => window.talkAudio.captures);
+      await automatic.evaluate(() => performance.clearMeasures());
+      finalWords.push(words);
+      await utterance(words);
+      await automatic.waitForFunction(previous => window.talkAudio.captures > previous && Boolean(window.talkAudio.captionEngine), captures);
+      const stageTimes = await automatic.evaluate(() => Object.fromEntries(performance.getEntriesByType('measure')
+        .filter(entry => entry.name.startsWith('mehmaan:')).map(entry => [entry.name, Number(entry.duration.toFixed(1))])));
+      assert(stageTimes['mehmaan:end-of-speech-to-playback'] > 0);
+      await automatic.getByLabel('VAANI captions').getByText(kind === 'ordinary' ? /room balance/i : /which of those options/i).waitFor();
+      const server = Object.fromEntries([...serverTiming.at(-1).matchAll(/(\w+);dur=([\d.]+)/gu)]
+        .map(([, stage, duration]) => [`server:${stage}`, Number(duration)]));
+      rows.push({ kind, stages: { ...stageTimes, ...server } });
+    }
+    const summary = Object.fromEntries(['ordinary', 'ambiguous'].map(kind => [kind,
+      Object.fromEntries(Object.keys(rows[0].stages).map(stage => [stage, stats(rows.filter(row => row.kind === kind).map(row => row.stages[stage]))]))]));
+    if (process.env.MEHMAAN_TALK_TIMING_REPORT) writeFileSync(process.env.MEHMAAN_TALK_TIMING_REPORT,
+      JSON.stringify({ chrome: browser.version(), platform: process.platform, mode: 'Mocked Chrome media and speech', rows, summary }, null, 2));
+    console.log('Expanded mocked timing (ms)', JSON.stringify(summary));
+  }
   await button(automatic, 'End conversation').click();
   await button(automatic, 'Tap to speak').waitFor();
   await automatic.waitForTimeout(400);
-  assert.equal(await automatic.evaluate(() => window.talkAudio.captures), 5);
+  assert.equal(await automatic.evaluate(() => window.talkAudio.captures), 5 + count * 2);
   const after = await savedState(handsFree);
   const matches = after.orders.filter(({ id }) => id === orderId);
   assert.equal(matches.length, 1);
@@ -355,6 +385,7 @@ try {
   await button(automatic, 'Replay reply').click();
   await button(automatic, 'Stop speaking').waitFor();
   assert.equal(fallbackLocale, 'en-IN');
+  await handsFree.close();
 
   const offer = 'Is there anything else I can help you with?';
   for (const method of ['room bill', 'UPI']) {
@@ -446,7 +477,7 @@ try {
       await button(guest, 'Simulate successful payment').click();
       await qr.getByRole('heading', { name: 'Payment recorded' }).waitFor();
       assert.equal((await snapshot()).billing.attempts[pending[0].id].status, 'paid');
-      await panel.getByText(`Your ₹40 payment was recorded. ${offer}`, { exact: true }).waitFor();
+      await panel.getByText(`Your ₹40 payment was recorded in the demo. ${offer}`, { exact: true }).waitFor();
     } else {
       await button(guest, 'View room bill').waitFor();
       const replay = await flow.request.post(base + '/api/pal', { data: { op: 'turn', turn: requests.find(({ transcript }) => transcript === approval) } });
@@ -460,7 +491,7 @@ try {
       await panel.getByText(expected, { exact: true }).waitFor();
       assert.deepEqual((await snapshot()).billing, finishState.billing);
       await speak('Yes, send two towels.', 5);
-      await panel.getByText('2 × Towel, ₹0. Confirm?', { exact: true }).waitFor();
+      await panel.getByText('The two towels are complimentary. Shall I place the request?', { exact: true }).waitFor();
       await speak('Confirm it.', 6);
       await panel.getByText(new RegExp(`Order .* received\\. ${offer.replace('?', '\\?')}`, 'u')).waitFor();
       await speak('Uh, no, thank you.', 7);

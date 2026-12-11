@@ -12,7 +12,7 @@ $env:PAL_MODE = 'demo'
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 1002. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
+Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 102. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
 
 Each browser starts with its own server-side sample hotel. The session cookie preserves orders, inventory and the ledger across refreshes. Guest and Staff share that hotel in the same browser. A separate browser profile starts with fresh sample data.
 
@@ -40,11 +40,11 @@ node -e "const crypto = require('node:crypto'); const password = crypto.randomBy
 
 Give the generated password to the worker. Set `PAL_WORKER_ACCOUNTS` to a JSON object that maps each lowercase username to their generated hash, then restart the server. For Docker Compose, put the same variables in its `.env` file. Choose **Worker sign-in** on the hotel sign-in screen. A worker can claim a request in **Request Queue**, see its details in **Prepare & Load**, and complete service requests there.
 
-For live Room 102 deliveries, start the local hotel with `npm run dev:hotel`. Claim the order, choose **Assign food robot**, open the live view and confirm loading. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order.
+For live deliveries, start the Ubuntu hotel with `npm run dev:hotel`. When the Worker claims an eligible order, the hotel queues it for that room’s robot. Open the delivery from **Prepare & Load** and confirm loading once the robot stops and opens its bin. The ROS controller keeps driving if the Worker tab closes. The guest confirms collection at the door, and docking releases the robot for the next order. [Live fleet setup and supported rooms](../ROS2%20Simulation/README.md#run-the-authenticated-hotel)
 
-Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. Other rooms can receive bookings and orders while their robot routes are under development.
+Fleet also offers a recorded delivery from the same Gazebo scene. Open `/simulation/preview` to explore it without an order or a login. Rooms outside the supported ranges can still receive bookings and ordinary orders.
 
-Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 1002?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
+Open **Assistant** in the Worker dashboard to ask by microphone or text. Try “What requests are waiting?”, “What do I need to load for room 102?”, “Which robots are available?”, or “Which deliveries need attention?” If a room has several matching orders, use the order reference in the follow-up. The assistant reads the Worker dashboard’s request and fleet data. Workers use the dashboard controls to change requests or operate robots.
 
 ## Verification
 
@@ -128,19 +128,19 @@ Accept requests for the signed-in stay. Use the live menu for quantities and pri
 | Property guide and locale | “चेकआउट का समय क्या है?”, “વાઈફાઈ શું છે?” | Existing localized guide and parser logic |
 | Balance, room charge and cash request | “Add the order to my room bill”, “Pay cash at reception” | API and browser verify cash stays pending until reception receives it |
 | Immediate or folio online payment, checkout | “Pay now”, “Can I check out?”, “Complete checkout” | Payment link uses the existing explicit demo payment sheet |
-| Room privacy | “Show my bill for room 2013” from room 1002 | API and browser reject the request |
+| Room privacy | “Show my bill for room 203” from room 102 | API and browser reject the request |
 
 ## Staff instructions and evaluation
 
 ### Assignment by voice
 
-In **MAYA**, say “Assign first order to the robot one of room 1002.” The prompt asks whether to assign room 1002’s first waiting order to Robot 1. The preview shows the items and exact order reference. Say “Actually, use robot two” to revise the robot while retaining the order, or say “yes” to confirm the current preview. Confirm loading separately in **Order Queue** or **Fleet**.
+In **MAYA**, say “Assign first order to the robot one of room 102.” The prompt asks whether to assign room 102’s first waiting order to Robot 1. The preview shows the items and exact order reference. Say “Actually, use robot two” to revise the robot while retaining the order, or say “yes” to confirm the current preview. Confirm loading separately in **Order Queue** or **Fleet**.
 
 | Manual activity | Example spoken request | Shared operation | Verification |
 | --- | --- | --- | --- |
 | Choose an eligible order and robot | “Give robot two the second waiting order for room one zero zero two.” | Queue eligibility, creation time, and order ID tie-breaker | Endpoint tests include another room’s older order and a payment-blocked order |
 | Assign the selected order | “Yes” after reviewing the assignment preview | `ASSIGN_ORDER` | Endpoint replay and stale-order and busy-robot tests |
-| Confirm loading | “Load order for room 1002” after the bin opens | `CONFIRM_LOAD` | Browser smoke checks loading before the guest sees movement |
+| Confirm loading | “Load order for room 102” after the bin opens | `CONFIRM_LOAD` | Browser smoke checks loading before the guest sees movement |
 
 Read the current stock, order or ledger. Confirm every write with the actual quantity or amount first. Require a named item, room, or order when multiple records qualify. Acknowledging loading or cash requires a staff session. Keep replies short. Redirect unrelated questions to hotel operations.
 
@@ -149,9 +149,9 @@ Read the current stock, order or ledger. Confirm every write with the actual qua
 | Create and edit stock entries | “Add burger in stock with price 50 rupees and quantity 50”, “Rename Burger to House Burger”, “Set unit for House Burger to piece” | Create, corrections, missing fields, replay and transport parity tested |
 | Receive, correct, waste and reprice | “Add 20 cups of chai”, “Chai ka stock 20 kar do because I counted the shelf”, “Record two damaged water bottles”, “Set chai price to 35 rupees” | Inventory parser and reducer regressions |
 | Archive, restore, pause, resume, delete | “Archive Burger”, “Restore Burger”, “Pause Burger”, “Delete unused Burger” | Shared reducer enforces revision and unused-item deletion |
-| Queue and Fleet | “Which orders are waiting?”, “Assign order for room 1002 to robot 1”, “Load order for room 1002”, “Release order for room 1002”, “Handover for room 1002” | Browser assignment, PAL loading confirmation and guest tracker |
-| Requests | “Show complaints”, “Resolve request for room 1002” | Shared request records. Provide the ticket ID if the room has several open requests. |
-| Cash and accounting | “Confirm cash received for room 1002”, “What does room 1002 still owe?” | API verifies PAL cash and replay. Browser verifies manual cash and guest ledger. |
+| Queue and Fleet | “Which orders are waiting?”, “Assign order for room 102 to robot 1”, “Load order for room 102”, “Release order for room 102”, “Handover for room 102” | Browser assignment, PAL loading confirmation and guest tracker |
+| Requests | “Show complaints”, “Resolve request for room 102” | Shared request records. Provide the ticket ID if the room has several open requests. |
+| Cash and accounting | “Confirm cash received for room 102”, “What does room 102 still owe?” | API verifies PAL cash and replay. Browser verifies manual cash and guest ledger. |
 | Stay turnover and simulator recovery | Accounting and Fleet buttons | Kept as explicit dashboard controls |
 
-The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 1002 में दो तौलिये भेजिए”, and “રૂમ 1002 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits.
+The offline parser supports multilingual menu aliases, hotel questions, and examples such as “Naya item masala burger add karo price pachaas rupaye stock bees”, “कमरा 102 में दो तौलिये भेजिए”, and “રૂમ 102 માં પાણી મોકલો”. Some specialized staff command patterns and operational reply templates are in English. Both adapters share those same coverage limits.

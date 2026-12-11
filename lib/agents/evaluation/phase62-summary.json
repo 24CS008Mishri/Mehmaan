@@ -1,0 +1,11 @@
+{
+  "synthetic": {
+    "success": "25/28",
+    "intentMacroF1": 0.919,
+    "skuQuantityExact": "7/7",
+    "referenceSuccess": "3/4",
+    "roles": { "VAANI": "18/19", "MAYA": "3/4", "Worker Assistant": "4/5" },
+    "languages": { "English": "8/8", "Hindi": "4/5", "Gujarati": "3/4", "Hinglish": "4/5", "Gujarati-English": "6/6" }
+  },
+  "mockedPhase61": { "samplesPerGroup": 30, "ordinaryMedianMs": 703, "ambiguousMedianMs": 845 }
+}

@@ -1,6 +1,5 @@
-export const rooms = ['1002', '2013', '3014', '3005'] as const;
-export type Room = typeof rooms[number];
-export const isRoom = (value: string): value is Room => rooms.some((room) => room === value);
+import { rooms, isRoom, type Room } from '../lib/hotel/layout';
+export { rooms, isRoom, type Room };
 
 export const languages = {
   'en-IN': 'English',

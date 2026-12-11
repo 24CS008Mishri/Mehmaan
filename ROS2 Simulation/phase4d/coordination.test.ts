@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bridgeTick, deliveryAction, hotelScope, queueOverview } from '../phase2/server';
-import { withDatabase } from '../../lib/pal/database';
+import { closeDatabase, withDatabase } from '../../lib/pal/database';
 import { currentStay } from '../../lib/billing';
 
 const dir = mkdtempSync(join(tmpdir(),'mehmaan-queue-'));
@@ -24,7 +24,7 @@ beforeAll(()=>{
   for(const [k,v] of Object.entries({PAL_DB_PATH:join(dir,'test.sqlite'),PAL_DATABASE_URL:'',PAL_ACCESS_MODE:'hotel',
     MEHMAAN_SIMULATION:'ros102',MEHMAAN_BRIDGE_TOKEN:token,PAL_WORKER_ACCOUNTS:JSON.stringify({worker:'a'.repeat(64)})}))vi.stubEnv(k,v);
 });
-afterAll(()=>{vi.unstubAllEnvs();rmSync(dir,{recursive:true,force:true});});
+afterAll(async()=>{await closeDatabase();vi.unstubAllEnvs();rmSync(dir,{recursive:true,force:true});});
 
 it('keeps FCFS through low charge, concurrent ticks, failed navigation and a controller reboot',async()=>{
   await withDatabase(doc=>{

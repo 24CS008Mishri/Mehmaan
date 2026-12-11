@@ -32,7 +32,8 @@ async function translate(text: string, source: VoiceLocale, target: VoiceLocale,
 }
 
 export async function interpretLanguage(sessionKey: string | undefined, turn: Turn, request: Request) {
-  if (turn.locale === 'en-IN' || !turn.transcript || agreement.test(normalize(turn.transcript)) ||
+  const source = turn.inputLocale ?? (turn.locale === 'hi-IN-x-hinglish' ? 'hi-IN' : turn.locale);
+  if (!sarvamKey() || source === 'en-IN' || !turn.transcript || agreement.test(normalize(turn.transcript)) ||
       decline.test(normalize(turn.transcript)) || /^[\x00-\x7F]+$/u.test(turn.transcript)) return;
   const allowed = await withDatabase((doc) => {
     const session = sessionForRequest(doc, sessionKey, request);
@@ -42,7 +43,6 @@ export async function interpretLanguage(sessionKey: string | undefined, turn: Tu
     return Boolean(session.conversation.checkoutInquiry && session.conversation.checkoutInquiry.expiresAt > Date.now()) ||
       /चेक[ -]?(?:इन|आउट)|दोपहर|वाय[ -]?फाय|मौसम|रेस्तरां|ચેક[ -]?(?:ઇન|આઉટ)|વાઇ[ -]?ફાઇ|હવામાન|બપોર|રેસ્ટોર/iu.test(turn.transcript ?? '');
   }, false);
-  const source = turn.locale === 'hi-IN-x-hinglish' ? 'hi-IN' : turn.locale;
   return allowed ? translate(turn.transcript, source, 'en-IN', request.signal) : undefined;
 }
 
@@ -142,7 +142,7 @@ export async function understandInventory(sessionKey: string | undefined, text: 
     if (inventoryCommand(text, inventory)) return;
     const parsed = interpretUtterance(text, orderCatalog(inventory)).request;
     if (parsed.intent !== 'unknown') return;
-    return orderCatalog(inventory).map(({ id, englishName, aliases }) => ({ id, englishName, aliases }));
+    return orderCatalog(inventory).slice(0, 50).map(({ id, englishName, aliases }) => ({ id, englishName, aliases: aliases.slice(0, 8) }));
   }, false);
   if (!catalog) return;
   try {

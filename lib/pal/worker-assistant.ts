@@ -230,7 +230,8 @@ function answer({ workerId, requests, fleet: robots, assignableRobots }: Context
   return reply(help);
 }
 
-export function answerWorkerTurn(context: Context, conversation: Conversation, turn: Turn, interpretation?: string): TurnResult {
+export function answerWorkerTurn(context: Context, conversation: Conversation, turn: Turn, interpretation?: string,
+  handle?: (text: string) => TurnResult | undefined): TurnResult {
   const previous = conversation.turns[turn.turnId];
   if (previous) return previous;
   const text = interpretation ?? turn.transcript ?? '';
@@ -238,7 +239,8 @@ export function answerWorkerTurn(context: Context, conversation: Conversation, t
     /^(?:please )?(?:repeat(?: that)?|say (?:that|it) again)(?: please)?$/u.test(normalize(text)) && conversation.last
       ? { ...conversation.last, repeated: true }
       : turn.recap ? describeQueue(context.requests.filter(isOpen), 'open', queue) :
-        text ? answer(context, text, conversation) : reply(help);
+        handle?.(turn.transcript ?? '') ??
+        (text ? answer(context, text, conversation) : reply(help));
   conversation.turns[turn.turnId] = result;
   conversation.last = result;
   return result;

@@ -7,7 +7,7 @@ import type { Phase } from '../workflows/robotics/delivery-controller';
 vi.mock('./order-details', async (load) => ({
   ...await load<typeof import('./order-details')>(),
   robotRoster: [{ id: 'robot_1', name: 'Robot 1' }, { id: 'robot_2', name: 'Robot 2' }],
-  hasRobotRoute: (room: string) => ['1002', '3005', '3014'].includes(room),
+  hasRobotRoute: (room: string) => ['102', '305', '304'].includes(room),
 }));
 
 function order(id: string, room: string): Order {
@@ -17,7 +17,7 @@ function order(id: string, room: string): Order {
 function setup() {
   let state: StoreState = { orders: [], escalations: [], stock: { chai: 3 } };
   const apply = (action: StoreAction) => { state = storeReducer(state, action); return state; };
-  for (const [id, room] of [['a', '3005'], ['b', '1002'], ['c', '3014']]) {
+  for (const [id, room] of [['a', '305'], ['b', '102'], ['c', '304']]) {
     apply({ type: 'PLACE_ORDER', order: order(id, room) });
     apply({ type: 'BILLING', action: { kind: 'room-charge', orderId: id, stayId: `initial-${room}` } });
   }
@@ -34,8 +34,8 @@ describe('staff dispatch', () => {
   test('one reservation per robot and order, with no extra stock deduction on release and retry', () => {
     const { apply, read } = setup();
     const waiting = read();
-    expect(apply({ type: 'PLACE_ORDER', order: order('a', '3005') })).toBe(waiting);
-    expect(apply({ type: 'PLACE_ORDER', order: order('d', '2013') })).toBe(waiting);
+    expect(apply({ type: 'PLACE_ORDER', order: order('a', '305') })).toBe(waiting);
+    expect(apply({ type: 'PLACE_ORDER', order: order('d', '203') })).toBe(waiting);
     const reserved = apply(assign('b', 'robot_1'));
     expect(apply(assign('b', 'robot_2'))).toBe(reserved);
     expect(apply(assign('a', 'robot_1'))).toBe(reserved);
