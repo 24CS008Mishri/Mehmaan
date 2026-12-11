@@ -31,9 +31,15 @@ if [[ -z "$(configured PAL_RECEPTION_PASSWORD)" ]]; then
   PAL_RECEPTION_PASSWORD="$(local_password "$config_dir/reception-password.txt")"
   export PAL_RECEPTION_PASSWORD
 fi
-if [[ -z "$(configured PAL_WORKER_ACCOUNTS)" ]]; then
+configured_workers="$(configured PAL_WORKER_ACCOUNTS)"
+if [[ -z "$configured_workers" || "$configured_workers" == '{}' ]]; then
   worker_hash="$(local_password "$config_dir/worker-password.txt" | tr -d '\n' | sha256sum | cut -d' ' -f1)"
-  export PAL_WORKER_ACCOUNTS="{\"worker\":\"$worker_hash\"}"
+  if [[ "$(configured PAL_SERVICE_ORCHESTRATION)" == 1 ]]; then
+    housekeeping_hash="$(local_password "$config_dir/worker-2-password.txt" | tr -d '\n' | sha256sum | cut -d' ' -f1)"
+    export PAL_WORKER_ACCOUNTS="{\"worker\":\"$worker_hash\",\"worker-2\":\"$housekeeping_hash\"}"
+  else
+    export PAL_WORKER_ACCOUNTS="{\"worker\":\"$worker_hash\"}"
+  fi
 fi
 # Each component owns a process group, including children that it launches.
 set -m

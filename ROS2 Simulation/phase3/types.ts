@@ -7,8 +7,8 @@ export type Snapshot = {
   people?: ['gallery_guest'|'service_cart',number,number,number,0|1][];
   kitchen?: boolean;
   inspection?: 'collected' | 'undelivered';
-  fleet?: {id:string;label:string;room?:string;battery?:number;active?:{room:string;stage?:Stage;reason?:string};
-    pending:{id:string;room:string;items:string;reason:string}[]}[];
+  fleet?: {id:string;label:string;room?:string;battery?:number;active?:{room:string;stage?:Stage;reason?:string;pickup?: 'loading' | 'housekeeping'};
+    pending:{id:string;room:string;items:string;reason:string;pickup?:string;readyAt?:string}[]}[];
   floorRobot?: import('../phase4b/routes').RobotId;
   corridorWait?: boolean;
   lidarAllowed?: boolean;
@@ -16,6 +16,6 @@ export type Snapshot = {
   destination?: string;
   standalone?: 'docked' | 'running';
   actor: string; canLoad: boolean; role: Role; link: Connection;
-  order: null | { id: string; room: string; items: string; stage: Stage | 'queued'; mission: string | null };
+  order: null | { id: string; room: string; items: string; stage: Stage | 'queued'; mission: string | null; pickup?: 'loading' | 'housekeeping' };
   robot: null | { sequence: number; time: number; pose: [number, number, number]; lid: number; robotId: string; ageMs: number };
 };

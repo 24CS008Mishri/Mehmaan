@@ -91,9 +91,11 @@ export const requestBody = z.discriminatedUnion('op', [
   // Older open tabs can still send these requests. The API rejects both operations.
   z.object({ op: z.literal('local-fleet') }),
   z.object({ op: z.literal('worker-fleet') }),
+  z.object({ op: z.literal('worker-availability'), availability: z.enum(['AVAILABLE', 'BUSY', 'OFFLINE']) }),
+  z.object({ op: z.literal('service-intervention'), id: key, worker: workerUsername.optional() }),
   z.object({ op: z.literal('manual'), requestId: key, action: storeAction }),
   z.object({ op: z.literal('worker-request'), requestId: key,
-    action: z.object({ kind: z.enum(['claim', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key,
+    action: z.object({ kind: z.enum(['claim', 'prepare', 'prepared', 'handoff', 'release', 'complete', 'report-missing', 'clear-issue']), type: z.enum(['order', 'service']), id: key,
       completion: z.object({ completed: z.boolean(), note: z.string().max(500) }).optional() }) }),
   z.object({ op: z.literal('turn'), turn, video: z.literal(true).optional() }),
   z.object({ op: z.literal('live-start'), explicit: z.literal(true), locale: z.enum(replyLocales).optional() }),

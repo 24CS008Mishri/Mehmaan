@@ -51,7 +51,9 @@ export function sessionForRequest(doc: RecordState, key: string | undefined, req
 
 export function viewState(state: StoreState, actor: Actor): StoreState {
   if (actor.role === 'staff') return state;
-  if (actor.role === 'worker') return { orders: [], escalations: [], stock: {} };
+  if (actor.role === 'worker') return { orders: [], escalations: [], stock: {},
+    serviceEnabled: state.serviceEnabled,
+    workerAvailability: { [actor.workerId]: state.workerAvailability?.[actor.workerId] ?? 'AVAILABLE' } };
   const stay = guestStayScope(state, actor);
   if (!stay) return { orders: [], escalations: [], stock: {} };
   const { room } = stay;
@@ -63,10 +65,12 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
       .map((item) => [item.id, { ...item, foodFacts: undefined, quantity: item.quantity > 0 ? 99 : 0, revision: 0 }])) },
     orders: state.orders.filter((order) => belongsToStay(billing, order, room)).map((order) => ({
       ...order, claimedBy: undefined, fulfillmentIssue: undefined, loadedBy: undefined, handedOverBy: undefined,
+      serviceTask: order.serviceTask && { parentId: order.serviceTask.parentId, department: order.serviceTask.department,
+        dueAt: order.serviceTask.dueAt, acceptanceDueAt: order.serviceTask.acceptanceDueAt },
       assignment: order.assignment && { ...order.assignment, owner: undefined, loadedBy: undefined, scene: undefined,
         handedOverBy: order.assignment.handedOverBy ? 'confirmed' : undefined },
     })),
-    escalations: state.escalations.filter((row) => row.stayId === stay.id).map((row) => ({ ...row, claimedBy: undefined, resolution: undefined })),
+    escalations: state.escalations.filter((row) => row.stayId === stay.id && !row.serviceDeadline).map((row) => ({ ...row, claimedBy: undefined, resolution: undefined })),
     billing: billing && {
       stays: { [room]: { ...stay, guestEmail: undefined } },
       charges: Object.fromEntries(Object.entries(billing.charges).filter(([, charge]) => charge.stayId === stay.id)),
@@ -79,6 +83,7 @@ export function viewState(state: StoreState, actor: Actor): StoreState {
 export function runAction(state: StoreState, actor: Actor, action: StoreAction, now: string, id: () => string = randomUUID, fleetOwner = actor.id): StoreState {
   if (actor.role === 'worker') return state;
   const target = 'id' in action ? state.orders.find(o => o.id === action.id) : undefined;
+  if (target?.serviceTask && action.type !== 'CONFIRM_HANDOVER') return state;
   if (action.type === 'BILLING' && action.action.kind === 'checkout') {
     const { stayId } = action.action;
     if (state.orders.some(o => o.stayId === stayId && o.ros && o.assignment)) return state;

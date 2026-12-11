@@ -125,12 +125,15 @@ export default function Simulation({initial,selected,embedded=false,viewButtons,
           ((data.floorRobot==='robot_1'?'Luggage cart':'Linen cart')+(walking?' in transit':' paused'))}</span>)}
       </p>}
       <p>{station.active ? 'Active · Room '+station.active.room+' · '+(station.active.reason ?? (station.active.stage ? copy[station.active.stage][0] : station.label)) : station.label}</p>
-      {station.pending.length ? <ol>{station.pending.map(row=><li key={row.id}><b>Room {row.room}</b> <span>{row.items}</span><span>{row.reason}</span><small>#{row.id.slice(-8)}</small></li>)}</ol> : <p>No pending orders</p>}
+      {station.pending.length ? <ol>{station.pending.map(row=><li key={row.id}><b>Room {row.room}</b> <span>{row.items}</span>
+        {row.pickup && <span>{row.pickup}</span>}<span>{row.reason}</span>
+        {row.readyAt && <small>Ready since {new Date(row.readyAt).toLocaleTimeString()}</small>}<small>#{row.id.slice(-8)}</small></li>)}</ol> : <p>No pending orders</p>}
     </section>}
     <section className={styles.ticket} aria-label="Delivery status"><div className={styles.block}><span className={styles.kicker}>Delivery status</span>
       <h2>{title}</h2><p>{live?(data.corridorWait ? 'Waiting for the corridor to clear.' : stage==='outbound' && order ? 'The delivery robot is travelling to Room ' + order.room + '.' : detail):data.link==='offline'?'Live telemetry is stale or missing. Waiting for a verified pose.':data.link==='busy'?'The delivery robot is reserved.': 'Waiting for verified telemetry to resume.'}</p></div>
       {live && !data.robot && <p>No verified robot pose available.</p>}
-      {order && <div className={styles.order}><strong>Room {order.room} · {order.items}</strong><small>Order {order.id}</small></div>}
+      {order && <div className={styles.order}><strong>Room {order.room} · {order.items}</strong><small>Order {order.id}
+        {order.pickup && data.floorRobot && ` · ${order.pickup === 'housekeeping' ? 'HK' : 'FB'}-${data.floorRobot.slice(-1)}`}</small></div>}
       {action && <button className={styles.action} disabled={!live||(!data.robot && action!=='RECOVER_ORDER')||sending} onClick={()=>void confirm()}>{action==='RECOVER_ORDER'?(data.inspection==='collected'?'Verify collected delivery':'Inspect and requeue'):staff?'Confirm bin loaded':'Confirm items collected'}</button>}
     </section>{message&&<p role="status">{message}</p>}
   </section>;

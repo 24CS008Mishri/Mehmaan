@@ -47,6 +47,7 @@ class HotelMission(Node):
             self.rooms = {"102": self.poses["room102"]}
         self.poses.update({"room" + room: pose for room, pose in self.rooms.items()})
         self.destination = None
+        self.pickup = "loading"
         self.phase, self.step = "DOCKED", "idle"
         self.mission_id = ""
         self.boot = uuid4().hex
@@ -302,7 +303,9 @@ class HotelMission(Node):
                 lidar=dict(hits=self.hits, pose=self.scan_pose, stamp=self.scan_stamp,
                     path=self.plan if self.step == "navigating" and 0 <= self.now()-self.plan_stamp < 2 else [],
                     behavior=self.motion_state),
-                step=self.step, destination=self.destination, routes=list(self.rooms), fresh=fresh, pose=pose if fresh else None, lid=self.lid_sample[1] if fresh else None,
+                step=self.step, destination=self.destination, routes=list(self.rooms), pickup=self.pickup,
+                pickups=[goal for goal in ("loading", "housekeeping") if goal in self.poses],
+                fresh=fresh, pose=pose if fresh else None, lid=self.lid_sample[1] if fresh else None,
                 ready=self.ready() and self.at_lid(0.) and self.within(self.pose_error("dock")),
                 handoff=self.step == "waiting" and self.stopped() and self.at_lid(1.25)
                     and self.within(self.pose_error(self.target)), facts=self.facts))
@@ -311,9 +314,12 @@ class HotelMission(Node):
             keyed = parts[0] == "start_if"
             # Legacy bare start and keyed start have the single historical destination.
             legacy_size = 3 if keyed else 1
-            room = parts[-1] if len(parts) == legacy_size + 1 else "102"
-            if len(parts) not in (legacy_size, legacy_size + 1) or room not in self.rooms:
+            room = parts[legacy_size] if len(parts) > legacy_size else "102"
+            pickup = parts[legacy_size + 1] if len(parts) == legacy_size + 2 else "loading"
+            if len(parts) not in (legacy_size, legacy_size + 1, legacy_size + 2) or room not in self.rooms:
                 reason = "unsupported destination or malformed start"
+            elif pickup not in ("loading", "housekeeping") or pickup not in self.poses:
+                reason = "unsupported pickup"
             elif keyed and (parts[1:3] != [self.boot, self.mission_id] or
                             not re.fullmatch(r"[0-9a-f]{32}", requested_id) or requested_id == self.mission_id):
                 reason = "stale controller or mission"
@@ -324,7 +330,7 @@ class HotelMission(Node):
             elif not self.ready() or not self.at_lid(0.) or not self.within(self.pose_error("dock")):
                 reason = "waiting for verified idle dock"
             else:
-                self.start_mission(requested_id if keyed else uuid4().hex, room)
+                self.start_mission(requested_id if keyed else uuid4().hex, room, pickup)
         elif not self.mission_id or requested_id != self.mission_id:
             reason = "mission_id is missing or stale"
         elif command == "service_battery" and self.phase == "RECOVERY_REQUIRED" and self.battery <= 5:
@@ -334,7 +340,7 @@ class HotelMission(Node):
             else:
                 reason = "battery service requires a stationary robot, closed lid and terminated goal"
         elif command == "load" and (self.phase, self.step) == ("WAITING_FOR_LOAD", "waiting"):
-            if self.stopped() and self.at_lid(1.25) and self.within(self.pose_error("loading")):
+            if self.stopped() and self.at_lid(1.25) and self.within(self.pose_error(self.pickup)):
                 self.log("load_confirmed", lid_rad=self.lid_sample[1])
                 self.prepare_nav("room" + self.destination, "NAVIGATING_TO_ROOM")
             else:
@@ -354,7 +360,7 @@ class HotelMission(Node):
                 self.returning_without_delivery = self.returning_without_delivery or self.target != "dock"
                 self.prepare_nav("dock", "RETURNING_TO_DOCK")
             else:
-                phase = {"loading":"DOCKED", "room" + self.destination:"NAVIGATING_TO_ROOM", "dock":"RETURNING_TO_DOCK"}[self.target]
+                phase = {self.pickup:"DOCKED", "room" + self.destination:"NAVIGATING_TO_ROOM", "dock":"RETURNING_TO_DOCK"}[self.target]
                 self.prepare_nav(self.target, phase)
         else:
             reason = "command is not valid in this phase"
@@ -366,13 +372,14 @@ class HotelMission(Node):
         res.phase, res.mission_id = self.phase, self.mission_id
         return res
 
-    def start_mission(self, mission_id, room):
+    def start_mission(self, mission_id, room, pickup="loading"):
         self.destination = room
+        self.pickup = pickup
         self.mission_id = mission_id
         self.facts = {}
         self.returning_without_delivery = False
         self.log("mission_started", room=room)
-        self.prepare_nav("loading", "DOCKED")
+        self.prepare_nav(self.pickup, "DOCKED")
 
     def tick(self):
         now = self.now()
@@ -472,7 +479,7 @@ class HotelMission(Node):
             self.log("mission_returned" if self.returning_without_delivery else "mission_complete", target="dock")
         else:
             self.lid_target = 1.25
-            phase = "WAITING_FOR_LOAD" if self.target == "loading" else "WAITING_FOR_COLLECTION"
+            phase = "WAITING_FOR_LOAD" if self.target == self.pickup else "WAITING_FOR_COLLECTION"
             self.transition(phase, "opening", 8.)
 
     def fail(self, reason):

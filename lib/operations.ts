@@ -9,6 +9,14 @@ import {
 import { amendOrderStock, inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
 
 import { room as deliveryRoom, type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
+import { serviceCategory, type Department } from './service-departments';
+
+export type WorkerAvailability = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+export type ServiceTask = {
+  parentId: string; department: Department; assignedTo?: string; assignedAt?: string; acceptedAt?: string;
+  preparingAt?: string; preparedAt?: string; readyAt?: string; acceptanceDueAt: string; dueAt: string;
+  warnedAt?: string; breachedAt?: string; completedAt?: string;
+};
 
 export interface Assignment {
   id: string;
@@ -26,6 +34,10 @@ export interface Assignment {
 }
 
 export interface Order {
+  serviceParent?: true;
+  serviceCategories?: Record<string, NonNullable<ReturnType<typeof serviceCategory>>>;
+  serviceTask?: ServiceTask;
+  serviceProgress?: { id: string; department: Department; status: string; delayed: boolean }[];
   id: string;
   room: string;
   items: string[];
@@ -49,6 +61,12 @@ export interface Order {
 }
 
 export interface Escalation {
+  serviceDeadline?: true;
+  serviceAlert?: {
+    parentId: string; taskId: string; department: Department; type: 'acceptance' | 'service' | 'recovery';
+    worker?: string; robot?: string; pickup?: string; deadline: string; stage: string;
+  };
+  acknowledged?: { by: string; at: string };
   issue?: import('./pal/guest-service').RoomIssue;
   access?: import('./pal/guest-service').RoomAccess;
   emergency?: import('./pal/guest-emergency').EmergencyKind;
@@ -71,6 +89,8 @@ export type FulfillmentReport = { kind: 'missing-items' | 'wrong-items' | 'damag
 export type Stock = Record<string, number>;
 
 export interface StoreState {
+  serviceEnabled?: boolean;
+  workerAvailability?: Record<string, WorkerAvailability>;
   simulation?: 'ros102';
   hotelSimulation?: boolean;
   roomDirectory?: { rooms: Stay[]; formerRooms: Stay[] };
@@ -157,7 +177,8 @@ export function orderPhase(phase: string) {
 
 export function canDispatch(state: StoreState, order: Order, groundFloor = Boolean(state.simulation)) {
   const stay = state.billing?.stays[order.stayRoom ?? order.room];
-  return orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
+  return !order.serviceParent && (!order.serviceTask || Boolean(order.serviceTask.readyAt)) &&
+    orderPhase(order.phase) === 'QUEUED' && !order.assignment &&
     (!stay || (!stay.checkedOutAt && (!order.stayId || order.stayId === stay.id))) &&
     (groundFloor ? hasDeliveryRoute(order.room) : hasRobotRoute(order.room)) && !order.fulfillmentIssue && chargeForOrder(state.billing, order.id)?.status !== 'choice';
 }
@@ -235,8 +256,16 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       if (!lines || (action.expectedLines && !sameLines(lines, action.expectedLines))) return state;
       const total = lineTotal(lines);
       if (!isWhole(total)) return state;
+      const categories = state.serviceEnabled ? lines.map(line => [line.itemId, serviceCategory(inventory.items[line.itemId]?.category ?? '')] as const) : [];
+      const serviceParent = categories.length > 0 && categories.every(([, category]) => category);
+      if (state.serviceEnabled && /-(fnb|housekeeping)$/u.test(action.order.id) ||
+          serviceParent && (action.order.id.length > 77 ||
+            state.orders.some(order => ['fnb', 'housekeeping'].some(department => order.id === `${action.order.id}-${department}`)))) return state;
       const waiting = {
         ...action.order, phase: 'QUEUED', eta: '—', stayId: stay.id, stayRoom: stay.room,
+        serviceParent: serviceParent ? true as const : undefined,
+        serviceCategories: serviceParent ? Object.fromEntries(categories) as Order['serviceCategories'] : undefined,
+        serviceTask: undefined, serviceProgress: undefined,
         total: total / 100, lines,
         assignment: undefined, stockReserved: true, loaded: false, collected: false,
       };
@@ -256,6 +285,12 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
           order.lines && sameLines(revised.lines, order.lines)) return state;
       const updated = { ...order, items: action.items, lines: revised.lines, total: lineTotal(revised.lines) / 100,
         ...(order.preferences && { preferences: order.preferences.filter(({ itemId }) => action.items.includes(itemId)) }) };
+      if (order.serviceParent) {
+        const categories = revised.lines.map(line => [line.itemId,
+          serviceCategory(revised.inventory.items[line.itemId]?.category ?? '')] as const);
+        if (categories.some(([, category]) => !category)) return state;
+        updated.serviceCategories = Object.fromEntries(categories) as Order['serviceCategories'];
+      }
       const billing = voidUnpaidCharge(state.billing, order.id)!;
       if (!updated.total) delete billing.charges[charge.id];
       return {
@@ -336,6 +371,7 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
     }
 
     case 'CANCEL_ORDER': {
+      if (order?.serviceTask || order?.serviceParent && order.loaded) return state;
       if (!order || order.collected || !['QUEUED', 'COLLECTING', 'EN_ROUTE', 'ARRIVED'].includes(orderPhase(order.phase))) return state;
       const inventory = order.stockReserved && !order.loaded && !assignment?.loadConfirmed
         ? moveOrderStock(inventoryFor(state), order.id, action.at ?? order.createdAt, order.items, 'return')

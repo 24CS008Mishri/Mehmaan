@@ -14,11 +14,12 @@ import { isVoiceLocale, languageNames, speechVoice, tavusLanguage, voiceLocales 
 import { isPlaybackEcho, type VoiceEvidence } from './turn-end';
 import { emergencyGuidance, guestEmergency } from '../lib/pal/guest-emergency';
 
-export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, stock = false }: {
+export default function Pal({ onNavigate, onPayment, onLiveChange, onAssistantAudio, paymentCard, stock = false }: {
   stock?: boolean;
   onNavigate: (tab: string, options?: { reference?: string; room?: string; itemId?: string }) => void;
   onPayment?: (payment: NonNullable<TurnResult['onlinePayment']>) => void;
   onLiveChange?: (active: boolean) => void;
+  onAssistantAudio?: (active: boolean) => void;
   paymentCard?: ReactNode;
 }) {
   const { actor, live, last, request, startupAuthIssue, state, localDemo } = useStore();
@@ -85,6 +86,10 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
   const captureChanged = useCallback((active: boolean) => {
     setListening(active);
   }, []);
+  useLayoutEffect(() => {
+    onAssistantAudio?.(listening || busy || playing || preparing || remoteSpeaking);
+    return () => onAssistantAudio?.(false);
+  }, [onAssistantAudio, listening, busy, playing, preparing, remoteSpeaking]);
   const replyLanguage = locale === 'gu-IN' ? 'gujarati' : locale === 'hi-IN' ? 'hindi' :
     locale === 'hi-IN-x-hinglish' ? 'hinglish' : 'english';
 
@@ -231,6 +236,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
 
   async function send(input: Omit<Turn, 'turnId' | 'locale'>, original?: Turn, evidence?: VoiceEvidence) {
     if (lock.current) return;
+    onAssistantAudio?.(true);
     lock.current = true;
     stop();
     if (video) {
@@ -358,6 +364,7 @@ export default function Pal({ onNavigate, onPayment, onLiveChange, paymentCard, 
         void send({ welcome: true, ...(restart && { newConversation: true }) });
         if (!welcomeCapture.current) return false as const;
       }
+      onAssistantAudio?.(true);
     },
     onSubmit: (value: string, evidence?: VoiceEvidence) => {
       const text = value.trim().slice(0, 500);

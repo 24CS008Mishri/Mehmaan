@@ -3,6 +3,7 @@ import { deliveryMotion, dispatchBlock, deliveryAction, hotelEnabled, hotelScope
 import { fleetStatus, storeReducer, type StoreAction, type StoreState } from '../operations';
 import type { RobotStatus } from './contracts';
 import type { RecordState, Session } from './database';
+import { workerMayViewOrder } from './service-orchestration';
 
 export function projectHotelFleet(doc: RecordState) {
   // Saved browser assignments can still be resolved by a Worker after retiring the old simulator.
@@ -25,7 +26,8 @@ export function projectHotelFleet(doc: RecordState) {
 export function runWorkerDelivery(doc: RecordState, session: Session, action: StoreAction): StoreState {
   if (session.actor.role !== 'worker' || !('id' in action)) return doc.state;
   const order = doc.state.orders.find(row => row.id === action.id);
-  if (!order) return doc.state;
+  if (!order || !workerMayViewOrder(order, session.actor.workerId) ||
+      order.serviceTask && order.claimedBy !== session.actor.workerId) return doc.state;
   if (action.type === 'RECOVER_ORDER' && order.assignment && !order.ros) {
     if (order.assignment.id !== action.missionId || (action.delivered && order.assignment.phase !== 'ARRIVED')) return doc.state;
     const projected = projectHotelFleet(doc).state;

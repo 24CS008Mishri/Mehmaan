@@ -2,12 +2,16 @@
 import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
 
 import DeliveryDesk from '../ROS2 Simulation/phase2/DeliveryDesk';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { orderPhase, orderStatus, StoreProvider, useStore, type Order } from '../lib/store';
 import { dispatchStatus } from '../lib/worker-requests';
 import { guestOrders, guestOrderStatus } from '../lib/guest-tracking';
+import { guestCollectionRecorded } from '../lib/guest-order-policy';
+import { deliveryCompleteText, notificationLanguage } from '../lib/voice/notification-languages';
+import type { ReplyLocale } from '../lib/voice/languages';
+import { departments } from '../lib/service-departments';
 import { belongsToStay, chargeForOrder, currentStay, type BillLine } from '../lib/billing';
 import { assistantName } from '../lib/pal/contracts';
 import { displayOrderItems } from '../lib/order-details';
@@ -21,6 +25,8 @@ import Pal from './Pal';
 import { GuestInviteSignIn, Rooms, SignOut, StaySignIn } from './StayAccess';
 import { useGuestInviteHash } from './useGuestInviteHash';
 import WorkerDashboard from './WorkerDashboard';
+import { ReceptionWorkforce } from './WorkforcePanels';
+import { useWorkforce, type ReceptionView } from './useWorkforce';
 
 type View = 'Staff' | 'Guest';
 const navigationItems = [
@@ -36,8 +42,15 @@ const navigationItems = [
   { id: 'accounting', label: 'Accounting', icon: 'M5 4h14v16H5zm3 4h8m-8 4h3m2 0h3m-8 4h3m2 0h3' },
   { id: 'escalations', label: 'Requests', icon: 'M12 9v4m0 4h.01M3 19l9-15 9 15z' },
   { id: 'stock', label: 'Stock', icon: 'M3 6h18v4H3zm2 4v10h14V10M10 14h4' },
+  { id: 'workforce', label: 'Workforce', icon: 'M7 4h10v16H7zm2 5h6m-6 4h6' },
 ] as const;
 type Tab = (typeof navigationItems)[number]['id'];
+
+function ReceptionWorkforceTab({ actor }: { actor: string }) {
+  const { view, error, send } = useWorkforce<ReceptionView>(actor);
+  if (error) return <p role="alert">{error}</p>;
+  return view ? <ReceptionWorkforce view={view} actor={actor} send={send} /> : <p>Loading workforce…</p>;
+}
 
 function DeskLoading({ issue }: { issue?: string }) {
   if (issue) return <main className="folio-card" role="status">{issue}</main>;
@@ -71,8 +84,29 @@ function FleetDesk({ hotel }: { hotel: boolean }) {
   return hotel && !storageIssue ? <StaySignIn /> : <DeskLoading issue={storageIssue} />;
 }
 
+function GuestDeliveryUpdate({ orders, conversationLocale }: { orders: Order[]; conversationLocale?: ReplyLocale }) {
+  const prior = useRef<Set<string>>(undefined);
+  const [completed, setCompleted] = useState<string>();
+  const update = useEffectEvent(() => {
+    const delivered = orders.filter(guestCollectionRecorded).map(order => order.id);
+    const previous = prior.current;
+    prior.current = new Set(delivered);
+    if (previous) {
+      const latest = delivered.find(id => !previous.has(id));
+      if (latest) setCompleted(latest);
+      else if (completed && !prior.current.has(completed)) setCompleted(undefined);
+    }
+  });
+  useEffect(() => { update(); }, [orders]);
+  if (!completed) return null;
+  const requested = conversationLocale === 'hi-IN-x-hinglish' ? 'hi-IN' : conversationLocale ?? 'en-IN';
+  const locale = deliveryCompleteText[requested] ? requested : 'en-IN';
+  return <p className="ops-panel" role="status" lang={locale} dir={notificationLanguage(locale).dir}>{deliveryCompleteText[locale]}</p>;
+}
+
 function Dashboard({ hotel }: { hotel: boolean }) {
-  const { state, dispatch: apply, getState, hydrated, storageIssue, actor, switchRole, workerRequests, robotStatuses } = useStore();
+  const { state, dispatch: apply, getState, hydrated, storageIssue, actor, switchRole, workerRequests, robotStatuses,
+    serviceAnalytics, serviceWorkers, request, last, guestLocale } = useStore();
   const search = useSearchParams();
   const staff = actor?.role === 'staff';
   const view: View = staff ? 'Staff' : 'Guest';
@@ -88,7 +122,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
   const [voicePayment, setVoicePayment] = useState<{ orderId: string; attemptId: string }>();
   const [itemLink, setItemLink] = useState<{ id: string; at: number }>();
   const navItems = navigationItems.filter(({ id }) => staff ? !['bill', 'checkout', 'menu'].includes(id) &&
-    (hotel ? !['queue', 'escalations'].includes(id) : id !== 'rooms') :
+    (hotel ? !['queue', 'escalations'].includes(id) : !['rooms', 'workforce'].includes(id)) :
     ['voice', 'menu', 'orders', 'fleet', 'bill', 'checkout', 'escalations'].includes(id));
   const tab = navItems.find(({ id }) => id === search.get('tab'))?.id ?? (staff && hotel ? 'rooms' : 'voice');
 
@@ -205,6 +239,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
           </header>
           {tab === 'voice' ? <h1 className="talk-sr">Talk to {assistant}</h1> : <div className="ops-section-head"><h1>{title}</h1></div>}
           {storageIssue && <p role="status">{storageIssue}</p>}
+          {!staff && <GuestDeliveryUpdate orders={visibleOrders} conversationLocale={guestLocale ?? last?.speechLocale} />}
           {emergencyReports.length > 0 && <section className="ops-panel" role="alert" aria-label="Open emergency reports">
             <h2>Open emergency reports</h2>
             <ul>{emergencyReports.map(({ id, room, englishTranslation, originalText }) =>
@@ -225,6 +260,12 @@ function Dashboard({ hotel }: { hotel: boolean }) {
             onChoice={(id) => goGuest('orders', id)} onBill={() => goGuest('bill')} />}
           {!voiceCall && paymentPanel}
           {tab === 'fleet' && <GroundFloorPreview />}
+          {staff && tab === 'orders' && serviceAnalytics && <section className="ops-panel">
+            <h2>MEHMAAN — Intelligent Service Orchestration</h2>
+            {serviceAnalytics.map(row => <p key={row.department}>{row.name} · {row.requests} requests · {row.completed} completed · {row.breached} overdue
+              {row.averageMinutes !== undefined && ` · ${row.averageMinutes.toFixed(1)} min average service`}</p>)}
+            {serviceWorkers?.map(worker => <p key={worker.id}>{worker.id} · {departments[worker.department].name} · {worker.availability.toLowerCase()}</p>)}
+          </section>}
           {(tab === 'orders' || showQueue) && <section className="ops-panel ops-table" aria-label="Orders" tabIndex={0}>
             {stockOrder && <div className="ops-toolbar"><button type="button" className="btn btn-secondary"
               onClick={() => window.history.replaceState(null, '', tabHref('orders', 'Staff'))}>Show all orders</button></div>}
@@ -235,7 +276,24 @@ function Dashboard({ hotel }: { hotel: boolean }) {
                 const deliveryRequest = staff && hotel ? workerRequests.find(r => r.type === 'order' && r.id === row.id) : undefined;
                 return <tr key={row.id}>
                 <td>{row.room}<br /><small className="ops-order-id text-muted">{row.id}</small></td>
-                <td>{displayOrderItems(row)}</td><td>
+                <td>{displayOrderItems(row)}
+                  {row.serviceProgress?.map(task => {
+                    const child = state.orders.find(order => order.id === task.id);
+                    return <div key={task.id} aria-live={staff ? undefined : 'polite'}><strong>{departments[task.department].name}</strong> · {task.status}{task.delayed && ' · Delayed'}
+                      {!staff && child?.ros?.stage === 'collection' && <button type="button" className="folio-link"
+                        onClick={() => void apply({ type: 'CONFIRM_HANDOVER', id: child.id, missionId: child.ros!.mission })}>Confirm items collected</button>}
+                    </div>;
+                  })}
+                  {staff && row.serviceTask && <div>{departments[row.serviceTask.department].name} · Parent {row.serviceTask.parentId} · Due {new Date(row.serviceTask.dueAt).toLocaleTimeString()}
+                    {row.serviceTask.warnedAt && <p role="status">{row.serviceTask.breachedAt ? 'Service deadline exceeded' : 'Service deadline approaching'}</p>}
+                    {!row.serviceTask.acceptedAt && <label> Assign worker <select value={row.serviceTask.assignedTo ?? ''}
+                      onChange={event => void request({ op: 'service-intervention', id: row.id, worker: event.target.value })}>
+                      <option value="" disabled>Unassigned</option>
+                      {serviceWorkers?.filter(worker => worker.department === row.serviceTask?.department).map(worker =>
+                        <option key={worker.id} disabled={worker.availability === 'OFFLINE'} value={worker.id}>{worker.id}</option>)}
+                    </select></label>}
+                  </div>}
+                </td><td>
                   <span className="tag tag-accent">{charge?.status === 'choice' ? 'Awaiting payment choice' :
                     staff ? (deliveryRequest?.type === 'order' && orderPhase(row.phase) === 'QUEUED' ?
                       dispatchStatus(deliveryRequest, robotStatuses.find(r => r.id === robotForRoom(deliveryRequest.room))) : orderStatus(row)) : guestOrderStatus(row, state.billing)}</span>
@@ -259,6 +317,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
                 <td>{row.room || 'Unknown'}{row.id && <small className="ops-order-id"> {row.id}</small>}</td>
                 <td style={{ overflowWrap: 'anywhere' }}>
                   <div>{row.originalText}</div>
+                  {row.serviceAlert && <small>{row.serviceAlert.pickup ?? 'No pickup'} · {row.serviceAlert.robot?.replace('robot_', 'Robot ') ?? 'No robot'} · Deadline {new Date(row.serviceAlert.deadline).toLocaleTimeString()}</small>}
                   {row.englishTranslation !== row.originalText && <small className="text-muted" lang="en">
                     {row.englishTranslation || 'English translation unavailable'}
                   </small>}
@@ -266,7 +325,10 @@ function Dashboard({ hotel }: { hotel: boolean }) {
                 <td><span className={['high', 'emergency'].includes(row.urgency.toLowerCase()) ? 'tag tag-accent-2' : 'tag tag-neutral'}>
                   {row.urgency === 'emergency' ? 'Emergency' : row.urgency.toLowerCase() === 'high' ? 'High' : 'Normal'}
                 </span></td><td>
-                  {row.status === 'Resolved' ? <span className="tag tag-neutral">Resolved</span> :
+                  {row.serviceDeadline ? row.status === 'Acknowledged' ? <span className="tag tag-neutral">Acknowledged</span> :
+                    <button type="button" className="btn btn-secondary" onClick={() => row.id &&
+                      void request({ op: 'service-intervention', id: row.id })}>Acknowledge</button> :
+                    row.status === 'Resolved' ? <span className="tag tag-neutral">Resolved</span> :
                     staff ? <button className="btn btn-secondary" onClick={() => apply({
                       type: 'UPDATE_ESCALATION', index, changes: { status: 'Resolved' },
                     })}>Mark resolved</button> : <span>Open</span>}
@@ -275,6 +337,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
             </table> : <div className="ops-empty">No requests waiting for staff.</div>}
           </section>}
           {staff && tab === 'stock' && <InventoryOperations openItem={itemLink} voice={<Pal stock onNavigate={openReceipt} />} />}
+          {staff && hotel && tab === 'workforce' && <ReceptionWorkforceTab actor={actor.id} />}
         </main>
       </div>
     </div>

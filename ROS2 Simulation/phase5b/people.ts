@@ -21,6 +21,7 @@ export function hotelLife(parent:T.Object3D,pitch:number,suiteDoors:T.Group[]){
   add('seated',6.67,.70,-1.57,0,'#bc7861');
   add('visitor',7.48,.05,2.6,0,'#4b626b');
   add('chef',15.18,.26,1.57,0,'#eee7d6');
+  add('linen',17.42,.42,1.57,0,'#98b4a7');
   add('server',10.1,-.65,0,0,'#32534c');
   add('seated',11.08,.70,-1.57,0,'#cba87d');
   add('seated',-3.90,-4.72,-1.57,-1,'#e4c49c');
@@ -51,7 +52,8 @@ export function hotelLife(parent:T.Object3D,pitch:number,suiteDoors:T.Group[]){
         if(!fresh||!live?.robot||!room||!hasDeliveryRoute(room)||Number(room[0])!==floor+1)return;
         if(p.role==='loader'){
           if(!['load','departing'].includes(stage??'') || (stage==='load' && live.robot.lid<1))return;
-          const [lx,ly]=(floor===0?groundFloor:upperGallery).poses.loading;
+          const poses=(floor===0?groundFloor:upperGallery).poses;
+          const [lx,ly]= (active?.pickup ?? live.order?.pickup) === 'housekeeping' ? poses.housekeeping : poses.loading;
           x=lx;y=ly+.55;yaw=-Math.PI/2;reaching=stage==='departing';
         }else{
           if(!['collection','securing','returning'].includes(stage??''))return;

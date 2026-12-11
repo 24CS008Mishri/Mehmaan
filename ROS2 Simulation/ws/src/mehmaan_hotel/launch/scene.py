@@ -239,7 +239,11 @@ def furnishings(world, layout):
             (xmax-xmin,ymax-ymin,height), WALNUT, True)
     pads = [("dock", ".72 .52 .26 1"), ("loading", ".36 .47 .45 1"),
                         ("room102", ".53 .43 .32 1")]
-    for goal, color in (pads[:2] if layout.get("upper") else pads):
+    if "housekeeping" in layout["poses"]:
+        pads.insert(2, ("housekeeping", ".66 .49 .29 1"))
+    for goal, color in pads:
+        if goal == "room102" and layout.get("upper"):
+            continue
         x, y, yaw = (layout["rooms"]["102"]["handoff"] if goal == "room102" and "rooms" in layout else layout["poses"][goal])
         box(reception, f"{goal}_pad", (x,y,.004), (.60,.52,.006), color, yaw=yaw)
         for index, offset in enumerate((-.25,.25)):

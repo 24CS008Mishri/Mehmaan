@@ -29,6 +29,7 @@ const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-
   'node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', port], {
   env: {
     ...process.env, PAL_MODE: 'demo', PAL_ACCESS_MODE: 'hotel', PAL_DATABASE_URL: '', PAL_GUEST_APP_URL: guestBase,
+    PAL_SERVICE_ORCHESTRATION: '0',
     PAL_DB_PATH: databasePath,
     MEHMAAN_SIMULATION: familyJourney ? 'ros102' : '', MEHMAAN_BRIDGE_TOKEN: bridgeToken,
     PAL_RECEPTION_PASSWORD: password, PAL_WORKER_ACCOUNTS: JSON.stringify({ alex: workerHash }),
@@ -332,6 +333,8 @@ try {
   await worker.getByLabel('Worker username').fill('alex');
   await worker.getByLabel('Worker password').fill(password);
   await button(worker, 'Sign in').click();
+  await heading(worker, 'My Day').waitFor();
+  await worker.getByRole('navigation', { name: 'Worker dashboard' }).getByRole('button', { name: /^Request Queue\b/u }).click();
   await heading(worker, 'Request Queue').waitFor();
   if (familyJourney) {
     const workerView = await api(worker);

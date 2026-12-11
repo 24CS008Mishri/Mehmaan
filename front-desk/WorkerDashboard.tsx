@@ -1,5 +1,6 @@
 'use client';
 import { robotForRoom } from '../ROS2 Simulation/phase4b/routes';
+import { departments } from '../lib/service-departments';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -10,8 +11,12 @@ import { resolutionNoteLimit, serviceCompletionError, serviceWorkOutstanding, ty
 import Pal from './Pal';
 import { SignOut } from './StayAccess';
 import { WorkerDeliveryControls, WorkerDeliveryRecovery } from './WorkerDeliveryControls';
+import { MyDay, NoticeMessage, Notifications, WorkforceHistory } from './WorkforcePanels';
+import { useWorkerNotificationText, useWorkforce, useWorkforceSpeech, type WorkerView } from './useWorkforce';
+import WorkerDayCalendar from './WorkerDayCalendar';
 
-const tabs = { voice: 'Assistant', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries', completed: 'Completed' } as const;
+const tabs = { day: 'My Day', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries',
+  completed: 'Completed', notifications: 'Notifications', performance: 'Performance', history: 'Work History', voice: 'Assistant' } as const;
 const queueFilters = { all: 'All requests', waiting: 'Waiting', mine: 'Mine', attention: 'Needs attention' } as const;
 
 function requestAnchor(id: string) {
@@ -54,8 +59,15 @@ function ServiceResolution({ id, busy, onComplete }: { id: string; busy: boolean
 }
 
 export default function WorkerDashboard({ workerId }: { workerId: string }) {
-  const { workerRequests, request, storageIssue, robotStatuses } = useStore();
-  const [tab, setTab] = useState<keyof typeof tabs>('queue');
+  const { state, actor, department, workerRequests, request, storageIssue, robotStatuses } = useStore();
+  const [tab, setTab] = useState<keyof typeof tabs>('day');
+  const [calendarDate, setCalendarDate] = useState<string>();
+  const [activityPage, setActivityPage] = useState(0);
+  const calendarQuery = tab === 'day' ? '?' + new URLSearchParams({
+    calendar: '1', page: String(activityPage), ...(calendarDate && { date: calendarDate }),
+  }) : '';
+  const workforce = useWorkforce<WorkerView>(actor?.id, calendarQuery);
+  const speech = useWorkforceSpeech(workforce.view, workforce.send, actor?.id);
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [focusedRequest, setFocusedRequest] = useState<string>();
   const [filter, setFilter] = useState<keyof typeof queueFilters>('all');
@@ -69,19 +81,27 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
   const attention = queue.filter(workerRequestNeedsAttention);
   const completed = workerRequests.filter(({ status }) => status === 'Completed' || status === 'Cancelled').reverse();
   const interrupted = queue.filter((row) => row.type === 'order' && row.delivery?.interrupted);
+  const workforceView = useWorkerNotificationText(workforce.view, actor?.id);
+  const workforceReady = Boolean(workforceView);
+  const unread = workforceView?.notices.filter(row => !row.readAt && !row.archivedAt).length ?? 0;
+  const pendingAlerts = workforceView?.notices.filter(row => !row.archivedAt && !row.resolvedAt && !row.acknowledgedAt) ?? [];
+  const urgent = pendingAlerts.find(row => row.priority === 'Critical') ?? pendingAlerts.find(row => row.priority === 'High');
+  const onBreak = Boolean(workforceView?.shift?.breaks.at(-1) && !workforceView?.shift?.breaks.at(-1)?.end);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (focusedRequest) document.getElementById(requestAnchor(focusedRequest))?.focus();
-  }, [focusedRequest, tab]);
+  }, [focusedRequest, tab, workforceReady]);
 
   function navigate(destination: string, reference?: string) {
     if (!Object.hasOwn(tabs, destination)) return;
     setTab(destination as keyof typeof tabs);
+    if (destination === 'day') { setCalendarDate(undefined); setActivityPage(0); }
+    if (destination !== 'voice') speech.suspendAssistant(false);
     setFocusedRequest(reference);
     if (reference && destination === 'queue') { setFilter('all'); setSearch(''); }
     setIssue('');
@@ -116,16 +136,60 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
         </nav>
       </aside>}
       <main className="ops-main">
-        <header className="ops-toolbar">
+        <header className="ops-toolbar workforce-toolbar">
           <button type="button" className="btn btn-secondary" aria-controls="worker-navigation" aria-expanded={navigationOpen}
             onClick={() => setNavigationOpen(!navigationOpen)}>{navigationOpen ? 'Hide menu' : 'Show menu'}</button>
-          <span className="tag tag-neutral">Worker · {workerId}</span>
+          <span className="tag tag-neutral">{department && ['worker', 'worker-1'].includes(workerId) ? 'Worker 1' :
+            department && workerId === 'worker-2' ? 'Worker 2' : `Worker · ${workerId}`}</span>
+          {department && <><span>{departments[department].name} · {departments[department].preparation}</span>
+            <label>Availability <select disabled={workforceView?.availabilityLocked} value={state.workerAvailability?.[workerId] ?? 'AVAILABLE'} onChange={event => {
+              const availability = event.target.value as 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+              void request({ op: 'worker-availability', availability }).then(result => {
+                if (!result.applied) setIssue(result.error ?? 'Availability could not be updated.');
+              });
+            }}><option value="AVAILABLE">Available</option><option value="BUSY">Busy</option><option value="OFFLINE">Offline</option></select></label></>}
+          {workforceView && <>
+            <span>{onBreak ? 'On break' : workforceView.shift ? 'On shift' : 'No active shift'}</span>
+            <time dateTime={new Date(now).toISOString()}>{new Intl.DateTimeFormat('en-IN', {
+              timeZone: workforceView.zone, dateStyle: 'medium', timeStyle: 'short',
+            }).format(now)}</time>
+            <button type="button" className="btn btn-secondary" onClick={() => navigate('notifications')} aria-label={`Notifications, ${unread} unread`}>
+              <span aria-hidden="true">🔔</span> Notifications · {unread}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => {
+              if (!speech.unlocked || !workforceView.preferences.enabled) {
+                speech.replay('Voice notifications enabled.');
+                void workforce.send({ kind: 'preferences', enabled: true, muted: false });
+              } else void workforce.send({ kind: 'preferences', muted: !workforceView.preferences.muted });
+            }}>{!speech.unlocked || !workforceView.preferences.enabled ? 'Enable voice notifications' :
+              workforceView.preferences.muted ? 'Unmute voice' : 'Mute voice'}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => navigate('voice')}>Open Assistant</button>
+          </>}
           <SignOut />
         </header>
+        {workforceView && !workforceView.preferences.languageConfigured && tab === 'day' &&
+          <div className="ops-panel workforce-urgent">
+            <span>Choose your preferred notification language.</span>
+            <button className="btn btn-secondary" onClick={() => navigate('notifications')}>Language &amp; Notifications</button>
+          </div>}
+        {speech.issue && tab !== 'notifications' && <p role="status">{speech.issue}</p>}
+        {urgent && <div className="ops-panel workforce-urgent" role="status">
+          <strong><NoticeMessage row={urgent} /></strong>
+          <button className="btn btn-secondary" onClick={() => navigate('notifications', urgent.id)}>Review alert</button>
+        </div>}
         {tab === 'voice' ? <h1 className="talk-sr">Talk to the Worker Assistant</h1> :
           <div className="ops-section-head"><h1>{tabs[tab]}</h1></div>}
-        {(issue || storageIssue) && <p role="alert">{issue || storageIssue}</p>}
-        {tab === 'voice' ? <Pal onNavigate={(destination, options) => navigate(destination, options?.reference)} /> :
+        {(issue || storageIssue || workforce.error) && <p role="alert">{issue || storageIssue || workforce.error}</p>}
+        {tab === 'voice' ? <Pal onNavigate={(destination, options) => navigate(destination, options?.reference)}
+          onAssistantAudio={speech.suspendAssistant} /> :
+          tab === 'day' ? workforceView ? <WorkerDayCalendar view={workforceView} selected={calendarDate ?? workforceView.date}
+            page={activityPage} now={now} error={workforce.error} navigate={navigate} setPage={setActivityPage}
+            select={date => { setCalendarDate(date === workforceView.date ? undefined : date); setActivityPage(0); }}>
+            <MyDay view={workforceView} now={now} navigate={navigate} send={workforce.send} />
+          </WorkerDayCalendar> : <p role="status">{workforce.error ? 'My Day is unavailable.' : 'Loading your work…'}</p> :
+          tab === 'notifications' ? workforceView ? <Notifications view={workforceView} speech={speech} navigate={navigate} send={workforce.send} /> : <p>Loading notifications…</p> :
+          tab === 'history' || tab === 'performance' ? workforceView && actor &&
+            <WorkforceHistory key={tab} actor={actor.id} date={workforceView.date} zone={workforceView.zone} performance={tab === 'performance'} /> :
           tab === 'fleet' ? <div className="ops-delivery-sections">
           <GroundFloorPreview />
           {interrupted.length > 0 && <section className="ops-delivery-sections" aria-label="Interrupted deliveries">
@@ -145,6 +209,15 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
               {row.preferences?.length ? <p>Preferences: {row.preferences.map(({ text }) => text).join(', ')}</p> : null}
             </> : <p>{description(row)}</p>}
             {row.type === 'order' && <>
+              {row.service && <div className="ops-delivery-actions">
+                <p>{row.service.pickup ?? 'Pickup unavailable'} · {row.service.robot?.replace('robot_', 'Robot ') ?? 'No robot'} · Parent {row.service.parentId}</p>
+                <p>Due {new Date(row.service.dueAt).toLocaleTimeString()} · {Math.max(0, Math.ceil((Date.parse(row.service.dueAt) - now) / 1000))} s remaining</p>
+                {row.service.warnedAt && <p role="status">{row.service.breachedAt ? 'Service deadline exceeded' : 'Service deadline approaching'}</p>}
+                {!row.service.readyAt && !row.issue && <button type="button" className="btn btn-primary" disabled={busy || !row.service.pickup && Boolean(row.service.preparedAt)}
+                  onClick={() => void update(row.service?.preparedAt ? 'handoff' : row.service?.preparingAt ? 'prepared' : 'prepare', row)}>
+                  {row.service.preparedAt ? 'Confirm items at pickup station' : row.service.preparingAt ? 'Mark preparation complete' : 'Start preparation'}
+                </button>}
+              </div>}
               {row.issue && <p role="status">Missing items reported.</p>}
               {(row.status === 'Claimed' || row.delivery?.phase === 'COLLECTING' && !row.delivery.loadConfirmed && !row.delivery.interrupted) &&
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void update(row.issue ? 'clear-issue' : 'report-missing', row)}>
@@ -154,8 +227,8 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
             </>}
             {row.status === 'Claimed' && <>
               {row.type === 'service' && <ServiceResolution id={row.id} busy={busy} onComplete={(completion) => void update('complete', row, completion)} />}
-              <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
-                onClick={() => void update('release', row)}>Return to queue</button></div>
+              {(row.type !== 'order' || !row.service) && <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
+                onClick={() => void update('release', row)}>Return to queue</button></div>}
             </>}
           </article>) : <div className="ops-empty">Claim a request from the queue to see it here.</div>}
         </section> : <div className="ops-delivery-sections">
@@ -192,7 +265,8 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
               <td><span className={`tag ${workerRequestNeedsAttention(row) && row.status !== 'Completed' ? 'tag-accent-2' :
                 row.status === 'Claimed' || row.status === 'In progress' ? 'tag-accent' : 'tag-neutral'}`}>{row.type === 'order' ? dispatchStatus(row, robotStatuses.find(r => r.id === robotForRoom(row.room))) : row.status}</span></td>
               <td>{row.claimedBy === workerId ? 'You' : row.claimedBy ?? '—'}</td>
-              {tab === 'queue' && <td>{row.status === 'Waiting' ? <button type="button" className="btn btn-secondary" disabled={busy}
+              {tab === 'queue' && <td>{row.status === 'Waiting' ? <button type="button" className="btn btn-secondary" disabled={busy ||
+                row.type === 'order' && Boolean(row.service && (row.service.assignedTo !== workerId || ['BUSY', 'OFFLINE'].includes(state.workerAvailability?.[workerId] ?? 'AVAILABLE')))}
                 onClick={() => void update('claim', row)}>Claim request</button> : row.claimedBy === workerId &&
                 <button type="button" className="folio-link" onClick={() => navigate('prepare', row.id)}>Open request</button>}</td>}
             </tr>)}</tbody>

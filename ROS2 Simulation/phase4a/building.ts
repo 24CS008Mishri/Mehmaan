@@ -306,6 +306,10 @@ export function buildHotel(onTexture:()=>void) {
     south.forEach((b, i) => guestRoom(floor, i, b, false));
     north.forEach((b, i) => guestRoom(floor, i + 4, b, true));
     liftLanding(floor);
+    const { loading, housekeeping } = (floor === 0 ? groundFloor : upperGallery).poses;
+    label(level, `FB-${floor + 1}`, loading[0], .4, -loading[1] - .45, .64);
+    label(level, `HK-${floor + 1}`, housekeeping[0], .4, -housekeeping[1] - .45, .64);
+    box(level,housekeeping[0],.043,-housekeeping[1],.64,.02,.48,brass);
     if (floor === 0) {
       box(level, 3.97, .013, -5.53, 2.10, .029, .78, stone);
       box(level, 3.97, .034, -5.80, .80, .014, 1.96, ink);

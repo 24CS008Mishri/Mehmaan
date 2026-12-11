@@ -17,7 +17,7 @@ import { hasServiceFault } from '../voice/escalation-phrases';
 import { restrictedGuestRequest, restrictedWorkerRequest } from './guest-authorization';
 import { validateGuestGuess } from './guest-model';
 
-async function translate(text: string, source: VoiceLocale, target: VoiceLocale, signal: AbortSignal) {
+export async function translate(text: string, source: VoiceLocale, target: VoiceLocale, signal: AbortSignal) {
   const key = sarvamKey();
   if (!key || text.length > 2000 || signal.aborted) return;
   const anchors: string[] = [];

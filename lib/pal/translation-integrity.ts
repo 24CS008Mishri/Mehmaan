@@ -45,6 +45,12 @@ export function translationConflict(source: string, translated: string, catalog:
   if (originalOrder?.kind === 'order' && originalOrder.incomplete &&
       proposed?.kind === 'order' && !proposed.incomplete) return true;
   if (competingOrderTranscripts(source, translated, catalog)) return true;
+  const signature = (order: typeof originalOrder) => order?.kind === 'order' && !order.incomplete &&
+    order.lines.every(line => line.ids.length === 1) ? JSON.stringify(order.lines.map(line =>
+      JSON.stringify([line.ids[0], line.quantity, line.note ?? ''])).sort()) : undefined;
+  const originalItems = signature(originalOrder);
+  if (originalItems && originalItems === signature(proposed) && original.preference === candidate.preference &&
+      payment?.kind !== 'method') return false;
   const before = values(original.wording);
   const after = values(candidate.wording);
   if (!before.length && proposed?.kind === 'order' && proposed.lines.some(({ quantity }) => quantity > 1)) return true;

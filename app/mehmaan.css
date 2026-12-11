@@ -800,3 +800,132 @@ a:hover{color:var(--color-accent-700)}
 @media (prefers-reduced-motion: reduce) {
   .ops-shell *, .ops-shell *::before, .ops-shell *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.workforce-toolbar, .workforce-inline, .workforce-urgent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.workforce-urgent {
+  justify-content: space-between;
+  margin-block: .75rem;
+  border-inline-start: 4px solid currentColor;
+}
+
+.workforce-card {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.workforce-card h2, .workforce-card h3, .workforce-card p {
+  margin-block: 0;
+}
+
+.workforce-card summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.workforce-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  gap: .75rem;
+  margin-block-start: .75rem;
+}
+
+.workforce-form label, .workforce-inline label {
+  display: grid;
+  gap: .25rem;
+}
+
+.workforce-card:focus, .workforce-urgent button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.workforce-card meter {
+  width: min(20rem, 45vw);
+}
+
+.worker-day-layout {
+  display: grid;
+  grid-template-columns: minmax(15.5rem, 1fr) minmax(0, 2.6fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.worker-day-overview {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.worker-day-main { min-width: 0; }
+.worker-calendar {
+  display: grid;
+  gap: .6rem;
+  padding: .8rem;
+  background: var(--ops-gradient);
+  color: var(--color-on-gradient);
+  border-color: transparent;
+}
+.worker-calendar-header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .25rem; }
+.worker-calendar-header h2 { text-align: center; font-size: 1rem; margin: 0; color: inherit; }
+.worker-calendar button {
+  min-width: 0;
+  min-height: 2.15rem;
+  border: 1px solid transparent;
+  border-radius: .4rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.worker-calendar-header button { min-width: 2rem; font-size: 1.4rem; }
+.worker-calendar button:hover:not(:disabled) { background: rgb(255 255 255 / 15%); }
+.worker-calendar button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.worker-calendar button:disabled { opacity: .5; cursor: default; }
+.worker-calendar .worker-calendar-today { justify-self: center; padding-inline: .75rem; border-color: rgb(255 255 255 / 45%); }
+.worker-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.worker-calendar-weekday { font-size: .65rem; color: var(--color-gradient-muted); }
+.worker-calendar-grid button { font-size: .8rem; padding: .15rem 0; }
+.worker-calendar-grid button[aria-current="date"] { border-color: currentColor; font-weight: 700; }
+.worker-calendar-grid button[aria-pressed="true"],
+.worker-calendar-grid button[aria-pressed="true"]:hover { color: var(--color-text); background: var(--color-surface); font-weight: 700; }
+.worker-calendar-grid button[aria-pressed="true"][aria-current="date"] { outline: 1px solid white; outline-offset: 1px; }
+.worker-calendar-grid button[aria-pressed="true"]:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.worker-calendar-markers { display: flex; justify-content: center; min-height: .3rem; gap: 1px; }
+.worker-calendar [data-status] { display: inline-block; width: .24rem; height: .24rem; border-radius: 50%; background: currentColor; flex: none; }
+.worker-calendar [data-status="completed"] { background: #72c9a7; }
+.worker-calendar [data-status="pending"] { background: #e5bd7b; }
+.worker-calendar [data-status="overdue"] { background: #f8a2ae; }
+.worker-calendar [data-status="scheduled"] { background: #a8b9ee; }
+.worker-calendar [data-status="shifts"] { background: #d7aae7; }
+.worker-calendar-legend { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin: 0; padding: 0; list-style: none; font-size: .66rem; }
+.worker-calendar-legend li { display: flex; align-items: center; gap: .3rem; }
+.worker-date-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.worker-date-totals dt { font-size: .78rem; }
+.worker-date-totals dd { margin: 0; font-weight: 700; }
+.worker-day-overview progress { width: 100%; accent-color: var(--color-accent); }
+.worker-activity { display: grid; gap: .7rem; list-style: none; padding: 0; margin: 0; }
+.worker-activity li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); align-items: start; gap: .4rem; font-size: .82rem; }
+.worker-activity li + li, .worker-date-record + .worker-date-record { border-top: 1px solid var(--color-border); padding-top: .6rem; }
+.worker-activity-icon { text-align: center; font-weight: 700; }
+.worker-activity button { text-align: left; font-weight: 700; }
+.worker-date-record small { display: block; }
+
+@container worker-day (max-width: 46rem) {
+  .worker-day-layout { grid-template-columns: minmax(0, 1fr); }
+  .worker-calendar-grid button { min-height: 2.75rem; }
+}
+
+.ops-main:has(.worker-day-layout) { container: worker-day / inline-size; }
+
+@media (max-width: 560px) {
+  .worker-day-main { grid-row: 1; }
+}

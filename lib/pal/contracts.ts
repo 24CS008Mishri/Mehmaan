@@ -33,7 +33,10 @@ export type TurnResult = {
   pending?: { id: string; description: string }; missing?: string;
   receipts: ActionReceipt[]; link?: { tab: string; label: string; room?: string; reference?: string };
 };
-export type View = { state: StoreState; revision: number; actor: Actor; live: boolean; localDemo: boolean; last?: TurnResult;
+export type View = { state: StoreState; revision: number; actor: Actor; live: boolean; localDemo: boolean; last?: TurnResult; guestLocale?: Turn['locale'];
+  department?: import('../service-departments').Department;
+  serviceAnalytics?: ReturnType<typeof import('./service-orchestration').serviceSummary>;
+  serviceWorkers?: ReturnType<typeof import('./service-orchestration').serviceWorkers>;
   workerRequests?: WorkerRequest[]; fleet?: RobotStatus[]; guestEmails?: GuestEmailStatus[]; emailConfigured?: boolean };
 export type LiveStage = 'app-authorization' | 'tavus-pal-lookup' | 'tavus-session-creation' | 'browser-join' | 'room-cleanup';
 export type LiveDiagnostic = { stage: LiveStage; status?: number; message: string };

@@ -4,9 +4,11 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Pool } from 'pg';
 import { hotelAccess } from './hotel-mode';
+import { reconcileService } from './service-orchestration';
+import { reconcileWorkforce } from './workforce';
 import { createDemoState, restoreOrders, type StoreAction, type StoreState } from '../operations';
 import type { CreationQuestion } from '../voice/inventory-command';
-import type { ActionReceipt, ActionSummary, Actor, TurnResult } from './contracts';
+import type { ActionReceipt, ActionSummary, Actor, Turn, TurnResult } from './contracts';
 import type { GuestEmailJob } from './guest-mail-outbox';
 import type { CheckoutInquiry } from './guest-information';
 import type { DraftOrderLine } from './guest-order';
@@ -32,6 +34,8 @@ export type Pending = {
   mayaCashVersion?: string;
 };
 export type Conversation = {
+  guestLocale?: Turn['locale'];
+  workforceChoice?: { ids: string[]; status: 'Completed' | 'In progress'; expiresAt: number };
   pending?: Pending; question?: CreationQuestion; askedAt?: number; last?: TurnResult; receipts: ActionReceipt[];
   lastQuote?: TurnResult;
   orderConfirmations?: Record<string, string>;
@@ -60,8 +64,20 @@ export type RecordState = {
   state: StoreState; revision: number; sessions: Record<string, Session>; rates: Record<string, { attempts: number; until: number }>;
   invites?: Record<string, { room: string; stayId: string; expiresAt: number }>;
   guestEmails?: Record<string, GuestEmailJob>;
+  workforce?: import('../workforce').Workforce;
 };
 type Work<T> = (record: RecordState) => T;
+function transact<T>(doc: RecordState, work: Work<T>, write: boolean) {
+  if (!write || !hotelAccess()) return work(doc);
+  if (process.env.PAL_SERVICE_ORCHESTRATION === '1' && !doc.state.serviceEnabled)
+    doc.state = { ...doc.state, serviceEnabled: true };
+  reconcileService(doc);
+  reconcileWorkforce(doc);
+  const result = work(doc);
+  reconcileService(doc);
+  reconcileWorkforce(doc);
+  return result;
+}
 const demoScope = new AsyncLocalStorage<{ key: string; create: boolean }>();
 export const demoKey = () => demoScope.getStore()?.key;
 export const inDemo = <T>(key: string, work: () => T, create = false) => demoScope.run({ key, create }, work);
@@ -132,7 +148,7 @@ async function postgres<T>(connection: string, work: Work<T>, write: boolean) {
     const result = await client.query(query + (write ? ' FOR UPDATE' : ''), [scope?.key ?? stateId]);
     const row = result.rows[0];
     const doc: RecordState = row ? JSON.parse(row.payload) : initial();
-    const returned = work(doc);
+    const returned = transact(doc, work, write);
     if (write && row) {
       await client.query(scope ? 'UPDATE mehmaan_demo SET payload=$1 WHERE id=$2' : 'UPDATE mehmaan_pal_state SET payload=$1 WHERE id=$2',
         [JSON.stringify(doc), scope?.key ?? stateId]);
@@ -157,7 +173,7 @@ export async function withDatabase<T>(work: Work<T>, write = true): Promise<T> {
     const row = scope ? db.prepare('SELECT payload FROM mehmaan_demo WHERE id=?').get(scope.key) :
       db.prepare('SELECT payload FROM pal_state WHERE id=?').get(stateId);
     const doc: RecordState = row ? JSON.parse(String(row.payload)) : initial();
-    const result = work(doc);
+    const result = transact(doc, work, write);
     if (write) {
       if (row) {
         if (scope) db.prepare('UPDATE mehmaan_demo SET payload=? WHERE id=?').run(JSON.stringify(doc), scope.key);

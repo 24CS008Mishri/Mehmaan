@@ -120,9 +120,11 @@ def main():
                         destination = next_cmd.get("destination", "102")
                         if command.startswith("start_if/"):
                             parts = command.split("/")
-                            target = parts[3] if len(parts) == 4 else "102"
+                            target = parts[3] if len(parts) >= 4 else "102"
                             if target != destination or target not in snapshot.get("routes", ["102"]):
                                 raise ValueError("Start destination does not match a controller route")
+                            if len(parts) == 5 and parts[4] not in snapshot.get("pickups", []):
+                                raise ValueError("Start pickup is unsupported by the controller")
                         elif (next_cmd["mission"] != snapshot["mission"] or
                               destination != snapshot.get("destination", "102")):
                             raise ValueError("Handoff does not match the active mission and destination")

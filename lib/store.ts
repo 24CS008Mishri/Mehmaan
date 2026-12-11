@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { StoreAction, StoreState } from './operations';
+import type { StoreAction, StoreState, WorkerAvailability } from './operations';
 import type { Actor, LiveDiagnostic, LiveRoom, RobotStatus, Turn, TurnResult, View } from './pal/contracts';
 import type { WorkerRequest, WorkerUpdate } from './worker-requests';
 export * from './operations';
@@ -10,6 +10,8 @@ type Reply = Partial<View> & { applied?: boolean; error?: string; result?: TurnR
   diagnostic?: LiveDiagnostic; ended?: boolean; cleanupRequired?: boolean };
 type Request = { op: 'live-end' } |
   { op: 'live-start'; explicit: true; locale?: Turn['locale'] } | { op: 'turn'; turn: Turn; video?: true } |
+  { op: 'worker-availability'; availability: WorkerAvailability } |
+  { op: 'service-intervention'; id: string; worker?: string } |
   { op: 'manual'; requestId: string; action: StoreAction } | { op: 'worker-request'; requestId: string; action: WorkerUpdate };
 const empty: StoreState = { orders: [], stock: {}, escalations: [] };
 
@@ -17,11 +19,15 @@ interface StoreContextValue {
   state: StoreState;
   actor?: Actor;
   workerRequests: WorkerRequest[];
+  department?: View['department'];
+  serviceAnalytics?: View['serviceAnalytics'];
+  serviceWorkers?: View['serviceWorkers'];
   robotStatuses: RobotStatus[];
   guestEmails: NonNullable<View['guestEmails']>;
   emailConfigured: boolean;
   live: boolean;
   last?: TurnResult;
+  guestLocale?: Turn['locale'];
   localDemo: boolean;
   switchRole: (role: Actor['role']) => Promise<void>;
   hydrated: boolean;
@@ -152,8 +158,9 @@ function useRemoteStore(): StoreContextValue {
   }, [accept, clear]);
   return {
     state: view?.state ?? empty, actor: view?.actor, workerRequests: view?.workerRequests ?? [], robotStatuses: view?.fleet ?? [],
+    department: view?.department, serviceAnalytics: view?.serviceAnalytics, serviceWorkers: view?.serviceWorkers,
     guestEmails: view?.guestEmails ?? [], emailConfigured: view?.emailConfigured ?? false,
-    last: view?.last, live: view?.live ?? false,
+    last: view?.last, guestLocale: view?.guestLocale, live: view?.live ?? false,
     localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request,
   };
 }

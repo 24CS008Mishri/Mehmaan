@@ -27,10 +27,13 @@ export function WorkerDeliveryControls({ order }: { order: OrderRequest }) {
     return <div className="ops-delivery-actions">
       <p>{dispatchStatus(order, robot)}</p>
       <Link prefetch={false} href={'/simulation/staff?order=' + encodeURIComponent(order.id)}>Open Room {order.room} simulation</Link>
-      {!delivery && order.status === 'Claimed' && <button className="btn btn-primary" type="button"
+      {!order.service && !delivery && order.status === 'Claimed' && <button className="btn btn-primary" type="button"
         disabled={busy || !!order.issue || order.paymentPending || !robot?.available}
         onClick={() => void apply(() => dispatch({ type: 'ASSIGN_ORDER', id: order.id,
-          robotId: groundFloorRobot, missionId: crypto.randomUUID() }))}>Assign food robot</button>}
+          robotId: groundFloorRobot, missionId: crypto.randomUUID() }))}>Assign delivery robot</button>}
+      {order.service && delivery?.binOpen && !delivery.loadConfirmed && delivery.phase === 'COLLECTING' && !delivery.interrupted &&
+        <button className="btn btn-primary" type="button" disabled={busy || Boolean(order.issue)}
+          onClick={() => void apply(() => dispatch({ type: 'CONFIRM_LOAD', id: order.id, missionId: delivery.id }))}>Confirm loading</button>}
       {issue && <p role="alert">{issue}</p>}
     </div>;
   }

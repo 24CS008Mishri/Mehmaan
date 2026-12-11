@@ -7,7 +7,7 @@ const livePhases = ['COLLECTING', 'EN_ROUTE', 'ARRIVED'];
 const returnPhases = ['RETURNING', 'PARKING'];
 
 export function guestOrders(orders: readonly Order[], room: string, billing?: Billing) {
-  return orders.filter((order) => belongsToStay(billing, order, room)).reverse();
+  return orders.filter((order) => !order.serviceTask && belongsToStay(billing, order, room)).reverse();
 }
 
 export function guestOrderStatus(order: Order, billing?: Billing) {
@@ -15,6 +15,8 @@ export function guestOrderStatus(order: Order, billing?: Billing) {
   if (phase === 'CANCELLED') return 'Cancelled';
   if (chargeForOrder(billing, order.id)?.status === 'choice') return 'Choose how to pay before dispatch.';
   if (guestCollectionRecorded(order)) return 'Delivered';
+  if (order.serviceProgress?.some(task => task.status === 'Completed')) return 'Partially fulfilled';
+  if (order.serviceProgress?.length) return 'In progress';
   if (needsRecovery(order)) return 'Live tracking is unavailable. Please check with the front desk.';
   switch (phase) {
     case 'QUEUED': return 'Your order has been received. You can track your robot here once it’s assigned.';

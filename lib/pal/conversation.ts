@@ -138,7 +138,7 @@ export function applyTurn(state: StoreState, actor: AssistantActor, conversation
   const commands = interpretUtterance(budgetRequest?.rest ?? (paymentCommand || checkPayment || billDispute || wantsCheckout || (isGuest && conversation.paymentOptions)
     ? withoutPaymentAmounts(parseText) : parseText), menu,
   reception || state.simulation ? Object.keys(state.billing?.stays ?? {}) : undefined);
-  const orders = state.orders.filter((order) => actor.role === 'staff' || belongsToStay(state.billing, order, room));
+  const orders = state.orders.filter((order) => actor.role === 'staff' || !order.serviceTask && belongsToStay(state.billing, order, room));
   const targetRoom = language.rooms.length === 1 && Object.hasOwn(state.billing?.stays ?? {}, language.rooms[0])
     ? language.rooms[0] : commands.request.room;
   const order = refs.length

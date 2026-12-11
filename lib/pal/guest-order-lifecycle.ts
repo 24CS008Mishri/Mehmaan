@@ -216,6 +216,12 @@ function cancel(orders: Order[], all: boolean, input: Input): Outcome {
 }
 
 function track(order: Order, delay: boolean, input: Input): Outcome {
+  if (order.phase !== 'CANCELLED' && order.serviceProgress?.length) {
+    const progress = order.serviceProgress.map(task =>
+      `${task.department === 'FNB' ? 'Food and Beverage' : 'Housekeeping'} is ${task.status.toLowerCase()}${task.delayed && task.status !== 'Completed' ? ' and overdue' : ''}.`);
+    return { spoken: progress.join(' '),
+      link: fleetLink(order.serviceProgress.find(task => task.status === 'Awaiting collection')?.id ?? order.id) };
+  }
   const { state } = input;
   const phase = orderPhase(order.phase);
   const name = orderName(order, input);

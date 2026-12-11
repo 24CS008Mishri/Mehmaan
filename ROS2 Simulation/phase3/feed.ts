@@ -6,6 +6,7 @@ import { belongsToStay } from '../../lib/billing';
 import { catalog, catalogId, displayOrderItems } from '../../lib/order-details';
 import { corridorPeople, queueOverview, inspectionAvailable, staffLidar, robotConnection, enabled, hotelEnabled, hotelScope, localRequest, scopedPose, unreservedRobot } from '../phase2/server';
 import { hasDeliveryRoute, robots, robotForRoom } from '../phase4b/routes';
+import { workerMayViewOrder } from '../../lib/pal/service-orchestration';
 import type { Snapshot } from './types';
 
 export async function snapshot(role: string, selected: string | null, requestedRobot?: string | null): Promise<Snapshot | null> {
@@ -24,18 +25,20 @@ export async function snapshot(role: string, selected: string | null, requestedR
     if (!actor || (!hotel && doc.state.simulation !== 'ros102')) return null;
     if (role === 'guest' ? actor.role !== 'guest' || !hasDeliveryRoute(actor.room) : actor.role === 'guest') return null;
     const visible = doc.state.orders.filter(o => hasDeliveryRoute(o.room) &&
-      (actor.role === 'worker' ? o.claimedBy === actor.workerId :
+      (actor.role === 'worker' ? o.claimedBy === actor.workerId && workerMayViewOrder(o, actor.workerId) :
         actor.role === 'staff' || (actor.room === o.room && belongsToStay(doc.state.billing, o, actor.room))));
-    const orders = visible.filter(o=>o.phase!=='CANCELLED');
+    const orders = visible.filter(o=>o.phase!=='CANCELLED' && !o.serviceParent);
     const selectedOrder = selected ? visible.find(o => o.id === selected) : undefined;
     if (selected && !selectedOrder && actor.role === 'guest') return null;
-    const personal = selectedOrder ?? orders.find(o => o.assignment) ?? orders.at(-1);
+    const selectedTask = selectedOrder?.serviceParent ? orders.find(o => o.serviceTask?.parentId === selectedOrder.id && o.assignment) ??
+      orders.find(o => o.serviceTask?.parentId === selectedOrder.id) : selectedOrder;
+    const personal = selectedTask ?? orders.find(o => o.assignment) ?? orders.at(-1);
     const id = actor.role === 'guest' ? robotForRoom(actor.room)! :
       robotForRoom(selectedOrder?.room) ?? (actor.role === 'staff' ? robots.find(r => r === requestedRobot) : undefined) ??
       robotForRoom(personal?.room) ?? robots[0];
     const floorOrders = orders.filter(o => robotForRoom(o.room) === id);
-    const order = selectedOrder ?? floorOrders.find(o => o.assignment) ?? floorOrders.findLast(o => !o.ros) ?? floorOrders.at(-1);
-    const standalone = hotel && actor.role !== 'guest' ? unreservedRobot(true, id) : null;
+    const order = selectedTask ?? floorOrders.find(o => o.assignment) ?? floorOrders.findLast(o => !o.ros) ?? floorOrders.at(-1);
+    const standalone = hotel && (actor.role === 'staff' || !doc.state.serviceEnabled && actor.role === 'worker') ? unreservedRobot(true, id) : null;
     const trackedOrder = hotel && actor.role === 'staff' ? floorOrders.find(o => o.assignment && o.ros) : order;
     const missionPose = trackedOrder ? scopedPose(scope, trackedOrder) : null;
     const link = standalone ? 'ready' : robotConnection(scope, id);
@@ -70,7 +73,7 @@ export async function snapshot(role: string, selected: string | null, requestedR
       inspection: actor.role === 'worker' && order && inspectionAvailable(scope,order) ?
         (order.ros?.requestedCollection ? 'collected' : 'undelivered') : undefined, floorRobot: id, lidarAllowed: actor.role === 'staff', lidar: actor.role === 'staff' ? diagnostics : undefined,
       corridorWait: !!missionPose && diagnostics?.behavior === 'Waiting for the corridor to clear', actor: actor.id, role, link, destination, standalone: standalone ? (standalone.docked ? 'docked' : 'running') : undefined, canLoad: (!hotel || actor.role === 'worker') && !order?.fulfillmentIssue, order: order ? { id: order.id, room: order.room, items: displayOrderItems(order),
-      stage: order.ros?.stage ?? 'queued', mission: order.ros?.mission ?? null } : null,
+      stage: order.ros?.stage ?? 'queued', mission: order.ros?.mission ?? null, pickup: order.ros?.pickup } : null,
       robot: standalone?.robot ?? missionPose };
   }, false);
   return hotel ? load() : inDemo(key, load);

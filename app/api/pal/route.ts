@@ -14,6 +14,7 @@ import { applyHotelCommand, receptionRooms } from '../../../lib/pal/hotel-access
 import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
 import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-mail-service';
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
+import { advanceServiceTask, receptionServiceAction, receptionServiceReply, reconcileService, serviceSummary, serviceVoiceCommand, serviceWorkers, setWorkerAvailability, workerDepartment } from '../../../lib/pal/service-orchestration';
 import { projectHotelFleet, runWorkerDelivery } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
 import { recoverLastReply } from '../../../lib/pal/conversation-recovery';
@@ -26,6 +27,8 @@ import { hotelCommand, requestBody } from '../../../lib/pal/validation';
 import { interpretLanguage, translateReply, understandDispatch, understandGuestOrder, understandGuestWrapUp, understandInventory } from '../../../lib/pal/language';
 import { dispatchSpeech } from '../../../lib/pal/dispatch-speech';
 import { tavusLanguage } from '../../../lib/voice/languages';
+import { workforceTurn } from '../../../lib/pal/workforce-assistant';
+import { shiftAvailabilityLocked } from '../../../lib/pal/workforce';
 
 export const runtime = 'nodejs';
 const json = (body: object, status = 200) => Response.json(body, { status, headers: noStore });
@@ -42,6 +45,7 @@ const sessionKey = (request: Request) => {
   return token && digest(token);
 };
 function view(doc: RecordState, session: Session, recover = false) {
+  if (!recover) reconcileService(doc);
   const localDemo = !hotelAccess();
   const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
   const state = hotelFleet?.state ?? doc.state;
@@ -52,9 +56,15 @@ function view(doc: RecordState, session: Session, recover = false) {
   return {
     state: hotelSimulation ? ros.dashboard(actorState, ros.hotelScope, session.actor.role === 'guest' ? robotForRoom(session.actor.room) : undefined) :
       state.simulation ? ros.dashboard(actorState, demoKey()!) : actorState, revision: doc.revision, actor: session.actor,
+    ...(session.actor.role === 'guest' && { guestLocale: session.conversation.guestLocale }),
     live: liveAvailable(session.actor.role), last: recover ? recoverLastReply(state, session) : session.conversation.last, localDemo,
-    ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
-    ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation) }),
+    ...(session.actor.role !== 'guest' && hotelFleet && { fleet: session.actor.role === 'worker' && state.serviceEnabled ?
+      hotelFleet.fleet.filter(robot => state.orders.some(order => order.claimedBy === (session.actor.role === 'worker' && session.actor.workerId) &&
+        order.assignment?.robotId === robot.id)) : hotelFleet.fleet }),
+    ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation,
+      session.actor.role === 'worker' ? session.actor.workerId : undefined) }),
+    ...(state.serviceEnabled && session.actor.role === 'worker' && { department: workerDepartment(session.actor.workerId) }),
+    ...(state.serviceEnabled && session.actor.role === 'staff' && { serviceAnalytics: serviceSummary(state), serviceWorkers: serviceWorkers(doc) }),
     ...(!localDemo && session.actor.role === 'staff' && { guestEmails: guestEmailStatuses(doc), emailConfigured: Boolean(guestMailSettings()) }),
   };
 }
@@ -176,6 +186,26 @@ export async function POST(request: Request) {
       }
       if (command.op === 'local-fleet' || command.op === 'worker-fleet')
         return json({ error: 'Delivery telemetry is supplied by the ROS bridge.' }, 403);
+      if (command.op === 'service-intervention') {
+        return await withDatabase(doc => {
+          const session = sessionForRequest(doc, key, request);
+          if (!session) return unauthorized();
+          if (session.actor.role !== 'staff' || !doc.state.serviceEnabled) return json({ error: 'Reception access required.' }, 403);
+          const applied = receptionServiceAction(doc, command.id, session.actor.id, command.worker);
+          return json({ ...view(doc, session), applied });
+        });
+      }
+      if (command.op === 'worker-availability') {
+        return await withDatabase(doc => {
+          const session = sessionForRequest(doc, key, request);
+          if (!session) return unauthorized();
+          if (session.actor.role !== 'worker' || !doc.state.serviceEnabled) return json({ error: 'Worker access required.' }, 403);
+          if (shiftAvailabilityLocked(doc, session.actor.workerId)) return json({ error: 'Resume or start a shift to change availability.' }, 409);
+          doc.state = setWorkerAvailability(doc.state, session.actor.workerId, command.availability);
+          doc.revision++;
+          return json({ ...view(doc, session), applied: true });
+        });
+      }
       if (command.op === 'worker-request') {
         return await withDatabase((doc) => {
           const session = sessionForRequest(doc, key, request);
@@ -324,12 +354,74 @@ export async function POST(request: Request) {
         }
         if (session.actor.role === 'worker') {
           const dashboard = view(doc, session);
+          const turnId = command.turn.turnId;
+          const previous = Object.hasOwn(session.conversation.turns, turnId) && session.conversation.turns[turnId];
+          if (previous) return { body: { ...dashboard, result: previous }, role: session.actor.role };
+          const workforce = workforceTurn(doc, session.actor, session.conversation, command.turn, interpretation);
+          if (workforce) {
+            session.conversation.turns[turnId] = workforce;
+            session.conversation.last = workforce;
+            return { body: { ...view(doc, session), result: workforce }, role: session.actor.role };
+          }
+          const service = !previous && doc.state.serviceEnabled && command.turn.transcript &&
+            serviceVoiceCommand(interpretation ?? command.turn.transcript, dashboard.workerRequests ?? [], inventoryFor(doc.state));
+          if (service) {
+            const worker = session.actor.workerId;
+            let spoken: string;
+            let applied = false;
+            if (service.availability) {
+              if (shiftAvailabilityLocked(doc, worker)) spoken = 'Resume or start a shift to change availability.';
+              else {
+                doc.state = setWorkerAvailability(doc.state, worker, service.availability);
+                applied = true;
+                spoken = `Your availability is ${service.availability.toLowerCase()}.`;
+              }
+            } else {
+              const candidates = service.candidates.filter(row => {
+                const task = doc.state.orders.find(order => order.id === row.id);
+                return !service.mentioned.length || service.mentioned.some(id => task?.items.includes(id));
+              });
+              const row = service.next && service.action === 'claim' ?
+                candidates.find(task => task.status === 'Waiting' && task.service?.assignedTo === worker) :
+                candidates.length === 1 ? candidates[0] : undefined;
+              if (!row) spoken = candidates.length > 1 ? 'Which room or item should I use?' : 'I found no matching task in your department.';
+              else if (!service.action) spoken = `Room ${row.room}, ${row.service?.pickup ?? 'no robot pickup'}, ${row.service?.robot?.replace('robot_', 'robot ') ?? 'no robot'}. ${row.service?.status}.`;
+              else {
+                const next = service.action === 'load' ? row.delivery && runWorkerDelivery(doc, session, {
+                  type: 'CONFIRM_LOAD', id: row.id, missionId: row.delivery.id,
+                }) : advanceServiceTask(doc.state, worker, row.id, service.action);
+                applied = Boolean(next && next !== doc.state);
+                if (next && applied) doc.state = next;
+                const confirmation = { claim: 'Task accepted', prepare: 'Preparation started', prepared: 'Preparation marked complete',
+                  handoff: 'Station handoff confirmed', load: 'Loading confirmed' };
+                spoken = applied ? `${confirmation[service.action]} for Room ${row.room}.` :
+                  `Room ${row.room} is ${row.service?.status.toLowerCase()}. That action is unavailable at this stage.`;
+              }
+            }
+            if (applied) doc.revision++;
+            const result = { spoken, status: applied ? 'completed' as const : 'reply' as const, receipts: [] };
+            session.conversation.turns[turnId] = result;
+            session.conversation.last = result;
+            return { body: { ...view(doc, session), result }, role: session.actor.role };
+          }
           const result = answerWorkerTurn({ workerId: session.actor.workerId, requests: dashboard.workerRequests ?? [],
             fleet: dashboard.fleet ?? [] }, session.conversation, command.turn, interpretation);
           return { body: { ...dashboard, last: session.conversation.last, result }, role: session.actor.role };
         }
+        if (session.actor.role === 'guest' && command.turn.transcript &&
+          !Object.hasOwn(session.conversation.turns, command.turn.turnId)) session.conversation.guestLocale = command.turn.locale;
         const activeLive = command.video && mode() === 'live' && session.live && session.live.expiresAt > Date.now()
           ? session.live : undefined;
+        if (session.actor.role === 'staff' && doc.state.serviceEnabled && command.turn.transcript && !emergency) {
+          const prior = Object.hasOwn(session.conversation.turns, command.turn.turnId) && session.conversation.turns[command.turn.turnId];
+          const spoken = !prior && receptionServiceReply(doc, interpretation ?? command.turn.transcript);
+          if (spoken) {
+            const result = { spoken, status: 'reply' as const, receipts: [] };
+            session.conversation.turns[command.turn.turnId] = result;
+            session.conversation.last = result;
+            return { body: { ...view(doc, session), result }, role: session.actor.role };
+          }
+        }
         if (command.turn.welcome && activeLive?.welcomeTurnId && activeLive.welcomeTurnId !== command.turn.turnId) {
           return { body: { result: { spoken: '', status: 'reply' as const, receipts: [] }, ...view(doc, session) } };
         }

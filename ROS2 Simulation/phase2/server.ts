@@ -5,6 +5,8 @@ import { hotelAccess } from '../../lib/pal/hotel-mode';
 import { workerAccounts } from '../../lib/pal/worker-accounts';
 import { displayOrderItems } from '../../lib/order-details';
 import { activeStay } from '../../lib/worker-requests';
+import { workerMayViewOrder } from '../../lib/pal/service-orchestration';
+import { pickupFor } from '../../lib/service-departments';
 import { chargeForOrder, belongsToStay, currentStay } from '../../lib/billing';
 import { canDispatch, createDemoState, restoreOrders, storeReducer, type StoreAction, type StoreState } from '../../lib/operations';
 import type { Actor } from '../../lib/pal/contracts';
@@ -48,6 +50,8 @@ const sampleSchema = z.object({
   automatic: z.boolean().optional(), robotId: z.enum(robots).default(robotId), boot: z.string().regex(/^[a-f0-9]{32}$/), sample: z.number().int().positive(), sim_s: z.number(),
   lidar: lidarSchema.optional(),
   destination: z.string().nullable().optional(), routes: z.array(z.string()).optional(),
+  pickup: z.enum(['loading', 'housekeeping']).optional(),
+  pickups: z.array(z.enum(['loading', 'housekeeping'])).optional(),
   phase: z.string(), step: z.string(), mission: z.string(), ready: z.boolean(),
   pose: z.tuple([z.number(), z.number(), z.number()]).nullish(),
   fresh: z.boolean(), handoff: z.boolean(), lid: z.number().nullable(),
@@ -139,19 +143,22 @@ export function deliveryAction(state: StoreState, actor: Actor, action: StoreAct
   const id = order && robotForRoom(order.room);
   const job = order && order.ros;
   const operator = hotelAccess() ? actor.role === 'worker' && order && order.claimedBy === actor.workerId &&
+    workerMayViewOrder(order, actor.workerId) &&
     activeStay(state, order.stayRoom ?? order.room, order.stayId) : actor.role === 'staff';
   if (action.type === 'ASSIGN_ORDER') {
     if (!operator || !order || !id || action.robotId !== id || !canDispatch(state, order, true)) return state;
     const s = station(id);
     if (s.scope || connection(scope, s) !== 'ready') return state;
     const snap = read(s)!;
+    const pickup = order.serviceTask && pickupGoal(order.serviceTask.department);
+    if (pickup && !snap.pickups?.includes(pickup)) return state;
     if ((snap.battery ?? 0) < 25 || (snap.automatic && hotelAccess() && nextClaimedOrder(state, id)?.id !== order.id)) return state;
     if (!(snap.routes ?? [room]).includes(order.room)) return state;
     const mission = randomUUID().replaceAll('-', '');
     const assigned = storeReducer(state, { ...action, missionId: mission, owner: 'ros102' });
     if (assigned === state) return state;
     fileDatabase().prepare(`UPDATE ${stationTables[id]} SET scope=?,order_id=?,mission=? WHERE id=1`).run(scope, order.id, mission);
-    const ros: Delivery = { destination: order.room, mission, command: action.missionId, boot: snap.boot, previous: snap.mission, stage: 'dispatch' };
+    const ros: Delivery = { destination: order.room, pickup, mission, command: action.missionId, boot: snap.boot, previous: snap.mission, stage: 'dispatch' };
     return { ...assigned, orders: assigned.orders.map(o => o.id === order.id ? { ...o, ros } : o) };
   }
   if (action.type === 'CONFIRM_LOAD' || action.type === 'CONFIRM_HANDOVER') {
@@ -163,6 +170,7 @@ export function deliveryAction(state: StoreState, actor: Actor, action: StoreAct
     const snap = read(s);
     if (job.stage !== (isLoad ? 'load' : 'collection') || !snap?.handoff ||
         snap.boot !== job.boot || snap.mission !== job.mission || reportedDestination(snap) !== order.room ||
+        (job.pickup && snap.pickup !== job.pickup) ||
         snap.phase !== (isLoad ? 'WAITING_FOR_LOAD' : 'WAITING_FOR_COLLECTION')) return state;
     const ros: Delivery = isLoad ? { ...job, requestedLoad: actor.role === 'worker' ? actor.workerId : actor.id, stage: 'departing' } :
       { ...job, requestedCollection: actor.id, collectedAt: Date.now(), stage: 'securing' };
@@ -209,7 +217,8 @@ function reconcile(doc: RecordState, s: Station, snap: Sample, robotId: RobotId)
       collected: phase === 'RETURNING' || phase === 'DONE' });
   };
   if (order.room !== destination || !hasDeliveryRoute(destination) ||
-      (snap.mission === job.mission && reportedDestination(snap) !== destination)) reason = 'Destination mismatch. Inspect the reservation locally.';
+      (snap.mission === job.mission && (reportedDestination(snap) !== destination || job.pickup && snap.pickup !== job.pickup)))
+    reason = 'Destination or pickup mismatch. Inspect the reservation locally.';
   else if (!(snap.routes ?? [room]).includes(destination)) reason = 'The controller has no route to this destination.';
   else if (snap.boot !== job.boot) {
     if (snap.fresh && snap.ready && snap.phase === 'DOCKED' && snap.step === 'idle' && !snap.mission) {
@@ -235,7 +244,7 @@ function reconcile(doc: RecordState, s: Station, snap: Sample, robotId: RobotId)
         job.startIssued = true;
         doc.revision++;
       }
-      return command(`start_if/${job.boot}/${job.previous}${snap.routes ? "/" + destination : ""}`);
+      return command(`start_if/${job.boot}/${job.previous}${snap.routes ? "/" + destination : ""}${job.pickup ? "/" + job.pickup : ""}`);
     }
     if (stage === 'dispatch' && !job.startIssued && snap.mission !== job.previous) {
       // Compare-and-start lost to a different physical mission. This order never started.
@@ -299,10 +308,13 @@ function release(id: RobotId) {
   fileDatabase().exec(`UPDATE ${stationTables[id]} SET scope=NULL,order_id=NULL,mission=NULL WHERE id=1`);
 }
 
+const pickupGoal = (department: 'FNB' | 'HOUSEKEEPING') => department === 'FNB' ? 'loading' : 'housekeeping';
+
 export function floorQueue(state: StoreState, id: RobotId) {
   // Stable sort keeps authoritative commit order when timestamps are equal.
-  return state.orders.filter(o => robotForRoom(o.room) === id && o.phase === 'QUEUED' && !o.assignment)
-    .sort((a,b) => a.createdAt.localeCompare(b.createdAt));
+  return state.orders.filter(o => !o.serviceParent && robotForRoom(o.room) === id && o.phase === 'QUEUED' && !o.assignment)
+    .sort((a,b) => (a.serviceTask?.readyAt ?? a.createdAt).localeCompare(b.serviceTask?.readyAt ?? b.createdAt) ||
+      (a.serviceTask || b.serviceTask ? a.id.localeCompare(b.id) : 0));
 }
 
 export function queueOverview(state: StoreState, id: RobotId) {
@@ -310,16 +322,23 @@ export function queueOverview(state: StoreState, id: RobotId) {
   const fresh = snap && Date.now()-Math.min(s.seen,s.clock_seen) < 3500;
   const workers = workerAccounts();
   const active = state.orders.find(o=>o.assignment?.robotId===id);
-  return { battery: fresh ? snap.battery : undefined, active:active ? {room:active.room,stage:active.ros?.stage,reason:active.ros?.reason} : undefined,
-    pending:floorQueue(state,id).map(o=>({id:o.id,room:o.room,items:displayOrderItems(o),reason:
+  return { battery: fresh ? snap.battery : undefined, active:active ? {room:active.room,stage:active.ros?.stage,reason:active.ros?.reason,
+    pickup: active.ros?.pickup} : undefined,
+    pending:floorQueue(state,id).map(o=>({id:o.id,room:o.room,items:displayOrderItems(o),
+      pickup: o.serviceTask && pickupFor(o.room, o.serviceTask.department)?.id, readyAt: o.serviceTask?.readyAt, reason:
       chargeForOrder(state.billing,o.id)?.status==='choice' ? 'Awaiting payment' : o.fulfillmentIssue ? 'Fulfillment on hold' :
+      o.serviceTask && !o.serviceTask.readyAt ? 'Awaiting preparation or station handoff' :
+      o.serviceTask && fresh && !snap.pickups?.includes(pickupGoal(o.serviceTask.department)) ? 'Pickup unsupported by controller' :
       !o.claimedBy ? 'Needs Worker claim' : !activeStay(state,o.stayRoom ?? o.room,o.stayId) ? 'Stay inactive' :
       !workers.has(o.claimedBy) ? 'Worker unavailable' : fresh && !(snap.routes ?? [room]).includes(o.room) ? 'Route unavailable' : 'Queued'})) };
 }
 function nextClaimedOrder(state: StoreState, id: RobotId) {
   const workers = workerAccounts();
-  const routes = read(station(id))?.routes ?? [room];
+  const snapshot = read(station(id));
+  const routes = snapshot?.routes ?? [room];
   return floorQueue(state,id).find(order => routes.includes(order.room) && order.claimedBy &&
+    (!order.serviceTask || snapshot?.pickups?.includes(pickupGoal(order.serviceTask.department))) &&
+    (!order.serviceTask || state.workerAvailability?.[order.claimedBy] !== 'OFFLINE' && workerMayViewOrder(order, order.claimedBy)) &&
     workers.has(order.claimedBy) && activeStay(state, order.stayRoom ?? order.room, order.stayId) &&
     canDispatch(state, order, true));
 }

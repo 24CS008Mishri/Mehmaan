@@ -73,6 +73,7 @@ export function orderCatalog(inventory: Inventory) {
       'water-bottle': ['પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें', 'पाण्याची बाटली', 'தண்ணீர் பாட்டில்'],
       chai: ['தேநீர்', 'चहा'], tea: ['चाय', 'चहा', 'தேநீர்', 'टी', 'ચા'], coffee: ['कॉफी', 'காபி', 'காப்பி'],
       sandwich: ['सँडविच', 'सॅंडविच', 'सॅन्डविच', 'सँडविचेस'],
+      towel: ['टॉवेल'],
     };
     const aliases = [...new Set([...item.aliases, ...(localizedAliases[item.id] ?? [])])];
     return { ...item, aliases, temperature: item.temperature ?? configured?.temperature,

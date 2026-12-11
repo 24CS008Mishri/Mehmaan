@@ -107,7 +107,9 @@ function parseRequirement(text: string): { requirement: Requirement; negative: b
 }
 
 function dietaryOrder(text: string, catalog: readonly InventoryItem[], inventory: Inventory): Conditional | undefined {
-  const words = normalize(text);
+  // The canonical product name can appear in a plain order without imposing a
+  // dietary requirement on the whole order.
+  const words = normalize(text).replace(/(?<!\bnon )\bvegetarian thali\b/gu, 'thali');
   if (/\b(?:im|i am|were|we are) not\b/u.test(words)) return;
   const diet = dietaryTypes.find((name) => new RegExp(`\\b${name}\\b`, 'u').test(words));
   if (!diet) return;
