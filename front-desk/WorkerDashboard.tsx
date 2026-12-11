@@ -10,6 +10,7 @@ import { resolutionNoteLimit, serviceCompletionError, serviceWorkOutstanding, ty
 import Pal from './Pal';
 import { SignOut } from './StayAccess';
 import { WorkerDeliveryControls, WorkerDeliveryRecovery } from './WorkerDeliveryControls';
+import Housekeeping from './Housekeeping';
 
 const tabs = { voice: 'Assistant', queue: 'Request Queue', prepare: 'Prepare & Load', fleet: 'Fleet & Deliveries', completed: 'Completed' } as const;
 const queueFilters = { all: 'All requests', waiting: 'Waiting', mine: 'Mine', attention: 'Needs attention' } as const;
@@ -160,6 +161,7 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
           </article>) : <div className="ops-empty">Claim a request from the queue to see it here.</div>}
         </section> : <div className="ops-delivery-sections">
           {tab === 'queue' && <>
+            <Housekeeping />
             <div className="ops-stats stay-summary" aria-label="Request totals">
               {[['Waiting', waiting.length], ['Mine', mine.length], ['Needs attention', attention.length]].map(([label, count]) =>
                 <div key={label} className="ops-panel ops-stat"><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}

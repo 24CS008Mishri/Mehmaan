@@ -1,0 +1,23 @@
+{
+  "hotelId": "mehmaan",
+  "version": 1,
+  "coordinateSystem": "ROS map metres, Three.js (x, height, -y)",
+  "floors": [
+    { "id": "ground", "index": 0, "name": "Ground floor", "height": 0, "rooms": ["101","102","103","104","105","106","107","108"], "geometry": "ground", "corridor": "reception-gallery", "robot": "robot_1" },
+    { "id": "first", "index": 1, "name": "First floor", "height": 2.7, "rooms": ["201","202","203","204","205","206","207","208"], "geometry": "upper", "corridor": "first-gallery", "robot": "robot_2" },
+    { "id": "second", "index": 2, "name": "Second floor", "height": 5.4, "rooms": ["301","302","303","304","305","306","307","308"], "geometry": "upper", "corridor": "second-gallery", "robot": "robot_3" }
+  ],
+  "geometry": {
+    "ground": "ROS2 Simulation/ws/src/mehmaan_hotel/config/ground-floor.json",
+    "upper": "ROS2 Simulation/ws/src/mehmaan_hotel/config/upper-gallery.json",
+    "scene": "ROS2 Simulation/phase4a/building.ts",
+    "replay": "ROS2 Simulation/phase4a/ReplayControls.tsx"
+  },
+  "serviceAreas": {
+    "reception": { "floor": "ground", "reference": "ground.poses.loading" },
+    "chargingDock": { "reference": "floor geometry poses.dock" },
+    "serviceLift": { "reference": "building.ts liftLanding", "x": -3.43, "connects": ["ground","first","second"] },
+    "exterior": ["entrance", "swimming-pool", "roof-terrace"]
+  },
+  "recordedReplayRoom": "102"
+}

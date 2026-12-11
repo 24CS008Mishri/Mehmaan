@@ -1,0 +1,37 @@
+.workspace{display:grid;gap:14px}
+.workspace [aria-label="Canonical room status counts"]{grid-template-columns:repeat(auto-fit,minmax(116px,1fr));text-transform:capitalize}
+.panel{padding:16px;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:0;display:grid;gap:12px;align-content:start}
+.panel p{color:var(--muted)}
+.panel header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.panel :is(ul,li){list-style:none;margin:0;padding:0}
+.panel li{border-top:1px solid var(--line);padding:9px 0}
+.panel li label{display:inline-block;margin-top:6px}
+.panel a{color:#a9e5f7}
+.columns{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.chart{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;align-items:end;text-align:center;min-height:105px}
+.chart div{display:grid;gap:4px;color:var(--muted)}
+.chart i{display:block;background:#55cfe2;width:65%;margin:auto;border-radius:3px 3px 0 0}
+.chart div[data-forecast] i{background:#b59bfb}
+.severity{color:#f8d393;text-transform:capitalize}
+.severity[data-severity="urgent"]{color:#ffa8ac}
+.twin{display:grid;gap:16px}
+.scenario{padding:clamp(12px,2vw,24px);display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.scenario :is(h2,p,dl,dd){margin:0}
+.scenario p,.scenario dd{color:var(--muted)}
+.scenario form,.scenario label{display:grid;gap:6px;min-width:0}
+.scenario :is(select,input,button){background:#101626;color:inherit;border:1px solid #37435d;border-radius:6px;padding:8px;min-width:0}
+.scenario :is(select,input,button,summary):focus-visible{outline:2px solid #74d9ef;outline-offset:2px}
+.scenario input[type="range"]{accent-color:#ad99fc}
+.scenarioInputs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.scenarioActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.scenarioActions button:first-child{background:#312658;border-color:#8e78ce}
+.scenarioActions button:disabled{opacity:.55}
+.resultTable{overflow:auto}
+.resultTable table{border-collapse:collapse;width:100%;min-width:300px;text-align:left}
+.resultTable caption{padding:8px 0;text-align:left;color:var(--muted)}
+.resultTable :is(th,td){padding:8px;border-bottom:1px solid var(--line)}
+.resultTable td{font-variant-numeric:tabular-nums}
+.scenario summary{cursor:pointer;margin-block:8px}
+.scenario dt{margin-top:8px;text-transform:capitalize}
+.workloadDigest{overflow-wrap:anywhere}
+.simulatedRooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px;padding-inline-start:24px}

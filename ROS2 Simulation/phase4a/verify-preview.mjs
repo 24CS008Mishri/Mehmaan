@@ -1,10 +1,15 @@
 // Run from the repository root against the locally running preview.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const evidence = process.env.PREVIEW_EVIDENCE ?? fileURLToPath(new URL('../verification/phase4a/', import.meta.url));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const [firstSample] = JSON.parse(readFileSync(new URL('../phase3/delivery-replay.json', import.meta.url), 'utf8'));
+const firstPose = [...firstSample.pose, firstSample.lid].map(value => value.toFixed(4)).join(',');
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ||
+  ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
+const browser = await chromium.launch({ executablePath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 920 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(60000);
@@ -13,7 +18,7 @@ try {
   page.on('request', request => { if (new URL(request.url()).pathname === '/api/pal') pal.push(request.method()); });
   await page.goto(`http://127.0.0.1:${Number(process.env.PREVIEW_PORT || 3000)}/simulation/preview`);
   const button = name => page.getByRole('button', { name, exact: true });
-  const floors = [['ground', 'Ground floor'], ['first', 'Second floor'], ['second', 'Third floor']];
+  const floors = [['ground', 'Ground floor'], ['first', 'First floor'], ['second', 'Second floor']];
   async function inspect(id, name, floor) {
     await button(name).click();
     const canvas = page.locator('canvas[data-view="' + id + '"]');
@@ -31,6 +36,10 @@ try {
     }
     console.log(name, expected.join(', '), '+ Service lift — all visible and distinct at', page.viewportSize().width, 'px');
   }
+  await page.locator('canvas[data-view="exterior"]').waitFor();
+  await button('Room 102 replay').click();
+  await page.locator(`canvas[data-view="ground"][data-pose="${firstPose}"]`).waitFor();
+  await button('Exterior').click();
   await page.locator('canvas[data-view="exterior"]').waitFor();
   await page.screenshot({ path: evidence + 'exterior.png' });
   for (const [i, [id, name]] of floors.entries()) {

@@ -4,13 +4,15 @@ import { createContext, createElement, useCallback, useContext, useEffect, useRe
 import type { StoreAction, StoreState } from './operations';
 import type { Actor, LiveDiagnostic, LiveRoom, RobotStatus, Turn, TurnResult, View } from './pal/contracts';
 import type { WorkerRequest, WorkerUpdate } from './worker-requests';
+import type { RoomCommand } from './hotel/lifecycle';
 export * from './operations';
 
 type Reply = Partial<View> & { applied?: boolean; error?: string; result?: TurnResult; room?: LiveRoom; videoFailed?: boolean; replayedOrder?: true;
-  diagnostic?: LiveDiagnostic; ended?: boolean; cleanupRequired?: boolean };
+  diagnostic?: LiveDiagnostic; ended?: boolean; cleanupRequired?: boolean; sessionEnded?: boolean };
 type Request = { op: 'live-end' } |
   { op: 'live-start'; explicit: true; locale?: Turn['locale'] } | { op: 'turn'; turn: Turn; video?: true } |
-  { op: 'manual'; requestId: string; action: StoreAction } | { op: 'worker-request'; requestId: string; action: WorkerUpdate };
+  { op: 'manual'; requestId: string; action: StoreAction } | { op: 'worker-request'; requestId: string; action: WorkerUpdate } |
+  { op: 'room-operation'; command: RoomCommand };
 const empty: StoreState = { orders: [], stock: {}, escalations: [] };
 
 interface StoreContextValue {
@@ -19,10 +21,13 @@ interface StoreContextValue {
   workerRequests: WorkerRequest[];
   robotStatuses: RobotStatus[];
   guestEmails: NonNullable<View['guestEmails']>;
+  roomOperations?: View['roomOperations'];
   emailConfigured: boolean;
   live: boolean;
   last?: TurnResult;
   localDemo: boolean;
+  guestMemory?: true;
+  guestSessionEnded: boolean;
   switchRole: (role: Actor['role']) => Promise<void>;
   hydrated: boolean;
   storageIssue?: string;
@@ -41,6 +46,7 @@ function useRemoteStore(): StoreContextValue {
   const [view, setView] = useState<View>();
   const [hydrated, setHydrated] = useState(false);
   const [issue, setIssue] = useState<string>();
+  const [guestSessionEnded, setGuestSessionEnded] = useState(false);
   const [startupAuthIssue, setStartupAuthIssue] = useState<LiveDiagnostic>();
   const localDemo = Boolean(view?.localDemo);
   const current = useRef<View | undefined>(undefined);
@@ -48,6 +54,7 @@ function useRemoteStore(): StoreContextValue {
   const switching = useRef(false);
   const read = useCallback(() => current.current?.state ?? empty, []);
   const clear = useCallback(() => {
+    if (current.current?.actor.role === 'guest' && !current.current.localDemo) setGuestSessionEnded(true);
     epoch.current++;
     current.current = undefined;
     setView(undefined);
@@ -57,6 +64,7 @@ function useRemoteStore(): StoreContextValue {
         current.current && current.current.actor.id !== candidate.actor.id ||
         candidate.revision < (current.current?.revision ?? -1)) return;
     current.current = candidate;
+    setGuestSessionEnded(false);
     setView(candidate);
   }, []);
 
@@ -85,7 +93,7 @@ function useRemoteStore(): StoreContextValue {
       const data: Reply = await response.json();
       if (generation !== epoch.current || signal?.aborted) return {};
       if (body.op === 'live-start' && response.status === 401) setStartupAuthIssue(data.diagnostic);
-      if (response.status === 401) clear();
+      if (response.status === 401 || data.sessionEnded) clear();
       else if (response.ok) accept(data, generation);
       setIssue(response.status >= 500 && !data.diagnostic ? data.error : undefined);
       return data;
@@ -152,9 +160,9 @@ function useRemoteStore(): StoreContextValue {
   }, [accept, clear]);
   return {
     state: view?.state ?? empty, actor: view?.actor, workerRequests: view?.workerRequests ?? [], robotStatuses: view?.fleet ?? [],
-    guestEmails: view?.guestEmails ?? [], emailConfigured: view?.emailConfigured ?? false,
+    guestEmails: view?.guestEmails ?? [], emailConfigured: view?.emailConfigured ?? false, roomOperations: view?.roomOperations,
     last: view?.last, live: view?.live ?? false,
-    localDemo, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request,
+    localDemo, guestMemory: view?.guestMemory, guestSessionEnded, switchRole, hydrated, storageIssue: issue, startupAuthIssue, dispatch, getState: read, request,
   };
 }
 

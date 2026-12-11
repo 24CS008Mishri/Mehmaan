@@ -1,33 +1,46 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReplayControls from './ReplayControls';
 import type { mountHotel, View } from './viewer';
 import styles from './preview.module.css';
+import type { Room } from '../../lib/hotel/layout';
 
-export default function ArchitecturalView({ view, replay = false }: { view: View; replay?: boolean }) {
+export default function ArchitecturalView({ view, replay = false, room, onRoom, status }: {
+  view: View; replay?: boolean; room?: Room; onRoom?: (room: Room) => void;
+  status?: Readonly<Partial<Record<Room, string>>>;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof mountHotel> | null>(null);
   const current = useRef(view);
   const [engine, setEngine] = useState<ReturnType<typeof mountHotel> | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { current.current = view; viewer.current?.select(view); }, [view,replay]);
+  useEffect(() => { engine?.roomStatus(status); }, [engine, status]);
+  // Select the floor before ReplayControls publishes its first recorded sample.
+  useLayoutEffect(() => { current.current = view; viewer.current?.select(view); }, [view]);
+  useEffect(() => {
+    if (!engine || replay) return;
+    if (room) engine.focusDoor(room);
+  }, [engine, replay, room, view]);
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     let active = true;
     const lost = () => setFailed(true);
+    const restored = () => setFailed(false);
     el.addEventListener('webglcontextlost', lost, true);
+    el.addEventListener('webglcontextrestored', restored, true);
     void import('./viewer').then(({ mountHotel }) => {
       if (!active) return;
-      viewer.current = mountHotel(el);
+      viewer.current = mountHotel(el, onRoom);
       viewer.current.select(current.current); setEngine(viewer.current);
     }).catch(() => { if (active) setFailed(true); });
     return () => {
       active = false; el.removeEventListener('webglcontextlost', lost, true);
+      el.removeEventListener('webglcontextrestored', restored, true);
       viewer.current?.dispose(); viewer.current = null;
     };
-  }, []);
+  }, [onRoom]);
   return <><div className={styles.stage}>
     <div className={styles.canvas} ref={host} />
     {engine && !replay && !failed && (view==='exterior'||view==='ground') && <div className={styles.shots} aria-label="Camera presets">

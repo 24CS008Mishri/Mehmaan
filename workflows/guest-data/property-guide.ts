@@ -1,9 +1,8 @@
-import { configuredRooms, type DeliveryRoom } from '../../ROS2 Simulation/phase4b/routes';
-
-export { configuredRooms as rooms, type DeliveryRoom as Room };
+import { rooms, type Room } from '../../lib/hotel/layout';
+export { rooms, type Room };
 
 export interface HotelFacts {
-  rooms: readonly DeliveryRoom[];
+  rooms: readonly Room[];
   checkIn: string;
   checkOut: string;
   breakfastHours?: string;
@@ -17,7 +16,7 @@ export interface HotelFacts {
 }
 
 export const hotel: HotelFacts = {
-  rooms: configuredRooms,
+  rooms,
   checkIn: '2 PM',
   checkOut: '11 AM',
   earlyCheckIn: 'You may arrive at the hotel earlier. Early room access depends on availability and reception approval.',

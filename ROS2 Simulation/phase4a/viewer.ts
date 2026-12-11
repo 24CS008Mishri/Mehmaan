@@ -5,11 +5,12 @@ import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { doorForRoom, type DeliveryRoom } from '../phase4b/routes';
 import { buildHotel } from './building';
+import { floors, isRoom, type Room } from '../../lib/hotel/layout';
 
 export type View = 'exterior' | 'ground' | 'first' | 'second';
-const sections: Record<View, number> = { exterior: -1, ground: 0, first: 1, second: 2 };
+const sections = Object.fromEntries([['exterior', -1], ...floors.map(floor => [floor.id, floor.index])]) as Record<View, number>;
 
-export function mountHotel(host: HTMLElement) {
+export function mountHotel(host: HTMLElement, selectRoom?: (room: Room) => void) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
   renderer.shadowMap.enabled = true;
@@ -41,6 +42,17 @@ export function mountHotel(host: HTMLElement) {
     const element = document.createElement('span');
     element.setAttribute('role', 'listitem');
     element.textContent = anchor.text;
+    const room = anchor.text;
+    if (selectRoom && isRoom(room)) {
+      element.dataset.selectableRoom = room;
+      element.tabIndex = 0;
+      element.setAttribute('role', 'button');
+      element.setAttribute('aria-label', 'Inspect room ' + room);
+      element.onclick = () => selectRoom(room);
+      element.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectRoom(room); }
+      };
+    }
     if (anchor.text === 'Service lift') element.dataset.lift = '';
     labels.append(element);
     return { ...anchor, element };
@@ -264,7 +276,16 @@ export function mountHotel(host: HTMLElement) {
   controls.addEventListener('change', schedule);
   const observer = new ResizeObserver(resize); observer.observe(host);
   select(view);
-  return { activity(data:Snapshot){life.update(data);journey.update(data.journeys??[]);schedule();},select, compose, firstPerson, highlight, focusDoor, showSample, followRobot, endReplay, dispose() {
+  return { activity(data:Snapshot){life.update(data);journey.update(data.journeys??[]);schedule();},select, compose, firstPerson, highlight, focusDoor, showSample, followRobot, endReplay,
+    roomStatus(status?: Readonly<Partial<Record<Room, string>>>) {
+      for (const marker of markers) {
+        if (!isRoom(marker.text) || !marker.element.dataset.selectableRoom) continue;
+        const value = status?.[marker.text];
+        if (value) marker.element.dataset.roomStatus = value;
+        else delete marker.element.dataset.roomStatus;
+        marker.element.title = value ? `Room ${marker.text} · ${value}` : '';
+      }
+    }, dispose() {
     journey.dispose();disposed = true;window.clearInterval(animation);
     observer.disconnect(); controls.dispose(); cancelAnimationFrame(frame);
     const materials = new Set<T.Material>(), geometry = new Set<T.BufferGeometry>();

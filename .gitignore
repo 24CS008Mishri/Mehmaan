@@ -8,5 +8,9 @@ public/mujoco/
 AGENTS.md
 CLAUDE.md
 .mehmaan/
+/brain/artifacts/
+/brain/datasets/
+__pycache__/
+.venv/
 
 .vercel

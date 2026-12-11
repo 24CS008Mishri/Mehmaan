@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -17,6 +17,8 @@ const databasePath = join(mkdtempSync(join(tmpdir(), 'mehmaan-hotel-')), 'hotel.
 const base = `http://127.0.0.1:${port}`;
 const receptionBase = familyJourney ? base : `http://hotel.test:${port}`;
 const guestBase = `http://localhost:${port}`;
+const evidence = process.env.MEHMAAN_PHASE6_EVIDENCE;
+if (evidence) mkdirSync(evidence, { recursive: true });
 const password = randomBytes(32).toString('base64url');
 const workerHash = createHash('sha256').update(password).digest('hex');
 const bridgeToken = randomBytes(32).toString('hex');
@@ -34,6 +36,7 @@ const server = spawn(process.execPath, ['--require', resolve('tooling/block-pal-
     PAL_RECEPTION_PASSWORD: password, PAL_WORKER_ACCOUNTS: JSON.stringify({ alex: workerHash }),
     GROQ_API_KEY: '', SARVAM_API_KEY: '', RESEND_API_KEY: 'mock-resend-key', PAL_EMAIL_FROM: 'Mehmaan <stays@example.com>',
     MEHMAAN_MOCK_GUEST_EMAIL: '1', MEHMAAN_BLOCK_SPEECH_NETWORK: '1', NEXT_TELEMETRY_DISABLED: '1',
+    MEHMAAN_CORE_ENABLED: 'false',
   },
 });
 let logs = '';
@@ -101,21 +104,22 @@ function seedFamilyFolio() {
 }
 
 // Feed the production bridge valid controller observations without requiring ROS or Gazebo in CI.
+const bridgeBoot = randomUUID().replaceAll('-', '');
+let bridgeSequence = 0;
 async function withTestBridge(run) {
   const controller = new AbortController();
-  let sequence = 0;
   let next;
-  let snapshot = { robotId: 'robot_1', boot: randomUUID().replaceAll('-', ''), routes: ['101', familyRoom],
+  let snapshot = { robotId: 'robot_1', boot: bridgeBoot, routes: ['101', familyRoom],
     destination: null, mission: '', phase: 'DOCKED', step: 'idle', ready: true, fresh: true,
     handoff: false, pose: [-0.88, -0.4, 3.14], lid: 0, battery: 85, facts: {},
     ...(hindiJourney && { automatic: true }) };
   const samples = (async () => {
     while (!controller.signal.aborted) {
-      sequence++;
+      bridgeSequence++;
       const response = await fetch(base + '/api/pal', { method: 'POST', headers: {
         Authorization: `Bearer ${bridgeToken}`, 'Content-Type': 'application/json',
-      }, body: JSON.stringify({ op: 'ros-tick', snapshot: { ...snapshot, sample: sequence, sim_s: sequence / 4 } }) });
-      assert.equal(response.status, 200);
+      }, body: JSON.stringify({ op: 'ros-tick', snapshot: { ...snapshot, sample: bridgeSequence, sim_s: bridgeSequence / 4 } }) });
+      assert.equal(response.status, 200, response.ok ? undefined : await response.text());
       next = (await response.json()).next;
       await pause(250);
     }
@@ -157,6 +161,7 @@ try {
   await waitForServer();
   browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--host-resolver-rules=MAP hotel.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${receptionBase}`, '--no-proxy-server',
+    '--disable-background-networking', '--renderer-process-limit=2', '--js-flags=--max-old-space-size=180',
     ...(familyJourney && !verifyWebgl ? ['--disable-webgl'] : [])] });
   const reception = await browser.newPage();
   const worker = await browser.newPage();
@@ -205,6 +210,21 @@ try {
   await reception.getByRole('region', { name: 'Room directory', exact: true })
     .getByRole('cell', { name: familyRoom, exact: true }).waitFor({ state: 'detached' });
   await reception.getByLabel('Find a room').clear();
+  async function verifyReplay(page) {
+    const replay = page.getByRole('region', { name: 'Ground-floor simulation', exact: true });
+    await heading(replay, 'Ground-floor delivery simulation').waitFor();
+    if (familyJourney && !verifyWebgl) return;
+    await button(replay, 'Play delivery').waitFor();
+    await replay.getByRole('slider', { name: 'Delivery playback time' }).fill('39');
+    await replay.getByText(/Waiting for collection/u).waitFor();
+    const canvas = replay.locator('canvas[data-view="ground"][data-pose]:not([data-pose=""])');
+    await canvas.waitFor();
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('[aria-label="Ground-floor simulation"] canvas[data-view="ground"]');
+      const [x, y, , lid] = (frame?.dataset.pose ?? '').split(',').map(Number);
+      return Math.hypot(x - 5.42, y - 4.10) < .15 && lid > 1;
+    }, null, { timeout: 10_000 });
+  }
   await reception.goto(`${receptionBase}/?tab=fleet`);
   if (familyJourney) {
     const hotelView = reception.getByRole('region', { name: 'Live hotel view' });
@@ -238,6 +258,7 @@ try {
   })(), guestSignIn(neighbor, neighborInvite.code)]);
   await link(neighbor, 'My Fleet').click();
   assert.equal((await api(neighbor)).state.orders.length, 0);
+  if (!familyJourney) await neighbor.close();
   if (familyJourney) {
     seedFamilyFolio();
     for (const [id, quantity, pricePaise] of [['water-bottle', 12, 2000], ['coffee', 6, 8000], ['tea', 8, 7000]]) {
@@ -353,6 +374,15 @@ try {
   const waiting = worker.getByLabel('Worker Assistant captions').getByText(familyJourney ? /^2 waiting requests\./u : '1 waiting request. Room 102.');
   await waiting.waitFor();
   if (familyJourney) console.log(`Worker Assistant: ${await waiting.innerText()}`);
+  console.log('Mocked Worker microphone reached the authenticated request queue.');
+  if (evidence) {
+    await link(reception, 'MAYA').click();
+    await button(reception, 'Type instead').click();
+    await reception.getByLabel('Type your request').fill('Will we have enough water bottles tomorrow?');
+    await button(reception, 'Send').click();
+    await reception.getByLabel('MAYA captions').getByText(/Tomorrow.s outlook is unavailable/u).waitFor();
+    await reception.screenshot({ path: join(evidence, 'maya-stock-outlook.png') });
+  }
   await button(worker, 'Open Request Queue').click();
   }
   await worker.getByLabel('Search requests').fill('101');
@@ -496,6 +526,24 @@ try {
     console.log(hindiJourney ? 'The strict Hindi scenario reached the expected final hotel state without conversational recovery.' :
       'Family journey passed, including shared ledger, simulator, collection, maintenance, and checkout.');
   }
+  const cleaning = worker.getByRole('region', { name: 'Housekeeping queue' }).getByRole('listitem').filter({ hasText: 'Room 102' });
+  await button(worker, 'Assistant').click();
+  await button(worker, 'Type instead').click();
+  const draft = worker.getByLabel('Type your request');
+  await draft.fill('Which rooms need cleaning on the ground floor?');
+  await button(worker, 'Send').click();
+  await worker.getByLabel('Worker Assistant captions').getByText(/Room 102, pending/u).waitFor();
+  await draft.fill('Assign me the first one.');
+  await button(worker, 'Send').click();
+  await worker.getByRole('region', { name: 'Task preview' }).getByRole('heading', { name: 'Review housekeeping claim' }).waitFor();
+  if (evidence) await worker.screenshot({ path: join(evidence, 'worker-housekeeping-claim.png') });
+  await button(worker, 'Confirm').click();
+  await worker.getByLabel('Worker Assistant captions').getByText('Room 102 cleaning is assigned to you.', { exact: true }).waitFor();
+  console.log('Worker resolved the ordinal and confirmed a claim against the current housekeeping queue.');
+  await button(worker, 'Open Request Queue').click();
+  await button(cleaning, 'Confirm room cleaned').click();
+  const inspection = reception.getByRole('region', { name: 'Housekeeping queue' }).getByRole('listitem').filter({ hasText: 'Room 102' });
+  await button(inspection, 'Confirm inspection and release').click();
   await guestEmails.getByRole('row').filter({ hasText: new RegExp(`Thank you and bill.*guest-${familyRoom}@example\\.com`, 'u') }).getByText('Sent', { exact: true }).waitFor();
   const nextInvite = familyJourney ? await withTestBridge(() => checkIn(familyRoom)) : await checkIn(familyRoom);
   assert.notEqual(nextInvite.code, guestInvite.code);
@@ -521,7 +569,7 @@ try {
   await button(guest, 'Sign in').click();
   await link(guest, 'My Fleet').click();
   if (familyJourney) await button(guest, 'Recorded delivery').click();
-  await heading(guest, 'Ground-floor delivery simulation').waitFor();
+  await verifyReplay(guest);
   assert.equal((await api(guest)).actor.room, '101');
   await guest.goto(room101Link);
   await button(guest, 'Sign in').click();
@@ -532,11 +580,14 @@ try {
   await guest.goto(legacyLink.href);
   await heading(guest, 'Guest sign-in').waitFor();
   assert.equal(await link(guest, 'My Fleet').count(), 0);
+  await link(reception, 'Fleet').click();
+  if (familyJourney) await button(reception, 'Recorded delivery').click();
+  await verifyReplay(reception);
   console.log('Guest invites and inline email content passed, including room switching, checkout, the delivery preview, and Worker claims.');
 } catch (error) {
   console.error(logs);
   throw error;
 } finally {
-  await browser?.close();
   server.kill();
+  await browser?.close();
 }

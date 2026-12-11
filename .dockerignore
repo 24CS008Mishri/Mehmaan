@@ -2,6 +2,8 @@
 .next
 .next-live-test
 .mehmaan
+brain/artifacts
+brain/datasets
 .vercel
 .env*
 node_modules

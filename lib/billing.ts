@@ -144,6 +144,7 @@ export function applyBilling(previous: Billing | undefined, action: BillingActio
       const stay = currentStay(ledger, action.room);
       if (stay.id !== action.stayId) return previous;
       if (action.kind === 'new-stay') {
+        if (!validRoom(action.room)) return previous;
         const usedId = Object.values(ledger.stays).some(({ id }) => id === action.id) || Boolean(ledger.archivedStays?.[action.id]) ||
           stayCharges(ledger, action.id).length > 0 || action.id.startsWith('initial-');
         if (!stay.checkedOutAt || !action.id || usedId) return previous;

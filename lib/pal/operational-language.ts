@@ -25,7 +25,7 @@ export function operationalLanguage(raw: string) {
   const rooms = [...new Set([...canonical.matchAll(roomNumber)].map((match) => match[1]).concat(explicitRoomNumbers(canonical.split(' '))))];
   const localized = /[\u0900-\u097f\u0a80-\u0aff\u0b80-\u0bff]/u.test(raw);
   const allowed = !negative.test(words) && !conditional.test(words) && !/[?？]/u.test(raw);
-  const bill = /\bbill\b|बिल|खाते|બિલ|खात्यात|கட்டண|பில்/u.test(words);
+  const bill = /\bbill\b|बिल|बकाया|खाते|બિલ|खात्यात|கட்டண|பில்/u.test(words);
   const order = /\border\b|ऑर्डर|आर्डर|ઓર્ડર|ઑર્ડર|ஆர்டர/u.test(words);
   const roomBill = bill && /(?:रूम|कमरे|खात्यात|खोलीच्या|रूमच्या|રૂમના|அறை|\broom\b)/u.test(words);
   const roomChargeQuestion = roomBill && paymentQuestion.test(words) && /जोड़|जोड़|डाल|जोड|ઉમેર|சேர்க்க/u.test(words);

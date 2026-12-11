@@ -166,7 +166,8 @@ export function runAction(state: StoreState, actor: Actor, action: StoreAction, 
       return storeReducer(state, { ...action, actor: actor.id });
     case 'ASSIGN_ORDER':
       // Live routes require a ROS station reservation.
-      return guest || hasDeliveryRoute(order?.room) ? state : storeReducer(state, { ...action, owner: fleetOwner });
+      return guest || (hotelAccess() || state.simulation) && hasDeliveryRoute(order?.room)
+        ? state : storeReducer(state, { ...action, owner: fleetOwner });
     case 'CONFIRM_LOAD':
       return guest ? state : storeReducer(state, { ...action, actor: actor.id });
     case 'SYNC_MISSION':

@@ -161,7 +161,8 @@ try {
     }
     await guest.speak('Two 500 ml water bottles.', 1);
     await guest.card.getByRole('heading', { name: 'Review your order' }).waitFor();
-    await guest.card.getByText('2 × ₹20', { exact: true }).waitFor();
+    const waterLine = guest.card.locator('dl > div').filter({ has: guest.page.getByText(/^2 × Water bottle(?: 500 ml)?$/u) });
+    await waterLine.getByText('₹40', { exact: true }).waitFor();
     await guest.speak('Yes, confirm', 2, false);
     await guest.liveCaptions.getByText('You · live', { exact: true }).waitFor();
     await guest.card.getByRole('heading', { name: 'Choose how to pay' }).waitFor();
@@ -200,8 +201,12 @@ try {
     await staff.card.getByText('₹50', { exact: true }).waitFor();
     await staff.page.screenshot({ path: join(screenshots, `maya-${screen}-stock.png`) });
     if (mobile) {
-      await staff.card.getByRole('button', { name: 'Confirm' }).evaluate((node) => { node.click(); node.click(); });
+      const confirm = staff.card.getByRole('button', { name: 'Confirm' }).and(staff.page.locator(':enabled'));
+      await confirm.evaluate((node) => { node.click(); node.click(); }, undefined, { timeout: 10_000 });
       await staff.card.getByRole('heading', { name: 'Burger added' }).waitFor();
+      const { state } = await (await staff.ctx.request.get(base + '/api/pal')).json();
+      const burgers = Object.values(state.inventory.items).filter(({ englishName }) => englishName === 'Burger');
+      assert.deepEqual(burgers.map(({ quantity, pricePaise }) => [quantity, pricePaise]), [[50, 5000]]);
     }
     await staff.finish();
   }

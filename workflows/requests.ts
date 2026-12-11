@@ -1,7 +1,5 @@
-import { hasDeliveryRoute, type DeliveryRoom } from '../ROS2 Simulation/phase4b/routes';
-
-export { configuredRooms as rooms, type DeliveryRoom as Room } from '../ROS2 Simulation/phase4b/routes';
-export const isRoom = (value: string): value is DeliveryRoom => hasDeliveryRoute(value);
+import { rooms, isRoom, type Room } from '../lib/hotel/layout';
+export { rooms, isRoom, type Room };
 
 export const languages = {
   'en-IN': 'English',
