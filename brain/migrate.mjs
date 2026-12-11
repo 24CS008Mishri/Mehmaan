@@ -34,6 +34,48 @@ export async function verifyMigrationHistory(client) {
   return { applied: rows, pending: migrations.slice(rows.length).map(entry => entry.name) };
 }
 
+function executableSql(migration) {
+  if (migration.name === '0010_voice_activity.sql') {
+    // Replace the existing function as its owner, keeping its ACL intact.
+    return `GRANT CREATE ON SCHEMA mehmaan_core TO mehmaan_core_append;
+SET LOCAL ROLE mehmaan_core_append;
+${migration.sql}
+RESET ROLE;
+REVOKE CREATE ON SCHEMA mehmaan_core FROM mehmaan_core_append;`;
+  }
+  if (migration.name === '0007_stay_memory_summary.sql') {
+    // A function-level SET for a custom parameter requires an extra privilege.
+    // Set the same RLS flag locally for the summary query and restore it afterward.
+    const header = "LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog\nSET mehmaan.stay_memory_summary='on' AS $$\n";
+    const end = '\n$$;\n';
+    if (!migration.sql.includes(header) || !migration.sql.includes(end)) {
+      throw new Error('CORE migration 0007 is missing the expected summary function.');
+    }
+    return migration.sql.replace(header, () => `LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE previous_summary_flag text := current_setting('mehmaan.stay_memory_summary',true);
+BEGIN
+    PERFORM set_config('mehmaan.stay_memory_summary','on',true);
+    RETURN QUERY
+`).replace(end, () => `
+    PERFORM set_config('mehmaan.stay_memory_summary',coalesce(previous_summary_flag,'off'),true);
+END;
+$$;
+`);
+  }
+  if (migration.name !== '0005_vaani_memory.sql') return migration.sql;
+
+  // 0002 grants SET ROLE, without inheritance. Run these two grants as the
+  // function owner after 0005 transfers ownership, preserving the stored checksum.
+  const grants = [
+    '        GRANT EXECUTE ON FUNCTION mehmaan_core.publish_memory_event(uuid,text,uuid) TO mehmaan_core_runtime;',
+    '        GRANT EXECUTE ON FUNCTION mehmaan_core.expire_memories() TO mehmaan_core_runtime;',
+  ].join('\n');
+  if (!migration.sql.includes(grants)) {
+    throw new Error('CORE migration 0005 is missing the expected function grants.');
+  }
+  return migration.sql.replace(grants, `        SET LOCAL ROLE mehmaan_core_append;\n${grants}\n        RESET ROLE;`);
+}
+
 export async function applyMigrations(client) {
   const migrations = await readMigrations();
   await client.query('BEGIN');
@@ -52,7 +94,7 @@ export async function applyMigrations(client) {
     const rows = await checkedHistory(client, migrations);
     const pending = migrations.slice(rows.length);
     for (const migration of pending) {
-      await client.query(migration.sql);
+      await client.query(executableSql(migration));
       await client.query(
         'INSERT INTO mehmaan_core.schema_migrations(version, filename, checksum) VALUES ($1, $2, $3)',
         [migration.version, migration.name, migration.checksum],
