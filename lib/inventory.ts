@@ -69,7 +69,12 @@ export function orderCatalog(inventory: Inventory) {
   // Keep unavailable names recognizable so they cannot fall through to a similar item.
   return Object.values(inventory.items).map((item) => {
     const configured = defaults.items[item.id];
-    const aliases = item.id === 'water-bottle' ? [...new Set([...item.aliases, 'પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें'])] : item.aliases;
+    const localizedAliases: Record<string, readonly string[]> = {
+      'water-bottle': ['પાણીની બોટલ', 'પાણીની બોટલો', 'पानी की बोतलें', 'पाण्याची बाटली', 'தண்ணீர் பாட்டில்'],
+      chai: ['தேநீர்', 'चहा'], tea: ['चाय', 'चहा', 'தேநீர்', 'टी', 'ચા'], coffee: ['कॉफी', 'காபி', 'காப்பி'],
+      sandwich: ['सँडविच', 'सॅंडविच', 'सॅन्डविच', 'सँडविचेस'],
+    };
+    const aliases = [...new Set([...item.aliases, ...(localizedAliases[item.id] ?? [])])];
     return { ...item, aliases, temperature: item.temperature ?? configured?.temperature,
       recommendationRank: item.recommendationRank ?? configured?.recommendationRank, volumeMl: item.volumeMl ?? configured?.volumeMl };
   });

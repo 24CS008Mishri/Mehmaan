@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { z } from 'zod';
-import { applyBilling, type Stay } from '../billing';
+import { hotelEnabled, hotelRooms } from '../../ROS2 Simulation/phase2/server';
+import { applyBilling, currentStay, type Stay } from '../billing';
 import { holdStayDeliveries, orderPhase } from '../operations';
 import { digest, sessionForRequest } from './access';
 import type { Actor, AssistantActor } from './contracts';
@@ -20,6 +21,17 @@ const receptionSeconds = 12 * 3600;
 const guestSeconds = 30 * 86400;
 const inviteMillis = 24 * 3600 * 1000;
 const invalidInvite = { status: 401, error: 'This guest code is invalid, expired, or already used. Ask Reception for a new code.' };
+const vacantStay = (room: string): Stay => ({
+  ...currentStay(undefined, room), checkedOutAt: new Date(0).toISOString(),
+});
+
+export function receptionRooms(billing: RecordState['state']['billing']) {
+  const available = new Set(hotelRooms());
+  return {
+    rooms: [...available].map(room => billing?.stays[room] ?? vacantStay(room)),
+    formerRooms: Object.values(billing?.stays ?? {}).filter(stay => !stay.checkedOutAt && !available.has(stay.room)),
+  };
+}
 
 type Identity = Omit<AssistantActor, 'id'> | Omit<Extract<Actor, { role: 'worker' }>, 'id'>;
 
@@ -89,17 +101,26 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
   if (!billing) return { status: 503, error: 'Room records are unavailable.' };
   const { room } = command;
   const registered = isRoom(room);
-  if (command.op === 'check-in' && !registered) return { status: 422, error: 'Choose a room in the canonical hotel.' };
   const stay = billing.stays[room] ?? (registered ? vacantRoom(room) : undefined);
   const timestamp = new Date(now).toISOString();
   if (command.op === 'add-room') {
     return { status: 409, error: 'Room capacity is fixed by the hotel layout.' };
+  }
+  if (command.op === 'check-in' && !registered && !hotelEnabled()) {
+    return { status: 422, error: 'Choose a canonical guest room.' };
+  }
+  if ((command.op === 'check-in' || command.op === 'guest-invite') && !hotelRooms().includes(room)) {
+    return { status: 409, error: hotelEnabled() ? 'This room is unavailable in the connected ROS 2 simulation.' :
+      'This room is outside the configured hotel.' };
   }
   if (!stay) return { status: 404, error: 'Room not found.' };
   if (command.op === 'transfer-stay') {
     const destination = command.destination;
     if (!registered || !isRoom(destination) || destination === room) {
       return { status: 422, error: 'Choose a different canonical guest room.' };
+    }
+    if (!hotelRooms().includes(destination)) {
+      return { status: 409, error: 'The destination is unavailable in the connected ROS 2 simulation.' };
     }
     const target = billing.stays[destination] ?? vacantRoom(destination);
     if (stay.checkedOutAt || stay.id !== command.stayId || !target.checkedOutAt) {
@@ -143,7 +164,7 @@ export function applyHotelCommand(doc: RecordState, command: Command, request: R
   let active: Stay;
   if (command.op === 'check-in') {
     if (!stay.checkedOutAt) return { status: 409, error: 'Check out the current guest before starting another stay.' };
-    if (!isRoom(room)) return { status: 422, error: 'Choose a canonical guest room.' };
+    if (!isRoom(room)) return { status: 409, error: 'Choose a canonical guest room.' };
     const blocked = entryError(doc, room, now, command.reservation);
     if (blocked) return { status: 409, error: blocked };
     if (doc.state.orders.some((order) => order.stayId === stay.id && !order.collected && order.assignment &&

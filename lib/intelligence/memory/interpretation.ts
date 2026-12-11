@@ -49,11 +49,11 @@ export function canonicalText(value: string, menu: readonly InventoryItem[]) {
   return `Bring ${match[2]} ${item.englishName}`;
 }
 
-export function runPreview(turn: Turn, interpretation?: string, state = createDemoState(), actor?: AssistantActor) {
+export function runPreview(turn: Turn, validatedCorrection?: string, state = createDemoState(), actor?: AssistantActor) {
   const guest = actor ?? { id: 'teaching', role: 'guest', room: LOCAL_DEMO_ROOM,
     stayId: currentStay(state.billing, LOCAL_DEMO_ROOM).id };
   const conversation: Conversation = { receipts: [], turns: {} };
-  const { result } = applyTurn(state, guest, conversation, turn, { interpretation });
+  const { result } = applyTurn(state, guest, conversation, turn, { validatedCorrection });
   return { result, canonical: canonicalSlots(conversation, result.status) };
 }
 

@@ -8,6 +8,7 @@ export const robots = ['robot_1', 'robot_2', 'robot_3'] as const;
 export type RobotId = typeof robots[number];
 export const floorNames = Object.fromEntries(floors.map(floor => [floor.robot, floor.name])) as Record<RobotId, string>;
 export const floorView = Object.fromEntries(floors.map(floor => [floor.robot, floor.id])) as Record<RobotId, typeof floors[number]['id']>;
+export { rooms as configuredRooms } from '../../lib/hotel/layout';
 export function hasDeliveryRoute(room: string | undefined): room is DeliveryRoom {
   return Boolean(room && isRoom(room));
 }

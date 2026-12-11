@@ -149,15 +149,15 @@ test('matches cash to a room and shows the order, then records physical receipt 
 });
 
 test('clarifies competing cash requests and refuses mismatched amount or guest identity', () => {
-  const state = cashFixture({ room: '102', amount: 12000 }, { room: '1003', amount: 18000, email: 'guest@example.com' });
+  const state = cashFixture({ room: '102', amount: 12000 }, { room: '103', amount: 18000, email: 'guest@example.com' });
   const conversation = ctx();
-  expect(say(state, conversation, 'Mark cash received.').result.spoken).toContain('Option 2, room 1003, ₹180');
-  expect(say(state, conversation, 'Room 1003.').result.spoken).toContain('physically received ₹180');
+  expect(say(state, conversation, 'Mark cash received.').result.spoken).toContain('Option 2, room 103, ₹180');
+  expect(say(state, conversation, 'Room 103.').result.spoken).toContain('physically received ₹180');
   const paid = confirm(state, conversation);
   expect(paid.state.billing?.attempts['cash-102'].status).toBe('pending');
-  expect(paid.state.billing?.attempts['cash-1003'].status).toBe('paid');
+  expect(paid.state.billing?.attempts['cash-103'].status).toBe('paid');
   expect(say(state, ctx(), 'Confirm cash received, ₹180 from Room 102.').result.status).toBe('reply');
-  expect(say(state, ctx(), 'The guest guest@example.com paid cash.').result.spoken).toContain('Room 1003');
+  expect(say(state, ctx(), 'The guest guest@example.com paid cash.').result.spoken).toContain('Room 103');
   expect(say(state, ctx(), 'The guest Alice paid cash.').result.status).toBe('missing');
 });
 

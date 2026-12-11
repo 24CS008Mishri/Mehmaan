@@ -75,7 +75,7 @@ export function manualRecognition({ create, locale, change, submit, track, prese
     try {
       const active = create();
       if (!active) {
-        publish('paused', 'Browser recognition is unavailable. You can type the instruction.');
+          publish('paused', 'Browser recognition is unavailable. Use Wispr Flow or type your instruction.');
         return;
       }
       session = active;
@@ -96,7 +96,10 @@ export function manualRecognition({ create, locale, change, submit, track, prese
           timer = setTimeout(() => start(true), 200);
         } else {
           publish('paused', error && error !== 'no-speech'
-            ? 'The microphone stopped. Your draft is still here.'
+            ? error === 'not-allowed' || error === 'service-not-allowed'
+              ? 'Microphone access was denied. Allow it in browser site settings, or use Wispr Flow or typed input.'
+              : error === 'audio-capture' ? 'No microphone is available. Connect one, or use Wispr Flow or typed input.'
+                : 'The microphone stopped. Your draft is still here.'
             : 'The browser stopped listening. Continue speaking or use the captured text.');
         }
       }

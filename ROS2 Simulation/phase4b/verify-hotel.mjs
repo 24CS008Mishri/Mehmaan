@@ -53,9 +53,13 @@ try {
   const relief = await (await browser.newContext()).newPage();
   await post(relief,{op:'worker-login',username:'relief',password});
   const orders=[];
-  for (const [i,room] of ['108','102','401'].entries()) {
+  await until(async()=>{assert.equal(bridge.exitCode,null);return (await read(reception,'/api/simulation/staff')).standalone==='docked';});
+  for (const room of ['401','1002']) {
+    const response = await reception.request.post(base+'/api/pal',{data:{op:'check-in',room,email:'fixture@example.invalid'}});
+    assert.equal(response.status(),409);
+  }
+  for (const [i,room] of ['108','102'].entries()) {
     const guest=guests[i];
-    await post(reception,{op:'add-room',room});
     const {code}=await post(reception,{op:'check-in',room,email:'fixture@example.invalid'});
     await post(guest,{op:'guest-login',code});
     const {actor:{stayId}}=await read(guest); const id=randomUUID(), now=new Date().toISOString(), attempt=randomUUID();
@@ -66,18 +70,17 @@ try {
     orders.push({id,room,guest});
   }
   await until(async()=>{assert.equal(bridge.exitCode,null);return (await read(reception,'/api/simulation/staff')).standalone==='docked';});
-  const [first,second,upper]=orders;
+  const [first,second]=orders;
   const selected='/api/simulation/staff?order='+second.id;
   const before=await read(reception,selected);
   assert.equal(before.order.stage,'queued');assert.equal(before.robot.robotId,'robot_1');assert.equal(before.standalone,'docked');
-  console.log('PASS three separate paid stays; idle robot available');
+  console.log('PASS two separate paid stays; rooms outside the live layout rejected');
   await reception.goto(base+'/?tab=orders');
   for(const {id,room} of orders) {
     const row=reception.getByRole('row').filter({hasText:id});
     await row.waitFor();
     assert((await row.getByRole("cell").first().innerText()).startsWith(room));
   }
-  await reception.getByText('No verified robot route.',{exact:true}).first().waitFor();
   await reception.goto(base+'/?tab=fleet');
   const dockHeading = reception.getByRole('heading',{name:'At the charging dock'});
   const pin = reception.locator('[data-robot-pin]:not([hidden])');
@@ -95,10 +98,8 @@ try {
     await worker.getByRole('heading',{name:'Prepare & Load'}).waitFor();
   }
   const card=id=>worker.getByRole('article').filter({hasText:id.slice(0,8)});
-  await card(upper.id).getByText('No verified robot route.',{exact:true}).waitFor();
-  assert(!(await manual(worker,{type:'ASSIGN_ORDER',id:upper.id,robotId:'robot_1',missionId:randomUUID()})).applied);
   await reception.goto(base+'/?tab=orders');
-  console.log('PASS idle Fleet with queued order; unsupported upper-floor dispatch rejected');
+  console.log('PASS idle Fleet with queued orders');
   for (const [index,{id,room,guest}] of [first,second].entries()) {
     if (index) {
       await worker.goto(base); await worker.getByRole('button',{name:/Prepare & Load/}).click();
@@ -158,10 +159,9 @@ try {
   assert.equal(parked.standalone,'docked'); assert.equal(parked.robot.robotId,'robot_1');
   console.log('PASS verified dock after both deliveries',parked.robot.pose);
   const state=(await read(reception)).state;
-  for(const {id,room} of orders) {
+  for(const {id} of orders) {
     const o=state.orders.find(o=>o.id===id);
-    assert.equal(o.phase,room==='401'?'QUEUED':'DONE');assert(!o.assignment);
-    if(room==='401')assert(!o.ros);
+    assert.equal(o.phase,'DONE');assert(!o.assignment);
     assert.equal(Object.values(state.billing.charges).filter(c=>c.orderId===id&&c.status==='paid').length,1);
     assert.deepEqual(state.inventory.activity.filter(m=>m.orderId===id).map(m=>m.change),[-2]);
   }

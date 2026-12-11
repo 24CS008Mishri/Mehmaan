@@ -5,6 +5,7 @@ export interface HotelFacts {
   rooms: readonly Room[];
   checkIn: string;
   checkOut: string;
+  breakfastHours?: string;
   earlyCheckIn: string;
   lateCheckout: readonly string[];
   wifi: { network: string; password: string };

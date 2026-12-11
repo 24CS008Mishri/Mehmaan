@@ -82,6 +82,6 @@ All additions are inside `ROS2 Simulation`.
 - `README.md` and `VERIFICATION.md` document setup, commands, and observations.
 - `install-ubuntu-22.04.sh` and `check-environment.sh` install and inventory the host packages.
 - `verify-headless.sh`, `verify-motion.py`, and `verify-gui.sh` run and verify the Fortress smoke checks.
-- `verify-room-1002.mjs` exercises the existing app in an isolated browser demo.
+- `npm run verify:pal` exercises the current app in an isolated browser demo.
 - `ws/src/mehmaan_phase0/` contains the package manifest, CMake install rules, smoke world, and robot model.
 - `verification/` holds command output. The local `.gitignore` covers build output, downloaded browsers, and transient status files.

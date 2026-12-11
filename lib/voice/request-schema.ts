@@ -8,14 +8,13 @@ const intents = [
 ] as const satisfies readonly ParsedRequest['intent'][];
 const languages = ['english', 'hindi', 'hinglish', 'gujarati', 'unknown'] as const;
 const urgencies = ['normal', 'high'] as const;
-const roomValues = ['', ...rooms];
 const fields = ['intent', 'room', 'items', 'urgency', 'language', 'confidence'];
 
-export const requestSchema = (catalog: readonly CatalogName[] = defaultCatalog) => ({
+export const requestSchema = (catalog: readonly CatalogName[] = defaultCatalog, availableRooms: readonly string[] = rooms) => ({
   type: 'object', additionalProperties: false, required: fields,
   properties: {
     intent: { type: 'string', enum: intents },
-    room: { type: 'string', enum: roomValues },
+    room: { type: 'string', enum: ['', ...availableRooms] },
     items: {
       type: 'array', items: {
         type: 'object', additionalProperties: false, required: ['id', 'qty'],
@@ -32,11 +31,11 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function isParsedRequest(value: unknown, catalog: readonly CatalogName[] = defaultCatalog): value is ParsedRequest {
+export function isParsedRequest(value: unknown, catalog: readonly CatalogName[] = defaultCatalog, availableRooms: readonly string[] = rooms): value is ParsedRequest {
   if (!record(value) || Object.keys(value).length !== fields.length || !fields.every((field) => Object.hasOwn(value, field))) return false;
   const { intent, room, items, urgency, language, confidence } = value;
   const ids = new Set(catalog.map(({ id }) => id));
-  if (!intents.some((item) => item === intent) || !roomValues.some((item) => item === room) ||
+  if (!intents.some((item) => item === intent) || (room !== '' && !availableRooms.some((item) => item === room)) ||
       !urgencies.some((item) => item === urgency) || !languages.some((item) => item === language) ||
       typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1 ||
       !Array.isArray(items) || items.length > ids.size ||

@@ -33,7 +33,9 @@ Open the hotel on loopback at port 3000. Set `PORT` to change the web and bridge
 3. As a **Worker**, claim the order in **Request Queue**. Eligible food and amenity orders go automatically to the robot for that room. If it is busy, the order waits for verified docking. Open the room simulation in **Prepare & Load**. Once the robot has stopped and opened its bin, choose **Confirm bin loaded**.
 4. At the door, the checked-in guest chooses **Confirm items collected**. The delivery completes after Nav2 returns the robot to its dock. Reception can watch from **Simulation**.
 
-In Reception → Fleet → Live simulation, select a robot to see its floor, measured pose, delivery progress and LiDAR. A guest follows their assigned mission in My Fleet. The Worker sees their own claimed orders. A guest outside the three supported room ranges can place an ordinary order. Reception and the Worker see **No verified robot route** for dispatch.
+In Reception → Fleet → Live simulation, select a robot to see its floor, measured pose, delivery progress and LiDAR. A guest follows their assigned mission in My Fleet. The Worker sees their own claimed orders.
+
+The room directory refreshes from the bridge as controllers connect or report a changed route list. After 3.5 seconds without a report, Reception pauses new check-ins for that floor until the controller reconnects. Occupied rooms stay accessible for checkout. When ROS 2 mode is disabled, the room directory uses the hotel layout files.
 
 For floor isolation, measured route results and repeatable checks, see [Phase 4C verification](VERIFICATION-PHASE4C.md).
 
@@ -147,7 +149,7 @@ ros2 run ros_gz_bridge parameter_bridge \
 
 Run the GUI check from the logged-in desktop. It starts a separate Gazebo GUI and reports both `glxinfo -B` and the Ogre renderer. A timed GUI shutdown shows exit 124. If the hardware launch fails, try `LIBGL_ALWAYS_SOFTWARE=1 ./verify-gui.sh` and record the resulting renderer separately.
 
-## Verify the Room 102 web demo
+## Website demo checks
 
 From the repository root, use Node.js 22.18 or newer as specified by the project README.
 
@@ -157,6 +159,8 @@ npm run test:pal
 npm run lint
 npm run typecheck
 NEXT_TELEMETRY_DISABLED=1 npm run build
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/ROS2 Simulation/.browsers"
+node node_modules/playwright-core/cli.js install chromium --only-shell
 npm run verify:pal
 ```
 

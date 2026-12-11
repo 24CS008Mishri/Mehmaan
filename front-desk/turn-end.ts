@@ -16,12 +16,19 @@ export function endOfTurnDelay(text: string, final: boolean, awaitingConfirmatio
 }
 
 export type VoiceEvidence = {
+  mode?: 'automatic' | 'manual';
   language?: unknown;
   confidence?: number;
   alternative?: string;
   speechEndedAt?: number;
   submittedAt?: number;
 };
+
+export function isPlaybackEcho(transcript: string, playback: string) {
+  const heard = normalize(transcript);
+  const spoken = normalize(playback);
+  return heard.split(' ').length >= 3 && ` ${spoken} `.includes(` ${heard} `);
+}
 
 export type TurnCaptureOptions = {
   handsFree?: boolean;

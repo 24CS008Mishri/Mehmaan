@@ -18,8 +18,13 @@ export type StockReview = { kind: 'available'; items: InventoryItem[] } |
 
 export function reviewStock(draft: readonly DraftOrderLine[], inventory: Inventory): StockReview {
   const products = draft.map(({ ids }) => ids.flatMap((id) => inventory.items[id] ? [inventory.items[id]] : []));
-  const full = products.map((items, index) => items.filter((item) => !spokenAvailability(item) && item.quantity >= draft[index].quantity));
-  const choices = products.map((items, index) => full[index].length ? full[index] : items.filter((item) => !spokenAvailability(item)));
+  const sellable = products.map((items) => items.filter((item) => !spokenAvailability(item)));
+  const choices = sellable.map((items, index) => {
+    // Different volumes are distinct choices even when only one can fill the entire quantity.
+    if (items.length > 1 && items.every(({ volumeMl }) => volumeMl)) return items;
+    const inQuantity = items.filter(({ quantity }) => quantity >= draft[index].quantity);
+    return inQuantity.length ? inQuantity : items;
+  });
 
   const unavailable = choices.findIndex((items) => !items.length);
   if (unavailable >= 0) {

@@ -81,7 +81,7 @@ test('rejects invalid explicit rooms and out-of-stock orders without effects', (
   const { ctx, sent } = harness({ chai: 0 });
   for (const room of ['1204', '42', '10002']) {
     const result = handleUtterance(`Send chai to room ${room}`, ctx);
-    expect(result.reply).toMatch(/valid room number|valid hotel room number/i);
+    expect(result.reply).toMatch(/hotel|होटल|હોટલ/iu);
     expect(result.actions).toEqual([]);
   }
   expect(handleUtterance('Send chai', ctx).actions).toEqual([]);

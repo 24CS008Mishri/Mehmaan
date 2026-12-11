@@ -10,7 +10,7 @@ import { renderGuestBillEmail } from './guest-bill-email';
 
 afterEach(() => vi.unstubAllEnvs());
 
-const stay = { id: 'stay-test', room: '1001', openedAt: '2026-12-05T04:30:00.000Z', guestEmail: 'guest@example.com' };
+const stay = { id: 'stay-test', room: '101', openedAt: '2026-12-05T04:30:00.000Z', guestEmail: 'guest@example.com' };
 const checkout = '2026-12-06T04:30:00.000Z';
 const line = { itemId: 'chai', name: 'Masala chai', quantity: 2, unitPaise: 2500 };
 const charge = { id: 'charge-12345678', orderId: '12345678-a', stayId: stay.id, lines: [line], amountPaise: 5000,
@@ -44,7 +44,7 @@ test('embeds the welcome QR and the immutable checkout bill, with private payloa
   expect(welcome.html).toContain('src="cid:mehmaan-guest-qr"');
   expect(welcome.html).toContain('href="https://hotel.example.com/guest#guest=example-test-code"');
   expect(welcome.attachments).toHaveLength(1);
-  expect(welcome.attachments[0]).toMatchObject({ filename: 'mehmaan-room-1001-qr.png', content_id: 'mehmaan-guest-qr' });
+  expect(welcome.attachments[0]).toMatchObject({ filename: 'mehmaan-room-101-qr.png', content_id: 'mehmaan-guest-qr' });
   expect(Buffer.from(welcome.attachments[0].content, 'base64').subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
 
   await withDatabase((doc) => {

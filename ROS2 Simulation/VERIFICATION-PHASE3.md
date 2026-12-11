@@ -48,7 +48,7 @@ npm run test:pal
 npm run lint
 npm run typecheck
 npm run build
-node "ROS2 Simulation/verify-room-1002.mjs"
+npm run verify:pal
 
 source "ROS2 Simulation/phase2/local-env.bash"
 # In another sourced terminal, start the world once

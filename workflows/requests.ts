@@ -32,7 +32,7 @@ export function interpret(text: string) {
     .replace(/\b(\d)\s+(\d)\s+(\d)\s+(\d)\b/gu, '$1$2$3$4');
   const explicitRoom = /(?:\broom\b|कमरा|कमरे|रूम|રૂમ)\s*(?:(?:number|no\.?|नंबर|નંબર)\s*)?#?\s*(\d+)/iu;
   const numbers = [...new Set([
-    ...(normalized.match(/\b\d{4,}\b/g) ?? []),
+    ...(normalized.match(/\b\d{3,}\b/g) ?? []).filter((number) => number.length > 3 || isRoom(number)),
     ...Array.from(normalized.matchAll(new RegExp(explicitRoom, 'giu')), (match) => match[1]),
   ])];
   const room = numbers.length === 1 && isRoom(numbers[0]) ? numbers[0] : undefined;

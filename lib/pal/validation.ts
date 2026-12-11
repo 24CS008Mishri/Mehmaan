@@ -78,11 +78,14 @@ export const storeAction = z.discriminatedUnion('type', [
 ]);
 
 const turn = z.object({
+  voiceConfidence: z.number().min(0).max(1).optional(),
+  voiceMode: z.enum(['automatic', 'manual']).optional(),
+  confirmationTarget: key.nullable().optional(),
   turnId: key, locale: z.enum(replyLocales), inputLocale: z.enum(voiceLocales).optional(),
   transcript: text.optional(), alternativeTranscript: text.optional(), confirm: key.optional(), cancel: z.literal(true).optional(), recap: z.literal(true).optional(),
   welcome: z.literal(true).optional(), newConversation: z.literal(true).optional(),
   payment: z.object({ orderId: key, method: z.enum(['online', 'room', 'cash']) }).optional(), paymentComplete: key.optional(),
-}).refine((body) => (!body.newConversation || body.welcome) &&
+}).refine((body) => (!body.newConversation || body.welcome) && (body.confirmationTarget === undefined || body.transcript) &&
   [body.transcript, body.confirm, body.cancel, body.recap, body.welcome, body.payment, body.paymentComplete].filter(Boolean).length === 1);
 export const requestBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('local-role'), role: z.enum(['guest', 'staff']) }),

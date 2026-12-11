@@ -48,7 +48,7 @@ npm run test:pal
 npm run lint
 npm run typecheck
 NEXT_TELEMETRY_DISABLED=1 npm run build
-node "ROS2 Simulation/verify-room-1002.mjs"
+npm run verify:pal
 
 source "ROS2 Simulation/phase2/local-env.bash"
 # Separate terminal, also sourced

@@ -8,7 +8,7 @@ Built for the **Scaler × Wispr Flow Hackathon** · **Small Business track**.
 
 [Run the web demo](#running-it) · [Run the hotel and ROS 2 fleet](#authenticated-hotel-with-ros-2) · [Architecture](#architecture)
 
-![VAANI, the Mehmaan Guest Front Desk for room 1002](assets/guest-front-desk.png)
+![VAANI, the Mehmaan Guest Front Desk](assets/guest-front-desk.png)
 
 ## Why
 
@@ -28,7 +28,7 @@ Guests and staff can speak or type. **Tap to speak** uses browser speech recogni
 
 ## Authenticated hotel with ROS 2
 
-Use Ubuntu 22.04 with ROS 2 Humble, Gazebo Fortress, and the built ROS workspace. Run `npm run dev:hotel` from the checkout. Reception checks a guest into a supported room and issues a sign-in code. The guest places an order and chooses how to pay. When a Worker claims an eligible order, it queues for that floor’s robot. The Worker confirms loading, the guest confirms collection, and the robot returns to its dock. [Ubuntu setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
+On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and open [Mehmaan locally](http://127.0.0.1:3000). Reception can check guests into vacant rooms reported by the ROS 2 controllers. The signed-in Worker claims the guest’s order and dispatches the Gazebo robot. The guest can follow the delivery in 3D and confirm collection. The hotel database holds the stay, order and bill throughout the trip. [Setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
 
 ## Delivery simulator
 
@@ -42,8 +42,8 @@ flowchart LR
     API --> Workflows["Stay permissions, confirmations, and hotel workflows"]
     Workflows --> DB[("SQLite or PostgreSQL")]
     Workflows --> Email["Guest email outbox and Resend"]
-    API <-->|Missions and telemetry| Bridge["Local ROS bridges"]
-    Bridge <--> Gazebo["Three floor-local Nav2 and Gazebo instances"]
+    API <-->|Room routes, missions and telemetry| Bridge["Local ROS bridges"]
+    Bridge <--> Gazebo["Three floor-local Nav2 and Gazebo Fortress instances"]
 ```
 
 Voice, typed requests, and dashboard controls share the hotel API. It checks role and stay permissions, quotes from current stock, and records confirmed changes. Each local ROS bridge reports its robot’s measured pose, LiDAR, lid state, and mission progress. [Hotel API](app/api/pal/route.ts) · [Assistant workflows and provider setup](docs/pal.md)
@@ -73,7 +73,7 @@ On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev`. Docker Compose ca
 docker compose up --build
 ```
 
-With the default settings, the demo opens in **Guest** mode for Room **1002**. No login, API keys, or `.env` file are required. [Open the demo](http://localhost:3000)
+Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **102**. It requires no login, API keys, or `.env` file.
 
 1. In **Guest**, choose **Type instead** and send `Two 500 ml water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
 2. In **My Fleet**, choose **Play delivery** to watch the recorded Room 102 trip.
@@ -108,5 +108,7 @@ After building, run `npm run verify:pal` for the browser demo or `node tooling/v
 | [`tooling/`](tooling/) | Build helpers and browser verification |
 
 ## MEHMAAN CORE local demonstration
+
+The [team integration report](docs/brain/FINAL_TEAM_INTEGRATION_REPORT.md) records the merged workflows, local verification and owner-operated publication and deployment steps.
 
 Use the isolated startup and verification commands to try the six CORE tabs, the seeded Digital Twin and the existing VAANI, MAYA and Worker workflows. [Final demonstration guide](docs/brain/FINAL_DEMONSTRATION_GUIDE.md)

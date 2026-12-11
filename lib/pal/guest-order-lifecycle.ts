@@ -80,6 +80,10 @@ function readAmendment(input: Input): Amendment | undefined {
   if (quantity !== undefined && (saved || input.recent || input.focus)) return { source: text, absolute: quantity };
 }
 
+export function deliveryProgressRequested(clean: string) {
+  return /\b(?:has|is|did|where|when|whats|what is|track|check)\b.*\b(?:robot|delivery|order)\b.*\b(?:set off|coming|started|on (?:its|the) way|departed|left|dispatch(?:ed)?|progress|status|arriv\w*|deliver\w*)\b|\b(?:delivery|order) (?:progress|status)\b/u.test(clean);
+}
+
 function readIntent(input: Input): Intent | undefined {
   const { text, clean, legacyIntent } = input;
   if (/\b(?:cancel|pause|close|dismiss) (?:the |my )?(?:payment|checkout)\b/u.test(clean)) return;
@@ -95,7 +99,7 @@ function readIntent(input: Input): Intent | undefined {
     Boolean(input.focus && input.focus.expiresAt > input.now && /\b(?:it|them|that one|still waiting|longer)\b/u.test(clean));
   const delay = related && /\b(?:delay(?:ed)?|taking (?:so )?long|still waiting|waited|not arrived|hasnt arrived|how much longer|a while ago|still isnt here)\b/u.test(clean);
   const tracking = legacyIntent === 'status' || related && /\b(?:where (?:is|are)|wheres|has .* (?:arrived|been delivered)|(?:is|has) .* (?:complete|completed|collected)|robot .* (?:outside|by my door|at my room))\b/u.test(clean);
-  if (tracking || delay) return { kind: 'track', source: text, delay, report: delay && /\b(?:report|escalate|tell (?:reception|staff))\b/u.test(clean) };
+  if (tracking || delay || deliveryProgressRequested(clean)) return { kind: 'track', source: text, delay, report: delay && /\b(?:report|escalate|tell (?:reception|staff))\b/u.test(clean) };
 }
 
 function recordedLines(order: Order, inventory: Inventory, state: StoreState): readonly BillLine[] {
@@ -216,10 +220,16 @@ function track(order: Order, delay: boolean, input: Input): Outcome {
   const phase = orderPhase(order.phase);
   const name = orderName(order, input);
   let spoken: string;
-  if (phase === 'ARRIVED' && !guestCollectionRecorded(order) && !needsRecovery(order)) {
+  if (order.ros?.stage === 'recovery' && !guestCollectionRecorded(order)) {
+    const willRetry = /\bwaiting to retry\b/iu.test(order.ros.reason ?? '');
+    spoken = willRetry ? 'The delivery is interrupted, and the robot controller reports it is waiting to retry. I don’t have a confirmed arrival time.' :
+      'The delivery is interrupted and needs staff review. Please check My Fleet or contact reception.';
+  } else if (phase === 'ARRIVED' && !guestCollectionRecorded(order) && !needsRecovery(order)) {
     spoken = `Your order has arrived outside Room ${order.room}, but collection has not yet been confirmed. Please collect your items and confirm receipt through My Fleet.`;
   } else if (guestCollectionRecorded(order) && phase !== 'CANCELLED') {
-    spoken = `Collection of your ${name} order has been confirmed. You can see the record in My Fleet.`;
+    const journey = phase === 'RETURNING' || phase === 'PARKING' ? ' The robot is returning to its dock.' :
+      phase === 'DONE' ? ' Delivery is complete.' : '';
+    spoken = `Collection of your ${name} order has been confirmed.${journey} You can see the record in My Fleet.`;
   } else if (phase === 'QUEUED' && !order.assignment && chargeForOrder(state.billing, order.id)?.status !== 'choice') {
     const ready = input.fleet ? input.fleet.some(r => r.available && r.id === robotForRoom(order.room)) :
       robotRoster.some(({ id }) => !state.orders.some(({ assignment }) => assignment?.robotId === id));
@@ -230,7 +240,16 @@ function track(order: Order, delay: boolean, input: Input): Outcome {
     spoken = `Your ${name} order is currently ${status}.${delay ? ' I’m sorry for the wait.' : ''} You can follow its progress in My Fleet.`;
   } else {
     const status = guestOrderStatus(order, state.billing);
-    const statement = status === 'On the way' ? `Your ${name} order is on the way.` : status === 'Being loaded' ?
+    const motion = order.ros && input.fleet?.find(({ id, room }) => id === order.assignment?.robotId && room === order.room)?.motion;
+    const statement = chargeForOrder(state.billing, order.id)?.status === 'choice' && phase !== 'CANCELLED' ?
+      'Your order is confirmed. Choose how to pay before dispatch.' :
+      status === 'On the way' && motion === 'waiting-for-path' ?
+      `Your ${name} order is on its way. The robot is temporarily waiting for its path to clear. I don’t have a confirmed arrival time.` :
+      status === 'On the way' && motion === 'stationary' ?
+        'The robot is currently stopped during delivery. I don’t have a confirmed reason or arrival time.' :
+      status === 'On the way' && motion === 'unverified' ?
+        `Your ${name} order was last recorded on its way. I can’t verify the robot’s current movement.` :
+      status === 'On the way' ? `Your ${name} order is on the way.` : status === 'Being loaded' ?
       `Your ${name} order ${order.assignment?.loadConfirmed ? 'is loaded and preparing to leave' : 'is being prepared for delivery'}.` :
       status === 'Cancelled' ? `Your ${name} order was cancelled.` : status;
     spoken = `${statement}${delay ? ' I’m sorry for the wait.' : ''} You can check My Fleet for the latest recorded status.`;

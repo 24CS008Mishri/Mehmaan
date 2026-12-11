@@ -1,5 +1,7 @@
 import { hasDeliveryRoute, robotForRoom } from '../../../ROS2 Simulation/phase4b/routes';
 import * as ros from '../../../ROS2 Simulation/phase2/server';
+import { restrictedWorkerRequest } from '../../../lib/pal/guest-authorization';
+import { operationalLanguage } from '../../../lib/pal/operational-language';
 import { room as simulationRoom } from '../../../ROS2 Simulation/phase2/profile';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after } from 'next/server';
@@ -10,12 +12,13 @@ import { digest, LOCAL_DEMO_ROOM, mode, runAction, SESSION_COOKIE, sessionForReq
 import { inventoryFor, orderCatalog } from '../../../lib/inventory';
 import { mayaDeletionBlock, pendingCatalogProducts } from '../../../lib/pal/maya-operations';
 import { hotelAccess } from '../../../lib/pal/hotel-mode';
-import { applyHotelCommand } from '../../../lib/pal/hotel-access';
+import { applyHotelCommand, receptionRooms } from '../../../lib/pal/hotel-access';
 import { commitStayChanges, guestEmailStatuses, guestMailDue } from '../../../lib/pal/guest-mail-outbox';
 import { dispatchGuestEmails, guestMailSettings } from '../../../lib/pal/guest-mail-service';
 import { workerAccounts } from '../../../lib/pal/worker-accounts';
 import { projectHotelFleet, runWorkerDelivery } from '../../../lib/pal/worker-fleet';
 import { answerWorkerTurn } from '../../../lib/pal/worker-assistant';
+import { recoverLastReply } from '../../../lib/pal/conversation-recovery';
 import { applyTurn } from '../../../lib/pal/conversation';
 import { beginAgentTurn } from '../../../lib/agents/context';
 import { observeInterpretation } from '../../../lib/agents/evaluation/interpretation';
@@ -61,16 +64,18 @@ const sessionKey = (request: Request) => {
   const token = request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${name}=([A-Za-z0-9_-]{43})(?:;|$)`, 'u'))?.[1];
   return token && digest(token);
 };
-function view(doc: RecordState, session: Session) {
+function view(doc: RecordState, session: Session, recover = false) {
   const localDemo = !hotelAccess();
   const hotelFleet = localDemo ? undefined : projectHotelFleet(doc);
   const state = hotelFleet?.state ?? doc.state;
-  const actorState = viewState(state, session.actor);
+  const scoped = viewState(state, session.actor);
+  const actorState = !localDemo && session.actor.role === 'staff'
+    ? { ...scoped, roomDirectory: receptionRooms(scoped.billing) } : scoped;
   const hotelSimulation = ros.hotelEnabled() && (session.actor.role !== 'guest' || hasDeliveryRoute(session.actor.room));
   return {
     state: hotelSimulation ? ros.dashboard(actorState, ros.hotelScope, session.actor.role === 'guest' ? robotForRoom(session.actor.room) : undefined) :
       state.simulation ? ros.dashboard(actorState, demoKey()!) : actorState, revision: doc.revision, actor: session.actor,
-    live: liveAvailable(session.actor.role), last: session.conversation.last, localDemo,
+    live: liveAvailable(session.actor.role), last: recover ? recoverLastReply(state, session) : session.conversation.last, localDemo,
     ...(session.actor.role === 'guest' && verifiedCoreDatabase(process.env.PAL_DATABASE_URL || '') && { guestMemory: true }),
     ...(session.actor.role !== 'guest' && hotelFleet && { fleet: hotelFleet.fleet }),
     ...(hotelFleet && session.actor.role !== 'guest' && { workerRequests: workerRequests(state, workerAccounts(), hotelSimulation) }),
@@ -122,7 +127,7 @@ export async function GET(request: Request) {
       }, false);
       const data = await withDatabase((doc) => {
         const session = sessionForRequest(doc, existing, request);
-        return session && { dashboard: view(doc, session), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
+        return session && { dashboard: view(doc, session, true), mailDue: session.actor.role === 'staff' && guestMailDue(doc) };
       }, false);
       if (!data) return unauthorized();
       if (data.mailDue) scheduleGuestEmails();
@@ -133,7 +138,7 @@ export async function GET(request: Request) {
         const saved = doc.sessions[existing];
         if (!saved || saved.expiresAt <= Date.now()) return;
         const session = sessionForRequest(doc, existing, request);
-        return session && view(doc, session);
+        return session && view(doc, session, true);
       }, false));
       if (resumed) return json(resumed);
       const rotated = await inDemo(existing, () => withDatabase((doc) => {
@@ -250,6 +255,9 @@ export async function POST(request: Request) {
         return await withDatabase(doc => {
           const session = sessionForRequest(doc, key, request);
           if (!session) return unauthorized();
+          if (session.actor.role === 'staff' && command.data.op === 'reserve' && !ros.hotelRooms().includes(command.data.room)) {
+            return json({ error: 'The room is unavailable for reservations.' }, 409);
+          }
           const result = applyRoomOperation(doc, session.actor, command.data);
           return json(result.error ? { error: result.error } : view(doc, session), result.status);
         });
@@ -402,14 +410,17 @@ export async function POST(request: Request) {
         const session = sessionForRequest(doc, key, request);
         return session && { actor: session.actor, memoryContext: session.memoryContext,
           contextRevision: session.conversation.agentContext?.revision ?? 0,
-          cached: session.conversation.turns[command.turn.turnId] };
+          cached: Object.hasOwn(session.conversation.turns, command.turn.turnId) };
       }, false) : undefined;
       if (command.op === 'turn' && !turnSession) return unauthorized();
       if (command.op === 'turn' && turnSession?.cached) {
         return withDatabase(doc => {
           const session = sessionForRequest(doc, key, request);
           const result = session?.conversation.turns[command.turn.turnId];
-          return session && result ? json({ ...view(doc, session), last: result, result }) : unauthorized();
+          const replayedOrder = session?.actor.role === 'guest' && result?.status === 'completed' &&
+            result.receipts.some(({ tab }) => tab === 'orders');
+          return session && result ? json({ ...view(doc, session), last: result, result,
+            ...(replayedOrder && { replayedOrder: true }) }) : unauthorized();
         }, false);
       }
       const emergency = command.op === 'turn' && command.turn.transcript && guestEmergency(command.turn.transcript);
@@ -446,6 +457,7 @@ export async function POST(request: Request) {
           hotel ? { kind: 'hotel', id: 'hotel' } : { kind: 'demo', id: coreDemoScope(key) }, request.signal) : undefined;
       if (request.signal.aborted) return json({ error: 'Request ended.' }, 499);
       const response = await withDatabase((doc) => {
+        if (request.signal.aborted) return;
         const session = sessionForRequest(doc, key, request);
         if (!session) return;
         if (request.signal.aborted) return { obsolete: true as const };
@@ -476,12 +488,27 @@ export async function POST(request: Request) {
           if (changed || !current.simulation) session.writes[writeKey] = changed;
           return { body: { applied: changed, ...view(doc, session) }, mailDue: hotel && changed && guestMailDue(doc) };
         }
-        const existing = session.conversation.turns[command.turn.turnId];
-        if (existing) return { body: { ...view(doc, session), last: existing, result: existing }, role: session.actor.role };
-        if (turnSession && command.turn.transcript && !command.turn.confirm &&
+        const turnId = command.turn.turnId;
+        const existing = Object.hasOwn(session.conversation.turns, turnId) ? session.conversation.turns[turnId] : undefined;
+        if (existing) {
+          const replayedOrder = session.actor.role === 'guest' && existing.status === 'completed' &&
+            existing.receipts.some(({ tab }) => tab === 'orders');
+          return { body: { ...view(doc, session), last: existing, result: existing,
+            ...(replayedOrder && { replayedOrder: true }) }, role: session.actor.role };
+        }
+        const transcript = command.turn.transcript ?? '';
+        const native = operationalLanguage(transcript);
+        const boundApproval = command.turn.confirmationTarget && !interpretation &&
+          (native.confirmation || native.compound ||
+            /^(?:yes|(?:yes[, ]+)?confirm(?: it| the order)?|go ahead|place (?:it|the order))[.!]?$/iu.test(transcript.trim()));
+        const replayedNativeApproval = session.actor.role === 'guest' && !session.conversation.pending &&
+          session.conversation.lastConfirmed && (native.confirmation || native.compound) && !interpretation;
+        if (turnSession && transcript && !command.turn.confirm && !boundApproval && !replayedNativeApproval &&
           turnSession.contextRevision !== (session.conversation.agentContext?.revision ?? 0)) return { obsolete: true as const };
         const now = Date.now();
-        const plan = hotel && !emergency ? buildPlan(session.actor, command.turn,
+        const workerRestricted = session.actor.role === 'worker' &&
+          (native.bill || restrictedWorkerRequest(transcript) || Boolean(interpretation && restrictedWorkerRequest(interpretation)));
+        const plan = hotel && !emergency && !workerRestricted && !native.localized ? buildPlan(session.actor, command.turn,
           session.actor.role === 'guest' ? orderCatalog(inventoryFor(doc.state)) : []) : undefined;
         const context = beginAgentTurn(session.conversation, session.actor, now,
           Boolean(command.turn.cancel || command.turn.newConversation));
@@ -543,13 +570,15 @@ export async function POST(request: Request) {
               capability === 'staff.stock' ? ['INVENTORY'] : [];
           if (evaluated.result.status === 'pending' && (!staged.pending || staged.pending.actions.length === 0 ||
               staged.pending.actions.some(action => !allowedActions.includes(action.type)) ||
-              companion && !staged.pending.actions.some(action => action.type === 'ADD_ESCALATION'))) return;
+              companion && (!staged.pending.actions.some(action => action.type === 'ADD_ESCALATION') ||
+                !staged.pending.actions.some(action => action.type === 'PLACE_ORDER')))) return;
           if (capability === 'guest.guide' && !evaluated.result.link && /^(?:I can help|I’m here)/u.test(evaluated.result.spoken)) return;
           return evaluated.result;
         });
         const applied = scenarioReply ? { state: current, result: { spoken: scenarioReply, status: 'reply' as const, receipts: [] } } :
           planned ? { state: current, result: planned } : applyTurn(current, actor, session.conversation, turn, {
-          hint, interpretation: correction ?? interpretation, guestHint: correction ? undefined : guestHint,
+          hint, interpretation: correction ? undefined : interpretation, validatedCorrection: correction,
+          guestHint: correction ? undefined : guestHint,
           dispatchHint, wrapUp, hotelFleet: hotelFleet?.fleet, sortEligible: brain?.plan?.rank,
           onRecommendation: brain ? (eligible, shown) => {
             recommendation.evidence = recommendationEvidence(brain.plan, eligible, shown);
@@ -577,17 +606,18 @@ export async function POST(request: Request) {
           else { doc.state = state; doc.revision++; }
         }
         if (hotel && session.actor.role === 'guest' && !doc.sessions[key]) {
-          return { body: { sessionEnded: true }, mailDue: guestMailDue(doc), closedLive: session.live };
+          return { body: { sessionEnded: true, result }, mailDue: guestMailDue(doc), closedLive: session.live };
         }
         const live = result.spoken && activeLive && !activeLive.echoed.includes(turn.turnId) ? activeLive : undefined;
         if (live) live.echoed.push(command.turn.turnId);
         const initial = brain && session.conversation.pending?.id !== previousConfirmation &&
           canonicalSlots(session.conversation, result.status);
         const effects = brain && { brain, recommendation, initial, correction };
-        return { body: { result, ...view(doc, session) }, live, role: session.actor.role, effects, auth, orderLearning,
+        return { body: { result, ...view(doc, session),
+          ...(command.video && !activeLive && { videoFailed: true as const }) }, live, role: session.actor.role, effects, auth, orderLearning,
           mailDue: hotel && current !== state && guestMailDue(doc) };
       });
-      if (!response) return unauthorized();
+      if (!response) return request.signal.aborted ? json({ error: 'Request ended.' }, 499) : unauthorized();
       if ('obsolete' in response) return json({ error: 'A newer turn changed this conversation. Please repeat your request.' }, 409);
       if ('contextChanged' in response) return json({ error: 'Your room changed. Please repeat your request.' }, 409);
       if ('mailDue' in response && response.mailDue) scheduleGuestEmails();
@@ -596,7 +626,7 @@ export async function POST(request: Request) {
           const liveId = response.closedLive.id;
           after(() => createTavusClient('guest').end(liveId).catch(() => undefined));
         }
-        return json({ sessionEnded: true });
+        return json(response.body);
       }
       const guest = response.body.actor?.role === 'guest' ? response.body.actor : undefined;
       const stillActive = () => !guest || !hotel || withDatabase(doc => {

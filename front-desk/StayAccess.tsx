@@ -1,6 +1,5 @@
 'use client';
 
-import { hasDeliveryRoute } from '../ROS2 Simulation/phase4b/routes';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -12,7 +11,7 @@ import GuestEmailActivity from './GuestEmailActivity';
 import CanonicalHotelView from './CanonicalHotelView';
 import Housekeeping from './Housekeeping';
 import type { RoomCommand } from '../lib/hotel/lifecycle';
-import { floors, isRoom, occupancy, roomFloor, rooms as roomIds, vacantRoom, type FloorId } from '../lib/hotel/layout';
+import { floors, occupancy, roomFloor, rooms as roomIds, vacantRoom, type FloorId } from '../lib/hotel/layout';
 
 const signInRoles = { guest: 'Guest', reception: 'Reception', worker: 'Worker' } as const;
 type SignInRole = keyof typeof signInRoles;
@@ -178,12 +177,14 @@ export function Rooms() {
   const [showHotel, setShowHotel] = useState(false);
   const [reservationRoom, setReservationRoom] = useState<string>();
   const stays = state.billing?.stays ?? {};
-  const rooms = roomIds.map(id => stays[id] ?? vacantRoom(id));
+  const { rooms, formerRooms } = state.roomDirectory ?? { rooms: [], formerRooms: [] };
+  const available = new Set(rooms.map(stay => stay.room));
   const totals = occupancy(stays);
-  const legacyOccupied = Object.values(stays).filter(stay => !isRoom(stay.room) && !stay.checkedOutAt);
-  const status = Object.fromEntries(rooms.map(stay => [stay.room,
+  const displayedRooms = [...new Map([...rooms, ...formerRooms, ...roomIds.map(id => stays[id] ?? vacantRoom(id))]
+    .map(stay => [stay.room, stay])).values()];
+  const status = Object.fromEntries(displayedRooms.map(stay => [stay.room,
     roomOperations?.rooms.find(room => room.room === stay.room)?.status ?? (stay.checkedOutAt ? 'available' : 'occupied')]));
-  const visible = rooms.filter(({ room, checkedOutAt }) => room.includes(search.trim()) &&
+  const visible = displayedRooms.filter(({ room, checkedOutAt }) => room.includes(search.trim()) &&
     (floor === 'all' || roomFloor(room)?.id === floor) &&
     (filter === 'all' || Boolean(checkedOutAt) === (filter === 'vacant')));
 
@@ -223,18 +224,16 @@ export function Rooms() {
 
   return <div className="ops-delivery-sections folio">
     <div className="ops-stats stay-summary" aria-label="Room occupancy">
-      {[['Rooms', totals.capacity], ['Occupied', totals.occupied], ['Available', Object.values(status).filter(state => state === 'available').length], ['Occupancy', totals.percent + '%']].map(([label, count]) =>
+      {[['Rooms', totals.capacity], ['Occupied', totals.occupied], ['Available', rooms.filter(stay => status[stay.room] === 'available').length], ['Occupancy', totals.percent + '%']].map(([label, count]) =>
         <div className="ops-panel ops-stat" key={label}><div className="ops-stat-label">{label}</div><div className="ops-stat-value">{count}</div></div>)}
     </div>
     <section className="ops-panel stay-panel" aria-label="Manage rooms">
     <button type="button" className="btn btn-secondary" aria-expanded={showHotel}
       onClick={() => setShowHotel(!showHotel)}>{showHotel ? 'Hide hotel view' : 'Open hotel view'}</button>
     {showHotel && <CanonicalHotelView status={status} onManage={room => { setFloor(roomFloor(room)!.id); setSearch(room); setFilter('all'); }} />}
-    {legacyOccupied.length > 0 && <section aria-label="Previously assigned rooms">
-      <p>{legacyOccupied.length} active stays use a previous room layout. Their existing records are preserved.</p>
-      {legacyOccupied.map(stay => <button key={stay.id} className="btn btn-secondary" type="button"
-        onClick={() => setCheckout({ room: stay.room, stayId: stay.id, email: stay.guestEmail })}>Check out legacy room {stay.room}</button>)}
-    </section>}
+    <p role="status">{state.hotelSimulation
+      ? rooms.length ? 'Room directory synced with ROS 2.' : 'Waiting for a room list from ROS 2.'
+      : 'Room directory loaded from the hotel layout.'}</p>
     {issue && !checkout && !issuance && <p className="stay-form-error" role="alert">{issue}</p>}
     {notice && <p role="status">{notice}</p>}
     </section>
@@ -266,7 +265,7 @@ export function Rooms() {
             ref={emailInput} defaultValue={issuance.email} />
         </div>
         <div className="ops-delivery-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !available.has(issuance.room)}>{issuance.stayId ? 'Send new invite' : 'Check in and send email'}</button>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setIssuance(undefined); setIssue(''); }}>Cancel</button>
         </div>
         {issue && <p className="stay-form-error" role="alert">{issue}</p>}
@@ -282,7 +281,7 @@ export function Rooms() {
       }}>
         <label>Available destination <select className="input" name="destination" required>
           <option value="">Choose a room</option>
-          {rooms.filter(stay => status[stay.room] === 'available').map(stay => <option key={stay.room} value={stay.room}>{stay.room}</option>)}
+          {rooms.filter(stay => status[stay.room] === 'available' && stay.room !== transfer.room).map(stay => <option key={stay.room} value={stay.room}>{stay.room}</option>)}
         </select></label>
         <button type="submit" className="btn btn-primary" disabled={busy}>Confirm transfer</button>
         <button type="button" className="btn btn-secondary" onClick={() => { setTransfer(undefined); setIssue(''); }}>Cancel</button>
@@ -322,14 +321,14 @@ export function Rooms() {
         const awaitingChoice = charges.some(({ status }) => status === 'choice');
         return <tr key={stay.room}>
         <td>{stay.room}</td><td><span className={`tag ${stay.checkedOutAt ? 'tag-neutral' : 'tag-accent'}`}>{status[stay.room][0].toUpperCase() + status[stay.room].slice(1)}</span></td>
-        <td>{state.hotelSimulation && hasDeliveryRoute(stay.room) ? 'Configured' : 'Route needed'}</td>
+        <td>{!available.has(stay.room) ? 'Unavailable' : state.hotelSimulation ? 'Reported by ROS 2' : 'In hotel layout'}</td>
         <td>{stay.checkedOutAt ? '—' : <>
           <Link className="folio-link" href={`?tab=accounting&ledgerRoom=${encodeURIComponent(stay.room)}`}
             aria-label={`Open room ${stay.room} account`}>{formatINR(outstanding(charges))}</Link>
           {awaitingChoice && <small className="ops-record-meta">Payment choice pending</small>}
         </>}</td>
         <td>{stay.checkedOutAt ? <div className="ops-delivery-actions">
-          {status[stay.room] === 'available' && <>
+          {available.has(stay.room) && status[stay.room] === 'available' && <>
             <button type="button" className="btn btn-secondary" disabled={busy}
               onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room }); }}>Check in</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReservationRoom(stay.room)}>Reserve</button>
@@ -340,14 +339,14 @@ export function Rooms() {
           {roomOperations?.reservations.filter(booking => booking.room === stay.room && booking.status === 'booked').map(booking =>
             <div className="stay-actions" key={booking.id}>
               <span>{new Date(booking.arrival).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} to {new Date(booking.departure).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
-              <button type="button" className="btn btn-secondary" disabled={busy || status[stay.room] !== 'reserved'}
+              <button type="button" className="btn btn-secondary" disabled={busy || !available.has(stay.room) || status[stay.room] !== 'reserved'}
                 onClick={() => setIssuance({ room: stay.room, reservation: booking.id })}>Check in reservation</button>
               <button type="button" className="btn btn-secondary" disabled={busy}
                 onClick={() => void changeRoom({ op: 'cancel-reservation', id: booking.id })}>Cancel reservation</button>
             </div>)}
         </div> : <>
-          <div className="ops-delivery-actions"><button type="button" className="btn btn-secondary" disabled={busy}
-            onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>{' '}
+          <div className="ops-delivery-actions">{available.has(stay.room) && <button type="button" className="btn btn-secondary" disabled={busy}
+            onClick={() => { setIssue(''); setCheckout(undefined); setIssuance({ room: stay.room, stayId: stay.id, email: stay.guestEmail }); }}>Issue guest code</button>}{' '}
           <button type="button" className="btn btn-secondary" disabled={busy}
             onClick={() => { setIssue(''); setCheckout(undefined); setIssuance(undefined); setTransfer({ room: stay.room, stayId: stay.id }); }}>Transfer stay</button>{' '}
           <button type="button" className="btn btn-secondary" disabled={busy}

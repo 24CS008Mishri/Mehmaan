@@ -53,6 +53,14 @@ describe('Phase 6.0 audit regressions through the authenticated PAL route', () =
     rmSync(directory, { recursive: true, force: true });
   });
 
+  it('keeps the order and maintenance steps after an arrival greeting', async () => {
+    const reply = await guest.turn('Hi, we just checked in. We’re really tired. Send three small water bottles and two coffees. Also, the AC isn’t cooling properly.');
+    expect(reply.planSteps?.map(step => step.status)).toEqual(['awaiting-confirmation', 'awaiting-confirmation']);
+    expect(reply.spoken).toMatch(/air conditioning.*both/iu);
+    expect(reply.receipts).toEqual([]);
+    await guest.turn(undefined, { cancel: true });
+  });
+
   it('reviews a guest order alongside a live bill and rejects the superseded quote after a selective correction', async () => {
     const draft = await guest.turn('Send two coffees without sugar, two towels, and tell me how much my current room bill is.');
     expect(draft.spoken).toMatch(/outstanding room balance is ₹0/u);
@@ -329,12 +337,19 @@ describe('Phase 6.0 audit regressions through the authenticated PAL route', () =
     }
   });
 
+  it('answers both property questions in a greeting without creating a proposal', async () => {
+    const reply = await guest.turn('Hi, what’s the Wi-Fi network and when is checkout?');
+    expect(reply.spoken).toMatch(/Mehmaan_Guest.*11 AM/u);
+    expect(reply.pending).toBeUndefined();
+    expect(reply.receipts).toEqual([]);
+  });
+
   it('pauses a quote during localized reads and requires explicit, compatible approval', async () => {
     const before = (await guest.request()).state.orders.length;
     const quote = await guest.turn('Send two towels.');
     for (const [phrase, locale] of [['Maru total bill ketlu thayu?', 'gu-IN'], ['मेरे कमरे का कुल बकाया कितना है?', 'hi-IN']] as const) {
       const balance = await guest.turn(phrase, { locale });
-      expect(balance.status).toBe('reply');
+      expect(balance.status, `${phrase}: ${balance.spoken}`).toBe('reply');
       expect(balance.pending?.id).toBe(quote.pending?.id);
     }
     for (const phrase of ['Yes', 'Yes', 'Yes, confirm the coffee']) {

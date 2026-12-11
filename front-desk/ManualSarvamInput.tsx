@@ -8,18 +8,20 @@ import { endOfTurnDelay, type TurnCaptureOptions, type VoiceEvidence } from './t
 type Capture = {
   controller: AbortController; recorder?: MediaRecorder; stream?: MediaStream; timer?: number;
   finish: boolean; recovered: Blob[]; stopMeter?: () => void; stopCaptions?: () => void; finalizeCaptions?: () => void;
-  lastVoice?: number; submittedAt?: number; finalCaption?: string;
+  lastVoice?: number; submittedAt?: number; finalCaption?: string; mode?: VoiceEvidence['mode'];
 };
 
 export default function ManualSarvamInput({ locale, recognitionLocale = locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece,
-  speaking, onBeforeStart, onFallback, onCaption, onTranscriptionFailure, handsFree, autoStart, awaitingConfirmation }: {
+  speaking, onBeforeStart, onFallback, onCaption, onTranscriptionFailure, onDeviceFailure, handsFree, autoStart, awaitingConfirmation }: {
   locale: string; recognitionLocale?: string; disabled: boolean; onSubmit: (text: string, evidence?: VoiceEvidence) => void; onListening: (active: boolean) => void;
-  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: () => false | void; onFallback?: () => void;
+  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: (automatic?: boolean) => false | void; onFallback?: () => void;
   onCaption?: (text: string) => void;
   onTranscriptionFailure?: (diagnostic: string) => void;
+  onDeviceFailure?: () => void;
 } & TurnCaptureOptions) {
   const current = useRef<Capture | undefined>(undefined);
   const segments = useRef<Blob[]>([]);
+  const submittedMode = useRef<VoiceEvidence['mode']>(undefined);
   const latest = useRef(onSubmit);
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'paused' | 'transcribing'>('idle');
   const [note, setNote] = useState('');
@@ -89,20 +91,15 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
       if (current.current !== capture) return;
       const transcript = parts.join(' ');
       cancel();
-      latest.current(transcript, { language, confidence, alternative: capture.finalCaption,
+      latest.current(transcript, { mode: capture.mode, language, confidence, alternative: capture.finalCaption,
         speechEndedAt: capture.lastVoice, submittedAt: capture.submittedAt });
     } catch (error) {
       if (current.current !== capture) return;
       const fallback = capture.finalCaption?.trim();
-      if (fallback && segments.current.length === 1) {
-        cancel();
-        setNote('Sarvam transcription failed. Using the browser’s final transcript.');
-        latest.current(fallback, { speechEndedAt: capture.lastVoice, submittedAt: capture.submittedAt });
-        return;
-      }
       current.current = undefined;
-      if (!draft.current.trim() && caption.current) {
-        draft.current = caption.current;
+      capture.stopCaptions?.();
+      if (!draft.current.trim() && (fallback || caption.current)) {
+        draft.current = fallback || caption.current;
         setText(caption.current);
       }
       const diagnostic = error instanceof Error && / bytes/u.test(error.message) ? ` (${error.message})` : '';
@@ -113,15 +110,16 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
     }
   }
 
-  async function start() {
+  async function start(automatic = false) {
     if (current.current) return;
-    if (onBeforeStart?.() === false) return;
+    if (onBeforeStart?.(automatic) === false) return;
     const capture: Capture = { controller: new AbortController(), finish: false, recovered: [] };
     current.current = capture;
     setPhase('starting');
     setNote('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('unsupported');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       capture.stream = stream;
       if (current.current !== capture) { release(capture, true); return; }
       const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
@@ -169,7 +167,7 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
           if (volume >= 0.024) capture.lastVoice = now;
           else if (handsFree && capture.lastVoice !== undefined &&
             now - capture.lastVoice >= endOfTurnDelay(caption.current, Boolean(capture.finalCaption && caption.current.endsWith(capture.finalCaption)), Boolean(awaitingConfirmation))) {
-            finishRecording(capture);
+            finishRecording(capture, 'automatic');
           }
         }); }
         catch { /* Metering is optional when the browser's audio context is unavailable. */ }
@@ -183,9 +181,13 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
       release(capture, true);
       current.current = undefined;
       setPhase('paused');
-      setNote(error instanceof DOMException && error.name === 'NotAllowedError'
-        ? 'Microphone access was denied. Allow it in the browser or type instead.'
-        : 'The microphone could not start. Continue speaking or type your instruction.');
+      const name = error instanceof Error || error instanceof DOMException ? error.name : '';
+      setNote(name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'Microphone access was denied. Allow it in the browser site settings, or use Wispr Flow or typed input.'
+        : name === 'NotFoundError' ? 'No microphone was found. Connect a microphone, or use Wispr Flow or typed input.' :
+          name === 'NotReadableError' ? 'The microphone is unavailable. Close other apps using it, or use Wispr Flow or typed input.' :
+            'Recording could not start. Try browser recognition if available, Wispr Flow, or typed input.');
+      onDeviceFailure?.();
     }
   }
 
@@ -193,22 +195,24 @@ export default function ManualSarvamInput({ locale, recognitionLocale = locale, 
     if (phase === 'recording') {
       const capture = current.current;
       if (!capture || capture.finish || capture.recorder?.state !== 'recording') return;
-      finishRecording(capture);
+      finishRecording(capture, 'manual');
     } else if (phase === 'paused' && segments.current.length && !current.current) {
-      const capture: Capture = { controller: new AbortController(), finish: true, recovered: [] };
+      const capture: Capture = { controller: new AbortController(), finish: true, recovered: [], mode: submittedMode.current };
       current.current = capture;
       void transcribe(capture);
     }
   }
-  function finishRecording(capture: Capture) {
+  function finishRecording(capture: Capture, mode: VoiceEvidence['mode']) {
     if (capture.finish || capture.recorder?.state !== 'recording') return;
     capture.finish = true;
+    capture.mode = mode;
+    submittedMode.current = mode;
     capture.submittedAt = performance.now();
     capture.finalizeCaptions?.();
     setPhase('transcribing');
     capture.recorder.stop();
   }
-  const resume = useEffectEvent(() => { if (phase === 'idle' || phase === 'paused') void start(); });
+  const resume = useEffectEvent(() => { if (!disabled && (phase === 'idle' || phase === 'paused')) void start(true); });
   useEffect(() => {
     if (!autoStart) return;
     const timer = window.setTimeout(() => resume(), 0);

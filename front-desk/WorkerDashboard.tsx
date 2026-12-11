@@ -185,6 +185,9 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
             <tbody>{rows.map((row) => <tr key={`${row.type}:${row.id}`} id={requestAnchor(row.id)} tabIndex={-1}>
               <td>{row.room}</td><td>{description(row)}{row.type === 'service' && workerRequestNeedsAttention(row) &&
                 <> <span className="tag tag-accent-2">{row.urgency === 'emergency' ? 'Emergency' : 'High urgency'}</span></>}
+                {row.type === 'service' && row.access?.mode === 'awaiting-guest' &&
+                  <p>Do not visit until the guest gives permission. {row.access.instruction}</p>}
+                {row.type === 'service' && row.access?.mode === 'guest-cleared' && <p>The guest has cleared the access restriction.</p>}
                 {row.type === 'service' && row.resolution && <p>{row.resolution.note}</p>}
                 <small className="ops-order-id text-muted ops-record-meta">{row.type === 'order' ? 'Order' : 'Request'} {row.id.slice(0, 8)}</small></td>
               {tab === 'queue' && <td>{timeWaiting(row.createdAt, now)}</td>}

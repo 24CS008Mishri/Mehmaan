@@ -52,6 +52,16 @@ export function readGuestPayment(text: string): GuestPaymentCommand | undefined 
   if (pause.test(words) && !/\b(?:arriv\w*|deliver\w*)\s+later\b/u.test(words)) return { kind: 'pause', detailed: true };
 }
 
+// A payment instruction attached to confirmation may only target the pending order as a whole.
+export function roomBillConfirmation(text: string, approves: (clause: string) => boolean) {
+  const words = normalize(text);
+  const split = /^(.*?)\s+(?:and|then)\s+(.+)$/u.exec(words);
+  if (!split || !approves(split[1])) return false;
+  const payment = split[2].replace(/\b(?:the|my|our|this|that) (?:room service order|food and (?:the )?drinks?|food|drinks?)\b/u, 'it');
+  if (!/^(?:(?:please|also|could you|can you|would you) )*(?:(?:add|put|charge|bill)(?: (?:it|this|that|(?:my|our|the|this|that) order))? (?:on|to) (?:my|our|the) (?:room(?: bill)?|bill)|(?:ill |i will )?(?:pay|settle)(?: (?:it|this|that|the order))? (?:at|on) check ?out)(?: please)?$/u.test(payment)) return false;
+  return readGuestPayment(payment)?.kind === 'method';
+}
+
 export function paymentLabelForOrder(charge: Charge) {
   return new Intl.ListFormat('en-IN').format(charge.lines.map(({ name, quantity }) => {
     const label = name.toLowerCase();
@@ -71,7 +81,7 @@ export function paymentReference(text: string, orderIds: string[], charges: read
   const words = normalize(text);
   const otherNamed = /\b(?:for|put|charge|add|bill) ([\p{L}][\p{L} ]{1,60}?)\s+(?:online\b|(?:on|to) (?:my|our|the) (?:room|bill)\b|(?:in|by|with) cash\b|order$)/u.exec(words)?.[1];
   const target = otherNamed?.trim();
-  const hasUnknownName = Boolean(target && !/^(?:it|this|that|(?:this|that|the|my|our)(?: order)?|order)$/u.test(target));
+  const hasUnknownName = Boolean(target && !/^(?:it|this|that|everything|all of (?:it|this|that)|(?:this|that|the|my|our)(?: order)?|order)$/u.test(target));
   if (!products.length && amount === undefined && !hasUnknownName) return { named: false, matches: [] };
   const normalized = normalize(withoutPaymentAmounts(text));
   const matches = charges.filter((charge) => (amount === undefined || charge.amountPaise === amount) &&

@@ -4,8 +4,10 @@ import { normalize, spokenNumber } from '../voice/parse';
 import { quantityCorrection } from './repair';
 
 export type DraftOrderLine = { ids: string[]; quantity: number; note?: string };
+export type UnresolvedOrderLine = { wording: string; quantity?: number };
 type Mention = DraftOrderLine & { start: number; end: number; explicitQuantity: boolean };
 type Edit = { kind: 'revise'; lines: DraftOrderLine[] } | { kind: 'clarify'; message: string };
+const packFamily = (item: InventoryItem) => normalize(item.englishName).replace(/\s+\d+(?:\.\d+)?\s*(?:ml|l)$/u, '');
 const quantities = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|\\d+';
 const quantityUnit = /^(?:cups?|bottles?|pieces?|plates?|packs?|packets?|servings?|bowls?|sachets?|glasses?|units?)$/u;
 const connect = /\b(?:and|plus|as well as|aur|ane)\b|और|અને/u;
@@ -52,11 +54,15 @@ function mentions(text: string, catalog: readonly InventoryItem[]) {
         const label = catalog.find((item) => item.id === id)?.unit.toLowerCase();
         return label && [label, `${label}s`].includes(words[unit]);
       })) ? unit - 1 : index - 1;
+      const descriptor = words[at];
+      const sizing = /^(?:small|smaller|large|larger|big|bigger)$/u.test(descriptor ?? '');
+      const sized = sizing && itemChoice(descriptor, catalog.filter(({ id }) => ids.has(id)));
+      if (sized) at--;
       // Sizes such as “two 500 ml bottles of water” are part of the catalogue alias, not the count.
       const count = spokenNumber(words[at]);
       const explicitQuantity = count !== undefined || ['a', 'an'].includes(words[at]);
       if (!explicitQuantity) at = index;
-      items.push({ ids: [...ids], quantity: count ?? 1, start: at, end: index + size, explicitQuantity });
+      items.push({ ids: sized ? [sized.id] : [...ids], quantity: count ?? 1, start: at, end: index + size, explicitQuantity });
       index += size - 1;
       break;
     }
@@ -107,7 +113,22 @@ export function orderRequest(text: string, catalog: readonly InventoryItem[]) {
       if (!tail || index < gaps.length - 1 && nextLine.test(tail)) return false;
       return !/^(?:please$|thanks$|for (?:me|us)$|(?:send|bring|deliver) (?:it|them)$|with(?:out)?\b|no\b|extra\b|less\b)/u.test(tail);
     }));
-  return { kind: 'order' as const, lines, incomplete, unsupportedSpecifier, alternatives };
+  const unresolved = words.join(' ').split(connect).flatMap((part): UnresolvedOrderLine[] => {
+    const wording = part.trim();
+    if (!wording || mentions(wording, catalog).items.length ||
+        /^(?:please$|thanks\b|for (?:me|us)\b|(?:send|bring|deliver) (?:it|them)\b|with(?:out)?\b|no\b|extra\b|less\b)/u.test(wording)) return [];
+    const tokens = wording.split(' ');
+    const quantity = tokens.map((token) => spokenNumber(token) ?? (token === 'a' || token === 'an' ? 1 : undefined))
+      .find((value) => value !== undefined);
+    return quantity !== undefined || looksLikeProductPhrase(wording) ? [{ wording, quantity }] : [];
+  });
+  return { kind: 'order' as const, lines, incomplete: incomplete || unresolved.length > 0, unsupportedSpecifier, alternatives, unresolved };
+}
+
+function looksLikeProductPhrase(wording: string) {
+  const subject = wording.replace(/^(?:please )?(?:send|bring|get|give|deliver|i want|we want)(?: (?:me|us))?\s+/u, '');
+  return /^[\p{L}\p{M}]+(?: [\p{L}\p{M}]+){0,3}$/u.test(subject) &&
+    !/\b(?:could|would|can|should|we|they|you|i|me|my|need|room|time|also|now|later|it|them)\b/u.test(subject);
 }
 
 export function itemChoice(text: string, candidates: readonly InventoryItem[]) {
@@ -144,9 +165,57 @@ function revisedQuantity(text: string): { count: number; relative: boolean } | u
   if (count !== undefined) return { count, relative: false };
 }
 
+export function draftRecapRequested(text: string) {
+  return /^(?:(?:please|can you|could you) )?(?:read back (?:my|the|this) (?:draft|order|quote)|(?:what is|whats) (?:in (?:my|the|this) (?:draft|order|quote)|(?:my|the) (?:total|quote))|how much is (?:it all|everything)|(?:make sure|check|verify)(?: that)? (?:you|there|the|my) .+|did you (?:add|remove|keep|change) .+|is there (?:only|just) .+|is the total .+|how many .+ did (?:i ask for|you (?:add|put in)))(?: please)?$/u.test(normalize(text));
+}
+
+function editDraftLines(clean: string, catalog: readonly InventoryItem[], draft: readonly DraftOrderLine[]): Edit | undefined {
+  const clauses = clean.split(/\s+(?:and|then)\s+(?=(?:also )?(?:add|remove|subtract|take off|make|set|replace|swap|switch|change)\b)/u);
+  if (clauses.length > 1) {
+    let lines = [...draft];
+    for (const clause of clauses) {
+      const edit = orderEdit(clause, catalog, lines);
+      if (edit?.kind !== 'revise') return edit ?? { kind: 'clarify', message: 'Which items would you like to change?' };
+      lines = edit.lines;
+    }
+    return { kind: 'revise', lines };
+  }
+  const command = /^(?:and )?(?:(?:also|please|actually|just) )*(add|remove|subtract|take off) (.+)$/u.exec(clean);
+  const nativeAdd = /^(?:and )?(.+?) (?:जोड़(?: दो| दीजिए)?|जोडा|वाढवा|ઉમેરો|ઉમેરી દો|சேர்க்கவும்|சேருங்கள்)$/u.exec(clean);
+  const nativeRemove = /^(?:and )?(.+?) (?:हटा(?: दो| दीजिए)?|काढा|દૂર કરો|નીકાળો|நீக்கவும்|நீக்குங்கள்)$/u.exec(clean);
+  const verb = command?.[1] ?? (nativeAdd ? 'add' : 'remove');
+  const rawTarget = command?.[2] ?? nativeAdd?.[1] ?? nativeRemove?.[1];
+  if (!rawTarget || /\b(?:not|no|dont|if|unless|instead|but)\b|बिल|બિલ|கட்டணம்/u.test(rawTarget)) return;
+  const target = rawTarget.replace(new RegExp(`\\b(${quantities}) (?:more|fewer|less) (?=\\S)`, 'gu'), '$1 ');
+  if (/\b(?:to|on) (?:my|our|the) (?:room|bill)\b/u.test(target)) return;
+  const { words, items } = mentions(target, catalog);
+  if (!items.length && revisedQuantity(clean)) return;
+  const residue = words.map((word, index) => items.some(({ start, end }) => start <= index && index < end) ? '' : word)
+    .filter((word) => word && !/^(?:and|plus|all|of|the|more|another|please|small|large|bigger|smaller)$/u.test(word));
+  if (!items.length || residue.length) return { kind: 'clarify', message: 'Which item from the menu would you like to change?' };
+  const lines = [...draft];
+  for (const entry of items) {
+    const matches = lines.filter(({ ids }) => ids.some((id) => entry.ids.includes(id)));
+    if (matches.length > 1 || matches.length && matches[0].ids.length !== 1) {
+      return { kind: 'clarify', message: 'Which size or item in the quote do you mean?' };
+    }
+    const [line] = matches;
+    if (verb !== 'add' && !line) return { kind: 'clarify', message: 'That item is not in your current draft.' };
+    const explicitCount = entry.explicitQuantity || /\b(?:another|more)\b/u.test(rawTarget);
+    const quantity = verb === 'add' ? (line?.quantity ?? 0) + entry.quantity :
+      explicitCount ? line.quantity - entry.quantity : 0;
+    if (quantity < 0 || quantity > 250) return { kind: 'clarify', message: 'How many units would you like in the quote?' };
+    if (line) lines.splice(lines.indexOf(line), 1, ...(quantity ? [{ ...line, quantity }] : []));
+    else lines.push({ ids: entry.ids, quantity });
+  }
+  return { kind: 'revise', lines };
+}
+
 export function orderEdit(text: string, catalog: readonly InventoryItem[], draft: readonly DraftOrderLine[] = []): Edit | undefined {
   const clean = normalize(text);
-  if (readOnly.test(clean)) return;
+  if (readOnly.test(clean) || draftRecapRequested(text)) return;
+  const staged = draft.length && editDraftLines(clean, catalog, draft);
+  if (staged) return staged;
   const segments = text.split(correctionMarker).map((segment) => segment.trim());
   const [opening] = segments;
   const initial = segments.length > 1 ? orderRequest(opening, catalog) : undefined;
@@ -158,6 +227,17 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
     if (eligible.length !== 1) return { kind: 'clarify', message: 'Which drink in your quote should have no added sugar?' };
     return { kind: 'revise', lines: lines.map(line => line === eligible[0] ? { ...line, note: modifier } : line) };
   }
+  const setQuantity = draft.length && new RegExp(`^(?:(?:please|actually) )?(?:set|change) (.+?) (?:quantity )?to (${quantities})(?: please)?$`, 'u').exec(clean);
+  const setTargets = setQuantity ? catalogMentions(setQuantity[1], catalog) : [];
+  if (setQuantity && setTargets.length) {
+    const quantity = spokenNumber(setQuantity[2]);
+    const matching = lines.filter(({ ids }) => setTargets[0].ids.some((id) => ids.includes(id)));
+    if (setTargets.length !== 1 || matching.length !== 1 || quantity === undefined || quantity > 250) {
+      return { kind: 'clarify', message: 'Which item in the quote should I change, and to how many?' };
+    }
+    return { kind: 'revise', lines: lines.flatMap((line) => line !== matching[0] ? [line] :
+      quantity ? [{ ...line, quantity }] : []) };
+  }
   const substitution = /\b(?:replace|swap|switch|change) (.+?) (?:with|for|to) (.+)$/u.exec(clean) ??
     /\b(.+?) instead of (.+)$/u.exec(clean) ??
     /^(?:actually |sorry )?([^,;]{1,80})[,;]\s*not\s+([^,;.!?]{1,80})[.!?]*$/iu.exec(text.trim());
@@ -167,11 +247,21 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   const replacement = target && !/^(?:not|no)\b/iu.test(target) ? mentions(target, catalog).items : [];
   const editQuantity = revisedQuantity(text);
   const prior = source ?? segments.slice(initial ? 1 : 0, -1).join(' ');
-  const explicitSources = mentions(prior, catalog).items.flatMap(({ ids }) => ids);
+  const sourceMentions = mentions(prior, catalog).items;
+  if (source && !replacement.length && !editQuantity) {
+    const families = new Set(catalog.filter((item) => item.volumeMl && sourceMentions[0]?.ids.includes(item.id)).map(packFamily));
+    const variants = catalog.filter((item) => item.volumeMl && families.has(packFamily(item)));
+    const sized = variants && itemChoice(target, variants);
+    if (!sized) return { kind: 'clarify', message: 'I couldn’t find that replacement on the menu. What would you like instead?' };
+    replacement.push({ ids: [sized.id], quantity: 1, start: 0, end: 0, explicitQuantity: false });
+  }
+  const explicitSources = sourceMentions.flatMap(({ ids }) => ids);
+  const namedQuantity = !source && replacement.length === 1 && replacement[0].explicitQuantity &&
+    /\b(?:make (?:it|that|them)|change (?:it|that|the quantity) to|set (?:it|the quantity) to)\b/u.test(clean);
   const sameProduct = !substitution && editQuantity && replacement.length === 1 &&
     lines.some(line => line.ids.some(id => replacement[0].ids.includes(id)));
-  const targeted = explicitSources.length ? explicitSources : !replacement.length || sameProduct ?
-    mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
+  const targeted = explicitSources.length ? explicitSources : (namedQuantity || sameProduct) ? replacement[0].ids :
+    !replacement.length ? mentions(text, catalog).items.flatMap(({ ids }) => ids) : [];
   const indexes = lines.flatMap(({ ids }, index) => ids.some((id) => targeted.includes(id)) ? [index] : []);
   if (!replacement.length && !editQuantity) {
     if (segments.length > 1 && /\b(?:not|no)\b/u.test(clean)) return { kind: 'clarify', message: 'What would you like instead?' };
@@ -182,10 +272,22 @@ export function orderEdit(text: string, catalog: readonly InventoryItem[], draft
   if (replacement.length > 1) return { kind: 'clarify', message: 'Which product should replace that item?' };
   const original = lines[index];
   const entry = replacement[0];
+  if (source && sourceMentions.length !== 1) return { kind: 'clarify', message: 'Which item in the quote should I replace?' };
+  const sourceCount = source && sourceMentions[0]?.explicitQuantity ? sourceMentions[0].quantity : original.quantity;
+  if (source && (sourceCount < 1 || sourceCount > original.quantity)) {
+    return { kind: 'clarify', message: 'That many are not in your quote. How many would you like to replace?' };
+  }
   const quantity = entry?.explicitQuantity ? entry.quantity : editQuantity ?
-    editQuantity.relative ? original.quantity + editQuantity.count : editQuantity.count : original.quantity;
+    editQuantity.relative ? original.quantity + editQuantity.count : editQuantity.count : sourceCount;
   if (quantity < 0 || quantity > 250) return { kind: 'clarify', message: 'That quantity is outside the available order limits. How many would you like?' };
-  const updated = lines.flatMap((line, at) => at === index ? quantity ? [{ ...line, quantity, ids: entry?.ids ?? line.ids }] : [] : [line]);
+  const remaining = source && entry ? original.quantity - sourceCount : 0;
+  const updated = lines.flatMap((line, at) => {
+    if (at !== index) return [line];
+    return [
+      ...(remaining ? [{ ...line, quantity: remaining }] : []),
+      ...(quantity ? [{ ...line, quantity, ids: entry?.ids ?? line.ids }] : []),
+    ];
+  });
   return { kind: 'revise', lines: updated };
 }
 

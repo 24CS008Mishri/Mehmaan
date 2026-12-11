@@ -6,7 +6,7 @@ import SarvamVoiceInput from './SarvamVoiceInput';
 import ManualSarvamInput from './ManualSarvamInput';
 import { browserRecognition, emptyCapture, manualRecognition } from './manual-recognition';
 import TalkMic from './TalkMic';
-import { endOfTurnDelay, type TurnCaptureOptions } from './turn-end';
+import { endOfTurnDelay, type TurnCaptureOptions, type VoiceEvidence } from './turn-end';
 
 export type VoiceInputMode = 'wispr' | 'browser' | 'sarvam';
 export const voiceModeLabels: Record<VoiceInputMode, string> = { wispr: 'Wispr Flow', browser: 'Browser mic', sarvam: 'Sarvam' };
@@ -73,17 +73,18 @@ function WisprInput({ disabled, onSubmit, manual = false, label = 'Speak with Wi
 
 export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, onSubmit, onListening, centerpiece, speaking, onBeforeStart, onCaption,
   handsFree, autoStart, awaitingConfirmation }: {
-  locale: string; disabled: boolean; onSubmit: (text: string) => void; onListening: (value: boolean) => void;
-  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: () => false | void;
+  locale: string; disabled: boolean; onSubmit: (text: string, evidence?: VoiceEvidence) => void; onListening: (value: boolean) => void;
+  assistant?: string; centerpiece?: boolean; speaking?: boolean; onBeforeStart?: (automatic?: boolean) => false | void;
   onCaption?: (text: string) => void;
 } & TurnCaptureOptions) {
   const [capture, setCapture] = useState(emptyCapture);
   const controller = useRef<ReturnType<typeof manualRecognition> | undefined>(undefined);
   const latest = useRef(onSubmit);
+  const submissionMode = useRef<VoiceEvidence['mode']>('manual');
   useEffect(() => { latest.current = onSubmit; }, [onSubmit]);
   useLayoutEffect(() => {
     const controls = manualRecognition({
-      locale, change: setCapture, submit: (text) => latest.current(text),
+      locale, change: setCapture, submit: (text) => latest.current(text, { mode: submissionMode.current }),
       create: browserRecognition, preserveUnfinalized: !handsFree,
     });
     controller.current = controls;
@@ -96,14 +97,14 @@ export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, on
   }, [capture.final, capture.interim, onCaption]);
   const resume = useEffectEvent(() => {
     if (disabled) return;
-    if (onBeforeStart?.() === false) return;
+    if (onBeforeStart?.(true) === false) return;
     controller.current?.start();
   });
   useEffect(() => { if (autoStart) resume(); }, [autoStart]);
   useEffect(() => {
     const words = [capture.final, capture.interim].filter(Boolean).join(' ');
     if (!handsFree || disabled || !words || !['starting', 'listening'].includes(capture.phase)) return;
-    const timer = window.setTimeout(() => controller.current?.done(true),
+    const timer = window.setTimeout(() => { submissionMode.current = 'automatic'; controller.current?.done(true); },
       endOfTurnDelay(words, Boolean(capture.final && !capture.interim), Boolean(awaitingConfirmation)));
     return () => window.clearTimeout(timer);
   }, [handsFree, disabled, capture.phase, capture.final, capture.interim, awaitingConfirmation]);
@@ -117,12 +118,12 @@ export function ManualBrowserInput({ locale, assistant = 'Mehmaan', disabled, on
         status={active ? 'Listening · pause whenever you need to' : disabled || capture.phase === 'finishing' ? `${assistant} is processing` :
           speaking ? `${assistant} is speaking` : 'Speak in your own language'}
         disabled={disabled || capture.phase === 'finishing'} onClick={() => {
-          if (active) controller.current?.done();
+          if (active) { submissionMode.current = 'manual'; controller.current?.done(); }
           else if (onBeforeStart?.() !== false) controller.current?.start();
         }} />
       {capture.phase !== 'idle' && <div className="talk-alternatives">
         {capture.phase === 'paused' && (capture.final || capture.interim) &&
-          <button type="button" onClick={() => controller.current?.done()}>Use this text</button>}
+          <button type="button" onClick={() => { submissionMode.current = 'manual'; controller.current?.done(); }}>Use this text</button>}
         <button type="button" onClick={() => controller.current?.cancel()}>Cancel recording</button>
       </div>}
     </> : <div className="folio-choices">

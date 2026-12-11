@@ -26,7 +26,10 @@ export function useSarvamPlayback() {
     const controller = new AbortController();
     let audio: HTMLAudioElement | undefined;
     let url: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const maxPlayback = Math.max(10_000, Math.min(90_000, reply.length * 135));
     function release() {
+      clearTimeout(timer);
       audio?.pause();
       if (url) URL.revokeObjectURL(url);
       url = undefined;
@@ -48,6 +51,12 @@ export function useSarvamPlayback() {
       if (useSarvam) onBrowserFallback();
       setPreparing(false);
       setPlaying(true);
+      timer = setTimeout(() => {
+        if (active.current !== playback) return;
+        onError();
+        finish();
+        stopBrowserSpeech();
+      }, maxPlayback);
       speak(reply, replyLang, () => { if (active.current === playback) onError(); }, finish, locale);
     }
     active.current = playback;
@@ -70,10 +79,17 @@ export function useSarvamPlayback() {
         if (onAudible) performance.measure('mehmaan:tts-ready', { start: requestedAt });
         url = URL.createObjectURL(blob);
         audio = new Audio(url);
-        audio.addEventListener('ended', finish, { once: true });
+        audio.addEventListener('ended', () => { if (!usingBrowser) finish(); }, { once: true });
         audio.addEventListener('error', playInBrowser, { once: true });
+        timer = setTimeout(playInBrowser, 5000);
         await audio.play();
-        if (active.current === playback && !usingBrowser) { setPreparing(false); setPlaying(true); onAudible?.(); }
+        if (active.current === playback && !usingBrowser) {
+          clearTimeout(timer);
+          timer = setTimeout(playInBrowser, maxPlayback);
+          setPreparing(false);
+          setPlaying(true);
+          onAudible?.();
+        }
       } catch {
         playInBrowser();
       }

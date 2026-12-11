@@ -1,7 +1,8 @@
 import { hasDeliveryRoute } from '../ROS2 Simulation/phase4b/routes';
 import { chargeForOrder } from './billing';
+import { inventoryFor } from './inventory';
 import { catalog, itemQuantities } from './order-details';
-import { fleetStatus, orderPhase, type Assignment, type Order, type StoreState } from './operations';
+import { fleetStatus, orderPhase, type Assignment, type Escalation, type Order, type StoreState } from './operations';
 import { serviceCompletionError, type ServiceCompletion } from './service-resolution';
 
 type RequestStatus = 'Waiting' | 'Claimed' | 'On hold' | 'In progress' | 'Completed' | 'Cancelled';
@@ -10,7 +11,8 @@ export type WorkerRequest = RequestDetails & (
   { type: 'order'; items: { name: string; quantity: number }[]; hasRoute: boolean; paymentPending: boolean; issue?: Order['fulfillmentIssue'];
     preferences?: Order['preferences']; packingUnverified?: true;
     delivery?: Pick<Assignment, 'id' | 'robotId' | 'phase' | 'binOpen' | 'loadConfirmed' | 'interrupted'> & { label: string } } |
-  { type: 'service'; description: string; urgency: string; relatedOrderId?: string; resolution?: { note: string; resolvedAt: string } }
+  { type: 'service'; description: string; urgency: string; relatedOrderId?: string; access?: Escalation['access'];
+    resolution?: { note: string; resolvedAt: string } }
 );
 export function dispatchStatus(row: Extract<WorkerRequest, { type: 'order' }>, robot?: { available: boolean; unavailableReason?: string }) {
   if (row.paymentPending) return 'Pending payment choice.';
@@ -48,14 +50,19 @@ function orderRequestStatus(state: StoreState, order: Order, claimedBy?: string)
 
 export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, string>, hotelSimulation = false): WorkerRequest[] {
   const currentOwner = (owner?: string) => owner && accounts.has(owner) ? owner : undefined;
+  const inventory = inventoryFor(state);
+  const packingName = (itemId: string, name: string) => {
+    const volume = inventory.items[itemId]?.volumeMl ?? catalog.get(itemId)?.volumeMl;
+    return volume && !/\d+(?:\.\d+)?\s*(?:ml|l|litres?|liters?)\b/iu.test(name) ? `${name} ${volume} ml` : name;
+  };
   const orders: WorkerRequest[] = state.orders.flatMap((order) => {
     const claimedBy = order.assignment || orderPhase(order.phase) !== 'QUEUED' ? order.claimedBy : currentOwner(order.claimedBy);
     const status = orderRequestStatus(state, order, claimedBy);
     if (!status) return [];
     const { id, room, createdAt } = order;
     const lines = order.lines?.length ? order.lines : chargeForOrder(state.billing, order.id)?.lines;
-    const items = lines?.length ? lines.map(({ name, quantity }) => ({ name, quantity })) :
-      Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: catalog.get(item)?.englishName ?? item, quantity }));
+    const items = lines?.length ? lines.map(({ itemId, name, quantity }) => ({ name: packingName(itemId, name), quantity })) :
+      Array.from(itemQuantities(order.items), ([item, quantity]) => ({ name: packingName(item, catalog.get(item)?.englishName ?? item), quantity }));
     const assignment = order.assignment;
     return [{ type: 'order', id, room, createdAt, claimedBy, status, items, hasRoute: hotelSimulation && hasDeliveryRoute(room),
       ...(order.preferences?.length && { preferences: order.preferences }),
@@ -69,18 +76,25 @@ export function workerRequests(state: StoreState, accounts: ReadonlyMap<string, 
     const { id, room, createdAt, urgency } = row;
     if (!id || (row.status !== 'Resolved' && !activeStay(state, room, row.stayId))) return [];
     const claimedBy = row.status === 'Resolved' ? row.claimedBy : currentOwner(row.claimedBy);
-    const status = row.status === 'Resolved' ? 'Completed' : claimedBy ? 'Claimed' : 'Waiting';
+    const status = row.status === 'Resolved' ? 'Completed' : row.access?.mode === 'awaiting-guest' ? 'On hold' : claimedBy ? 'Claimed' : 'Waiting';
     return [{ type: 'service', id, room, createdAt, claimedBy, status, urgency,
       description: row.englishTranslation || row.originalText,
+      ...(row.access && { access: row.access }),
       ...(row.fulfillment && { relatedOrderId: row.fulfillment.orderId }),
       ...(status === 'Completed' && row.resolution && { resolution: { note: row.resolution.note, resolvedAt: row.resolution.resolvedAt } }) }];
   });
-  const sorted = [...orders, ...services].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const sorted = [...orders, ...services].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const history = sorted.filter(({ status }) => status === 'Completed' || status === 'Cancelled').slice(-50);
   const emergency = (row: WorkerRequest) => row.type === 'service' && row.urgency === 'emergency';
   const active = sorted.filter(({ status }) => status !== 'Completed' && status !== 'Cancelled');
   active.sort((a, b) => Number(emergency(b)) - Number(emergency(a)));
   return [...active, ...history];
+}
+
+export function preparationQueue(requests: readonly WorkerRequest[], workerId: string) {
+  return requests.filter((row): row is Extract<WorkerRequest, { type: 'order' }> =>
+    row.type === 'order' && !row.issue && !row.paymentPending &&
+    (row.status === 'Waiting' || row.status === 'Claimed' && row.claimedBy === workerId));
 }
 
 export function updateWorkerRequest(state: StoreState, accounts: ReadonlyMap<string, string>, workerId: string,

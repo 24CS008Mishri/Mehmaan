@@ -5,6 +5,7 @@ import { normalize } from '../voice/parse';
 import { beginAgentTurn, type AgentTurn } from './context';
 import { housekeepingTopic } from './housekeeping';
 import { orderRequest } from '../pal/guest-order';
+import { roomServiceRequest } from '../pal/guest-service';
 import type { InventoryItem } from '../inventory';
 
 const argumentsSchema = z.object({ text: z.string().trim().min(1).max(500) }).strict();
@@ -38,13 +39,13 @@ export type PlanStep = { id: string; capability: ToolId | 'unsupported'; status:
 type Plan = { schema: 1; id: string; steps: Step[] };
 
 const continuation = /^(?:please )?(?:also )?(?:tell|show|check|list|give|order|bring|send|add|receive|record|set|cancel|amend|claim|assign|fix|repair|report|complete|finish|book|reserve|approve|release|unlock|delete|pay|refund|email|print|navigate|which|what|how|where|when|is|are|do (?:you|we|i)|can|could|would)\b|^(?:बताओ|दिखाओ|भेजो|મોકલો|બતાવો|આપો)/u;
-const readCue = /^(?:please )?(?:could you |can you |would you )?(?:tell|show|check|list|which|what|how|where|when|is|are|do|can)\b/u;
+const readCue = /^(?:please )?(?:could you |can you |would you )?(?:tell|show|check|list|which|what|whats|how|where|when|is|are|do|can)\b/u;
 const stockWords = /\b(?:stock|inventory|restock|demand|requirements|allocations?|bottles?)\b|स्टॉक|સ્ટોક/u;
 const management = /\b(?:rooms?|reservations?|maintenance|alerts?|anomal\w*|workload)\b/u;
 const negative = /^(?:please )?(?:no|dont|do not|never|without)\b/u;
 
 function classify(role: Actor['role'], text: string, menu: readonly InventoryItem[]): ToolId | undefined {
-  const clean = normalize(text);
+  const clean = normalize(text).replace(/^(?:hi|hello|hey)\s+/u, '');
   if (negative.test(clean)) return;
   if (role === 'guest') {
     if (readCue.test(clean)) {
@@ -56,6 +57,8 @@ function classify(role: Actor['role'], text: string, menu: readonly InventoryIte
     if (/^(?:please )?(?:bring|send|order|deliver|get me|give me|i (?:need|want|would like))\b/u.test(clean)) return 'guest.order';
     if (/^(?:please )?(?:fix|repair|report)\b/u.test(clean)) return 'guest.maintenance';
     if (/^(?:please )?(?:cancel|amend|change)\b.*\border\b/u.test(clean)) return 'guest.order-change';
+    const service = roomServiceRequest(text, text, '');
+    if (service && 'draft' in service && service.draft && !service.followUp) return 'guest.maintenance';
     if (orderRequest(text, menu)?.kind === 'order') return 'guest.order';
   }
   if (role === 'staff') {
@@ -80,6 +83,8 @@ export function buildPlan(actor: Actor, turn: Turn, menu: readonly InventoryItem
   function append(text: string, hardBoundary: boolean) {
     const clause = text.trim();
     if (!clause) return;
+    if (actor.role === 'guest' && !segments.length &&
+        /^(?:(?:hi|hello|hey)(?: |$))?(?:(?:i|we) (?:just |have just )?(?:checked in|arrived)|(?:im|were|i am|we are) (?:really |very )?(?:tired|exhausted))?$/u.test(normalize(clause))) return;
     if (!segments.length || hardBoundary || continuation.test(normalize(clause)) || negative.test(normalize(clause))) segments.push(clause);
     else segments[segments.length - 1] += ` and ${clause}`;
   }

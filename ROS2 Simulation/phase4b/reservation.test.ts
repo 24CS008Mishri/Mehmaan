@@ -20,7 +20,7 @@ test('a mission reporting another room cannot expose a pose, accept a handoff or
     headers: { host: 'localhost', authorization: 'Bearer ' + secret },
   });
   const base = { boot: 'a'.repeat(32), routes: ['102', '108'], phase: 'DOCKED', step: 'idle',
-    mission: '', ready: true, fresh: true, handoff: false, pose: [-.88, -.4, Math.PI], lid: 0, facts: {} };
+    mission: '', ready: true, fresh: true, handoff: false, pose: [-.88, -.4, Math.PI], lid: 0, battery: 80, facts: {} };
   let sequence = 0;
   async function tick(updates: object) {
     sequence++;

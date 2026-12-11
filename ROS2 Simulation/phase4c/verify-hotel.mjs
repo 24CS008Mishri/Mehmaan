@@ -51,7 +51,6 @@ try {
   for(const [i,guest] of (activityRun?guests.slice(0,1):guests).entries()){
     const n=i+1, robot='robot_'+n, room=n+(activityRun?'08':'01');
     await until(async()=>(await read(staff,'/api/simulation/staff?robot='+robot)).standalone==='docked');
-    await post(staff,{op:'add-room',room});
     const {code}=await post(staff,{op:'check-in',room,email:'fixture@example.invalid'});
     await post(guest,{op:'guest-login',code});
     const {actor:{stayId}}=await read(guest);

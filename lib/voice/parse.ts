@@ -17,7 +17,7 @@ export interface ParsedRequest {
 
 export function normalize(text: string): string {
   return text.normalize('NFKC').toLowerCase()
-    .replace(/[०-९૦-૯]/gu, (digit) => String(digit.charCodeAt(0) - (digit < '૦' ? 0x0966 : 0x0ae6)))
+    .replace(/[०-९૦-૯௦-௯]/gu, (digit) => String(digit.charCodeAt(0) - (digit < '૦' ? 0x0966 : digit < '௦' ? 0x0ae6 : 0x0be6)))
     .replace(/['’\u200c\u200d]/gu, '')
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
@@ -25,11 +25,11 @@ export function normalize(text: string): string {
 
 const numberWords = new Map([
   ['zero oh shunya शून्य ज़ीरो શૂન્ય', 0],
-  ['one ek एक એક', 1],
-  ['two do be दो બે', 2],
-  ['three teen tin tran तीन ત્રણ', 3],
-  ['four char chaar चार ચાર', 4],
-  ['five paanch panch પાંચ पाँच पांच', 5],
+  ['one ek एक એક ஒரு ஒன்று', 1],
+  ['two do be दो दोन બે இரண்டு', 2],
+  ['three teen tin tran तीन ત્રણ மூன்று', 3],
+  ['four char chaar चार ચાર நான்கு', 4],
+  ['five paanch panch પાંચ पाँच पांच पाच ஐந்து', 5],
   ['six che chhe chhah छह छः છ', 6],
   ['seven saat सात સાત', 7],
   ['eight aath आठ આઠ', 8],
@@ -202,7 +202,8 @@ function languageOf(original: string, text: string): ParsedRequest['language'] {
   return /[a-z]/u.test(text) ? 'english' : 'unknown';
 }
 
-export function interpretUtterance(text: string, catalog: readonly CatalogName[] = defaultCatalog): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
+export function interpretUtterance(text: string, catalog: readonly CatalogName[] = defaultCatalog,
+  roomsInUse: readonly string[] = availableRooms): { request: ParsedRequest; mentionedRooms: string[]; isRoomOnly: boolean } {
   const normalized = normalize(text);
   const tokens = normalized ? normalized.split(' ') : [];
   const language = languageOf(text, normalized);
@@ -237,7 +238,7 @@ export function interpretUtterance(text: string, catalog: readonly CatalogName[]
     index = match.end - 1;
   }
   const requestedRoom = (intent === 'change_room' ? rooms[rooms.length - 1] : rooms[0])?.value;
-  const room = availableRooms.find((available) => available === requestedRoom) ?? '';
+  const room = roomsInUse.find((available) => available === requestedRoom) ?? '';
 
   const aliases = itemAliases(catalog);
   const aliasSizes = [...new Set(aliases.map(({ size }) => size))].sort((a, b) => b - a);

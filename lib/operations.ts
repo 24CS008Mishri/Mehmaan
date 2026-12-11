@@ -4,11 +4,11 @@ import type { Phase } from '../workflows/robotics/delivery-controller';
 import type { SimulatorPose } from '../workflows/robotics/simulation-protocol';
 import {
   addOrderCharge, applyBilling, chargeForOrder, currentStay, voidUnpaidCharge,
-  type BillLine, type Billing, type BillingAction,
+  type BillLine, type Billing, type BillingAction, type Stay,
 } from './billing';
 import { amendOrderStock, inventoryFor, isWhole, lineTotal, moveOrderStock, orderLines, sameLines, updateInventory, type Inventory, type InventoryAction } from './inventory';
 
-import { type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
+import { room as deliveryRoom, type Delivery, type Connection } from '../ROS2 Simulation/phase2/profile';
 
 export interface Assignment {
   id: string;
@@ -49,6 +49,8 @@ export interface Order {
 }
 
 export interface Escalation {
+  issue?: import('./pal/guest-service').RoomIssue;
+  access?: import('./pal/guest-service').RoomAccess;
   emergency?: import('./pal/guest-emergency').EmergencyKind;
   fulfillment?: FulfillmentReport;
   id?: string;
@@ -71,6 +73,7 @@ export type Stock = Record<string, number>;
 export interface StoreState {
   simulation?: 'ros102';
   hotelSimulation?: boolean;
+  roomDirectory?: { rooms: Stay[]; formerRooms: Stay[] };
   connection?: Connection;
   orders: Order[];
   escalations: Escalation[];
@@ -92,6 +95,7 @@ export type StoreAction =
   | { type: 'CANCEL_ORDER'; id: string; at?: string }
   | { type: 'CHANGE_ROOM'; id: string; room: string }
   | { type: 'ADD_ESCALATION'; escalation: Escalation }
+  | { type: 'SET_SERVICE_ACCESS'; id: string; access: NonNullable<Escalation['access']> }
   | { type: 'UPDATE_ESCALATION'; index: number; changes: Partial<Escalation> }
   | { type: 'RESET_DEMO' };
 
@@ -100,7 +104,7 @@ export function createDemoState(): StoreState {
     orders: [
       {
         id: 'demo-order-1',
-        room: '102',
+        room: deliveryRoom,
         items: ['Chai', 'Water bottle'],
         total: 45,
         phase: 'Queued',
@@ -350,6 +354,12 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 
     case 'ADD_ESCALATION':
       return { ...state, escalations: [...state.escalations, action.escalation] };
+
+    case 'SET_SERVICE_ACCESS': {
+      const index = state.escalations.findIndex(({ id }) => id === action.id);
+      if (index < 0) return state;
+      return storeReducer(state, { type: 'UPDATE_ESCALATION', index, changes: { access: action.access, claimedBy: undefined } });
+    }
 
     case 'UPDATE_ESCALATION':
       return {

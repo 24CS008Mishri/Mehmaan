@@ -11,6 +11,9 @@ export type GuestPaymentMethod = 'online' | 'room' | 'cash';
 export type Turn = {
   turnId: string; locale: ReplyLocale; inputLocale?: VoiceLocale;
   transcript?: string; alternativeTranscript?: string; confirm?: string; cancel?: boolean; recap?: boolean; welcome?: true;
+  voiceConfidence?: number;
+  voiceMode?: 'automatic' | 'manual';
+  confirmationTarget?: string | null;
   newConversation?: true;
   payment?: { orderId: string; method: GuestPaymentMethod };
   paymentComplete?: string;
@@ -23,6 +26,7 @@ export type TurnResult = {
   englishSpeech?: string;
   detail?: string;
   actionSummary?: ActionSummary;
+  actionPreviews?: ActionSummary[];
   paymentChoice?: { orderId: string; amountPaise: number; cash?: true };
   onlinePayment?: { orderId: string; attemptId: string };
   endConversation?: true;
@@ -46,6 +50,6 @@ const liveStages: Record<LiveStage, string> = {
 };
 export const liveDiagnosticText = ({ stage, status, message }: LiveDiagnostic) =>
   `${liveStages[stage]}${status ? ` (HTTP ${status})` : ''}. ${message}`;
-export type RobotStatus = { id: string; name: string; available: boolean; unavailableReason?: string; label: string; room?: string; progress?: number; scene?: Assignment['scene'] };
+export type RobotStatus = { id: string; name: string; available: boolean; unavailableReason?: string; label: string; room?: string; progress?: number; battery?: number; scene?: Assignment['scene']; motion?: 'waiting-for-path' | 'stationary' | 'unverified' };
 export const noStore = { 'Cache-Control': 'no-store' };
 import type { RoomOperationsView } from '../intelligence/operations';
