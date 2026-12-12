@@ -126,7 +126,7 @@ export default function WorkerDashboard({ workerId }: { workerId: string }) {
   return <div className="ops-container">
     <div className={`ops-shell${navigationOpen ? ' ops-shell-sidebar' : ''}`}>
       {navigationOpen && <aside className="ops-sidebar" id="worker-navigation">
-        <Link href="/" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan home">
+        <Link href="/login" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan dashboard">
           <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
         </Link>
         <nav className="ops-nav" aria-label="Worker dashboard">

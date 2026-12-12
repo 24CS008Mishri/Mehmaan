@@ -203,7 +203,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
     <div className="ops-container">
       <div className={`ops-shell${navigationOpen ? ' ops-shell-sidebar' : ''}${voiceCall ? ' ops-shell-live' : ''}`}>
         {navigationOpen && <aside className="ops-sidebar" id="ops-navigation">
-          <Link href="/" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan home">
+          <Link href="/login" className="ops-brand ops-home-link" prefetch={false} aria-label="Mehmaan dashboard">
             <span className="ops-brand-mark" aria-hidden="true">M</span>Mehmaan
           </Link>
           <nav className="ops-nav" aria-label={staff ? (hotel ? 'Reception' : 'Staff operations') : 'Guest services'}>
@@ -231,7 +231,7 @@ function Dashboard({ hotel }: { hotel: boolean }) {
               aria-controls={navigationOpen ? 'ops-navigation' : undefined}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
-            {!navigationOpen && <Link href="/" className="ops-home-link" prefetch={false} aria-label="Mehmaan home"><strong>Mehmaan</strong></Link>}
+            {!navigationOpen && <Link href="/login" className="ops-home-link" prefetch={false} aria-label="Mehmaan dashboard"><strong>Mehmaan</strong></Link>}
             {tab !== 'voice' && <span className="tag tag-neutral">{staff ? (hotel ? 'Reception' : 'Staff session') : 'Room ' + room}</span>}
             {hotel ? <SignOut /> : <div className="ops-role-switch" role="group" aria-label="Dashboard role">
               <button type="button" className="btn btn-secondary" aria-pressed={!staff}

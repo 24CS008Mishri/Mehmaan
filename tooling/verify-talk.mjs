@@ -128,7 +128,7 @@ async function verifyGuestTransactionContinuity() {
       return route.continue();
     });
     const page = await ctx.newPage();
-    await page.goto(base);
+    await page.goto(base + '/login');
     await page.getByText('Room 102', { exact: true }).first().waitFor();
     await page.evaluate(() => { window.talkAudio.denied = false; window.talkAudio.autoFinish = true; });
     const panel = page.getByRole('region', { name: 'PAL actions' });
@@ -189,7 +189,7 @@ async function verifyVoiceFailureRecovery() {
     await ctx.route('**/api/tts', (route) => route.fulfill(failAudio ? { status: 502, json: { error: 'unavailable' } } :
       { contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
     const page = await ctx.newPage();
-    await page.goto(base);
+    await page.goto(base + '/login');
     await page.getByText('Room 102', { exact: true }).first().waitFor();
     const panel = page.getByRole('region', { name: 'PAL actions' });
     const type = async (text) => {
@@ -243,7 +243,7 @@ async function verifyServerRestart() {
   try {
     await ctx.route('**/api/tts', (route) => route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from('audio fixture') }));
     const page = await ctx.newPage();
-    await page.goto(base);
+    await page.goto(base + '/login');
     await page.getByText('Room 102', { exact: true }).first().waitFor();
     const snapshot = async () => (await (await ctx.request.get(base + '/api/pal')).json());
     const initial = await snapshot();
@@ -316,7 +316,7 @@ try {
   });
   const page = await ctx.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(base);
+  await page.goto(base + '/login');
   const actions = page.getByRole('region', { name: 'PAL actions' });
   await button(page, 'Tap to speak').waitFor();
   assert.equal(await button(page, 'Start video call').isDisabled(), true);
@@ -424,7 +424,7 @@ try {
   let offlineAudioPosts = 0;
   await offline.route('**/api/tts', (route) => { offlineAudioPosts++; return route.abort(); });
   const offlinePage = await offline.newPage();
-  await offlinePage.goto(base);
+  await offlinePage.goto(base + '/login');
   await offlinePage.getByLabel('Language', { exact: true }).selectOption('gu-IN');
   await button(offlinePage, 'Type instead').click();
   await offlinePage.getByRole('textbox').fill('મારે બે પાણીની બોટલ જોઈએ છે.');
@@ -462,7 +462,7 @@ try {
     autoSpoken.push(route.request().postDataJSON().text);
     return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from('audio fixture') });
   });
-  await automatic.goto(base);
+  await automatic.goto(base + '/login');
   await button(automatic, 'Tap to speak').waitFor();
   const before = (await savedState(handsFree)).inventory.items['water-bottle'].quantity;
   await automatic.evaluate(() => Object.assign(window.talkAudio, { denied: false, volume: 0, autoFinish: true }));
@@ -579,7 +579,9 @@ try {
   await autoActions.getByText('আপোনাৰ বিল শূন্য।', { exact: true }).waitFor();
   assert.equal(fallbackLocale, undefined);
   await automatic.getByLabel('Use English audio').check();
+  const fallbackAudio = automatic.waitForResponse(response => response.url().endsWith('/api/tts'));
   await button(automatic, 'Replay reply').click();
+  await fallbackAudio;
   await button(automatic, 'Stop speaking').waitFor();
   assert.equal(fallbackLocale, 'en-IN');
   await handsFree.close();
@@ -606,7 +608,7 @@ try {
     });
     const guest = await flow.newPage();
     guest.on('pageerror', (error) => errors.push(error.message));
-    await guest.goto(base);
+    await guest.goto(base + '/login');
     await button(guest, 'Tap to speak').waitFor();
     if (!online) {
       const request = async (fields) => (await (await flow.request.post(base + '/api/pal', { data: {

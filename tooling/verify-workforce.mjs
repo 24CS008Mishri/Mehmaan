@@ -55,7 +55,7 @@ const pal = (page, action) => page.evaluate(async body => (await fetch('/api/pal
 })).json(), action);
 const turn = (page, action) => pal(page, { op: 'turn', turn: { turnId: crypto.randomUUID(), locale: 'en-IN', ...action } });
 const signIn = async (page, username) => {
-  await page.goto(base);
+  await page.goto(base + '/login');
   await button(page, 'Worker sign-in').click();
   await page.getByLabel('Worker username').fill(username);
   await page.getByLabel('Worker password').fill(password);
@@ -101,7 +101,7 @@ try {
   }
   const [food, linen, reception, guest] = await Promise.all([foodContext.newPage(), linenContext.newPage(),
     receptionContext.newPage(), guestContext.newPage()]);
-  await Promise.all([signIn(food, 'worker'), signIn(linen, 'worker-2'), reception.goto(base), guest.goto(base)]);
+  await Promise.all([signIn(food, 'worker'), signIn(linen, 'worker-2'), reception.goto(base + '/login'), guest.goto(base + '/login')]);
   await button(food, 'Start shift').click();
   await button(linen, 'Start shift').click();
   await heading(food, 'Check beverage stock').waitFor();
@@ -135,7 +135,7 @@ try {
   console.log('Gradient calendar defaults to today, supports past and future dates, and fits a mobile viewport.');
   const receptionLogin = await pal(reception, { op: 'reception-login', password });
   assert.ok(!receptionLogin.error, receptionLogin.error);
-  await reception.goto(base + '/?tab=workforce');
+  await reception.goto(base + '/login?tab=workforce');
   await heading(reception, 'Assign work or send an instruction').waitFor();
   await reception.getByLabel('Recipient').selectOption('worker:worker-2');
   await reception.getByLabel('Task title').fill('Restock the amenities counter');
@@ -171,7 +171,7 @@ try {
     assert.equal((await workforce(page)).preferences.language, locale);
   }
   const otherFoodTab = await foodContext.newPage();
-  await otherFoodTab.goto(base);
+  await otherFoodTab.goto(base + '/login');
   await heading(otherFoodTab, 'My Day').waitFor();
   assert.equal((await workforce(otherFoodTab)).preferences.language, 'hi-IN');
   await otherFoodTab.close();
@@ -242,7 +242,7 @@ try {
   server = start();
   await ready(server);
   const restoredFood = await foodContext.newPage();
-  await restoredFood.goto(base);
+  await restoredFood.goto(base + '/login');
   await heading(restoredFood, 'My Day').waitFor();
   const restored = await workforce(restoredFood);
   assert.ok(restored.shift);

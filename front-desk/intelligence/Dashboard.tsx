@@ -72,9 +72,9 @@ export default function Dashboard({ section, operations = false, hotel = false }
   const peak = Math.max(1, ...(summary?.timeline.map(entry => entry.count) ?? []));
   return <div className={css.shell}>
     <header className={css.top}>
-      <Link href="/" className={css.brand}><i /> MEHMAAN <b>CORE</b></Link>
+      <Link href="/login" className={css.brand}><i /> MEHMAAN <b>CORE</b></Link>
       <span className={css.status} data-status={status}>{status}</span>
-      <Link href="/" className={css.desk}>Front desk ↗</Link>
+      <Link href="/login" className={css.desk}>Front desk ↗</Link>
     </header>
     <div className={css.workspace}>
       <aside className={css.sidebar}>

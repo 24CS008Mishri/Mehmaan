@@ -565,7 +565,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 1380, height: 980 } });
     await context.addCookies([{ name: 'mehmaan_pal', value: guest.cookie.split('=')[1], url: base }]);
     const page = await context.newPage();
-    await page.goto(base + '/?tab=voice', { waitUntil: 'domcontentloaded' });
+    await page.goto(base + '/login?tab=voice', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Type instead' }).click();
     await page.getByRole('textbox', { name: 'Type your request' }).fill('Suggest a hot drink');
     const sent = page.waitForResponse(response => response.url().endsWith('/api/pal') && response.request().method() === 'POST');
@@ -716,7 +716,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await context.addCookies([{ name: 'mehmaan_pal', value: reception.cookie.split('=')[1], url: base }]);
     const page = await context.newPage();
-    await page.goto(base + '/?tab=rooms', { waitUntil: 'domcontentloaded' });
+    await page.goto(base + '/login?tab=rooms', { waitUntil: 'domcontentloaded' });
     const directory = page.getByRole('region', { name: 'Room directory', exact: true });
     await directory.getByRole('cell', { name: '308', exact: true }).waitFor();
     assert.equal(await directory.getByRole('row').count(), 25);
@@ -860,7 +860,7 @@ try {
     await guestBrowser.addCookies([{ name: 'mehmaan_pal', value: third.cookie.split('=')[1], url: base }]);
     const pages = await Promise.all([guestBrowser.newPage(), guestBrowser.newPage()]);
     for (const page of pages) {
-      await page.goto(base, { waitUntil: 'domcontentloaded' });
+      await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Stay preferences', exact: true }).waitFor();
     }
     await reception.request('/api/pal', { op: 'close-stay', room: '102', stayId: (await third.request('/api/pal')).actor.stayId });

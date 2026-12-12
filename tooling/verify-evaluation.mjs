@@ -57,7 +57,7 @@ try {
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [], cancel() {} } });
     });
     const page = await ctx.newPage();
-    assert.equal((await page.goto(base)).status(), 200);
+    assert.equal((await page.goto(base + '/login')).status(), 200);
     await page.getByRole('link', { name: 'VAANI', exact: true }).waitFor();
     assert.equal((await state(ctx)).actor.room, '102');
     return { ctx, page };

@@ -26,7 +26,7 @@ npm run dev:hotel
 
 The launcher starts Next.js and three sets of headless Gazebo, Nav2, mission controller, and website bridge processes. Use Ctrl+C to stop them after active deliveries finish.
 
-Open the hotel on loopback at port 3000. Set `PORT` to change the web and bridge port together. The launcher uses SQLite at `.mehmaan/pal.sqlite` by default, or the file specified by `PAL_DB_PATH`. Leave `PAL_DATABASE_URL` empty for this launch. It uses the configured Reception and Worker credentials, or generates private passwords in `${XDG_CONFIG_HOME:-$HOME/.config}/mehmaan-local/` when the corresponding settings are blank. The files are `reception-password.txt` and `worker-password.txt`. The fallback Worker username is `worker`. [Open the local hotel](http://127.0.0.1:3000)
+Open the hotel on loopback at port 3000. Set `PORT` to change the web and bridge port together. The launcher uses SQLite at `.mehmaan/pal.sqlite` by default, or the file specified by `PAL_DB_PATH`. Leave `PAL_DATABASE_URL` empty for this launch. It uses the configured Reception and Worker credentials, or generates private passwords in `${XDG_CONFIG_HOME:-$HOME/.config}/mehmaan-local/` when the corresponding settings are blank. The files are `reception-password.txt` and `worker-password.txt`. The fallback Worker username is `worker`. [Open the local hotel](http://127.0.0.1:3000/login)
 
 1. As **Reception**, use **Rooms** to check a guest into a supported room and issue a one-time code or QR. Use a separate browser profile for each role when testing on one machine. Reception can see the destination, claim status, and dispatch blocker under **Orders**.
 2. As the **Guest** in that room, place an order and choose how to pay. Open **My Fleet** or **Simulation** to follow it.

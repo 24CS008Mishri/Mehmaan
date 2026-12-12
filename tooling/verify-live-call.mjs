@@ -98,7 +98,7 @@ async function open(role, mobile, transcripts) {
     await delay(260);
     if (!page.isClosed()) await emit('conversation.stopped_speaking');
   });
-  await page.goto(base);
+  await page.goto(base + '/login');
   if (role === 'staff') await page.getByRole('button', { name: 'Staff', exact: true }).click();
   const assistant = role === 'staff' ? 'MAYA' : 'VAANI';
   await page.getByRole('region', { name: assistant + ' video panel' }).getByRole('button', { name: 'Start video call' }).click();

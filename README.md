@@ -28,7 +28,7 @@ Guests and staff can speak or type. **Tap to speak** uses browser speech recogni
 
 ## Authenticated hotel with ROS 2
 
-On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and open [Mehmaan locally](http://127.0.0.1:3000). Reception can check guests into vacant rooms reported by the ROS 2 controllers. The signed-in Worker claims the guest’s order and dispatches the Gazebo robot. The guest can follow the delivery in 3D and confirm collection. The hotel database holds the stay, order and bill throughout the trip. [Setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
+On the configured Ubuntu machine, run `npm run dev:hotel` from the checkout and open [Mehmaan sign-in](http://127.0.0.1:3000/login). Reception can check guests into vacant rooms reported by the ROS 2 controllers. The signed-in Worker claims the guest’s order and dispatches the Gazebo robot. The guest can follow the delivery in 3D and confirm collection. The hotel database holds the stay, order and bill throughout the trip. [Setup and walkthrough](ROS2%20Simulation/README.md#run-the-authenticated-hotel)
 
 ## Delivery simulator
 
@@ -73,7 +73,7 @@ On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev`. Docker Compose ca
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The demo starts in **Guest** mode for room **102**. It requires no login, API keys, or `.env` file.
+Open the [landing page](http://localhost:3000) and select **Login**, or go directly to [the demo](http://localhost:3000/login). The demo starts in **Guest** mode for room **102**. It requires no login, API keys, or `.env` file.
 
 1. In **Guest**, choose **Type instead** and send `Two 500 ml water bottles`. Confirm the ₹40 order and choose **Add to room bill**.
 2. In **My Fleet**, choose **Play delivery** to watch the recorded Room 102 trip.

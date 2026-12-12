@@ -1,8 +1,11 @@
-import FrontDesk from '../front-desk/FrontDesk';
-import { hotelAccess } from '../lib/pal/hotel-mode';
+import type { Metadata } from 'next';
+import LandingPage from './landing/LandingPage';
 
-export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  title: 'Mehmaan | AI-powered hospitality',
+  description: 'Multilingual voice assistants that connect guest requests, hotel teams and robot-assisted delivery.',
+};
 
 export default function Page() {
-  return <FrontDesk hotel={hotelAccess()} />;
+  return <LandingPage />;
 }

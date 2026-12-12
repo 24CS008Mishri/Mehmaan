@@ -141,7 +141,7 @@ export default function Operations() {
           <h2>Housekeeping queue</h2><p>{data.tasks.filter(task => task.status === 'ready').length} rooms released after inspection.</p>
           {data.tasks.some(task => task.status !== 'ready') ? <ul>{data.tasks.filter(task => task.status !== 'ready').map(task =>
             <li key={task.id}>Room {task.room} · {task.status === 'cleaned' ? 'Ready for inspection' : task.status}</li>)}</ul> : <p>No open tasks.</p>}
-          <Link href="/?tab=rooms">Open Reception rooms →</Link>
+          <Link href="/login?tab=rooms">Open Reception rooms →</Link>
         </section>
       </div>
       <section className={css.panel} aria-label="Operational model availability"><h2>Model availability</h2>

@@ -73,7 +73,7 @@ try {
     if (await button(page, 'Use manual mode').count()) await button(page, 'Use manual mode').click();
   }
   async function openDemo(page) {
-    await page.goto(base);
+    await page.goto(base + '/login');
     await dashboard(page, 'guest');
     await page.locator('.talk-top').getByText('Room 102', { exact: true }).waitFor();
   }

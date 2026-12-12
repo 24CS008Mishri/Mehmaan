@@ -37,7 +37,7 @@ export function GuestInviteSignIn({ hotel }: { hotel: boolean }) {
       <h1 id="access-title">Guest sign-in</h1>
       <p role="alert">{hotel ? 'This guest link is incomplete. Ask Reception for a fresh QR code or enter your check-in code.' :
         'This address is running the demo. Ask Reception for the guest sign-in address for your stay.'}</p>
-      {hotel && <Link href="/" className="folio-link">Go to sign-in</Link>}
+      {hotel && <Link href="/login" className="folio-link">Go to sign-in</Link>}
     </section>
   </main>;
 }
@@ -54,7 +54,7 @@ export function StaySignIn({ inviteCode, ended }: { inviteCode?: string; ended?:
     const credential = String(form.get('credential') ?? '');
     const result = await access(role === 'guest' ? { op: 'guest-login', code: credential } :
       { op: `${role}-login`, password: credential, ...(role === 'worker' && { username: String(form.get('username')) }) });
-    if (!result.error) { window.location.replace('/'); return; }
+    if (!result.error) { window.location.replace('/login'); return; }
     setIssue(result.error);
     setBusy(false);
   }
@@ -99,7 +99,7 @@ export function SignOut() {
       setBusy(true);
       const result = await access({ op: 'sign-out' });
       if (result.error) { setIssue(result.error); setBusy(false); }
-      else window.location.replace('/');
+      else window.location.replace('/login');
     }}>{busy ? 'Signing out…' : 'Sign out'}</button>
     {issue && <span role="alert">{issue}</span>}
   </>;

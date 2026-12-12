@@ -17,7 +17,7 @@ npm.cmd run verify:core:phase1 -- <development-host>
 
 The verification command generates a temporary service token and isolates its own browser demo scope. It starts Next.js on port 3050 and the Python API on 8052, then shuts down those processes and the worker. It preserves the evidence and test events for inspection.
 
-For interactive development, `npm.cmd run dev:core -- <development-host>` starts all three processes with a shared, temporary service token. Open `http://127.0.0.1:3000` and enter the staff dashboard. Use Ctrl+C to stop the process group.
+For interactive development, `npm.cmd run dev:core -- <development-host>` starts all three processes with a shared, temporary service token. Open `http://127.0.0.1:3000/login` and enter the staff dashboard. Use Ctrl+C to stop the process group.
 
 To start each process separately, set these environment variables in their parent shell. Use the same private service token for Next.js and Python.
 

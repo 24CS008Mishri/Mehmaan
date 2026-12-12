@@ -152,7 +152,7 @@ async function waitForServer() {
 }
 
 async function guestSignIn(page, code) {
-  await page.goto(base);
+  await page.goto(base + '/login');
   await page.getByLabel('Check-in code').fill(code);
   await button(page, 'Sign in').click();
   await link(page, 'My Fleet').waitFor();
@@ -177,7 +177,7 @@ try {
     };
   });
 
-  await reception.goto(receptionBase, { waitUntil: 'domcontentloaded' });
+  await reception.goto(receptionBase + '/login', { waitUntil: 'domcontentloaded' });
   await button(reception, 'Reception sign-in').click();
   await reception.getByLabel('Reception password').fill(password);
   await button(reception, 'Sign in').click();
@@ -226,7 +226,7 @@ try {
       return Math.hypot(x - 5.42, y - 4.10) < .15 && lid > 1;
     }, null, { timeout: 10_000 });
   }
-  await reception.goto(`${receptionBase}/?tab=fleet`);
+  await reception.goto(`${receptionBase}/login?tab=fleet`);
   if (familyJourney) {
     const hotelView = reception.getByRole('region', { name: 'Live hotel view' });
     await hotelView.waitFor();
@@ -340,7 +340,7 @@ try {
       await link(reception, 'MAYA').click();
       await typeRequest(reception, 'MAYA', `What’s the outstanding balance for room ${familyRoom}?`, new RegExp(`Room ${familyRoom} owes ₹2,660`, 'u'));
     }
-    await reception.goto(`${receptionBase}/?tab=rooms`);
+    await reception.goto(`${receptionBase}/login?tab=rooms`);
   } else {
     await link(guest, 'Menu').click();
     await button(guest.getByRole('article', { name: 'Towel', exact: true }), 'Review order').click();
@@ -349,7 +349,7 @@ try {
   }
   await link(guest, 'My Fleet').click();
 
-  await worker.goto(base);
+  await worker.goto(base + '/login');
   await button(worker, 'Worker sign-in').click();
   await worker.getByLabel('Worker username').fill('alex');
   await worker.getByLabel('Worker password').fill(password);
@@ -479,7 +479,7 @@ try {
     await guest.getByRole('status').getByText(/Outstanding balance ₹0/u).waitFor();
     await button(guest, 'Done').click();
     if (hindiJourney) {
-      await reception.goto(`${receptionBase}/?tab=rooms`);
+      await reception.goto(`${receptionBase}/login?tab=rooms`);
       await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: familyRoom, exact: true }) }), 'Check out').click();
       await button(reception, 'Confirm checkout').click();
     } else {
@@ -491,13 +491,13 @@ try {
       const confirmation = await (await checkoutResponse).json();
       assert.match(confirmation.result.spoken, /Your checkout is complete/u);
       console.log(`VAANI: ${confirmation.result.spoken}`);
-      await reception.goto(`${receptionBase}/?tab=rooms`);
+      await reception.goto(`${receptionBase}/login?tab=rooms`);
     }
   } else {
     assert.equal(await button(worker, 'Assign food robot').count(), 0);
     await button(worker, 'Return to queue').click();
     assert.equal((await api(guest)).state.orders[0].assignment, undefined);
-    await reception.goto(`${receptionBase}/?tab=rooms`);
+    await reception.goto(`${receptionBase}/login?tab=rooms`);
     await button(reception.getByRole('row').filter({ has: reception.getByRole('cell', { name: familyRoom, exact: true }) }), 'Check out').click();
     await button(reception, 'Confirm checkout').click();
   }

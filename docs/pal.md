@@ -38,7 +38,7 @@ $env:PAL_MODE = 'demo'
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open `http://127.0.0.1:3000` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 102. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
+Open `http://127.0.0.1:3000/login` (or the port Next reports). A fresh demo browser opens the Guest Front Desk for Room 102. Place an order, choose how to pay and open **My Fleet** to explore the ground-floor simulation. The recorded trip runs independently of the order. For a live Robot 1 delivery, use the local ROS hotel and check in to Room 102. Each demo role switch starts a fresh conversation and retains that browser session’s hotel records.
 
 Each browser starts with its own server-side sample hotel. The session cookie preserves orders, inventory and the ledger across refreshes. Guest and Staff share that hotel in the same browser. A separate browser profile starts with fresh sample data.
 
